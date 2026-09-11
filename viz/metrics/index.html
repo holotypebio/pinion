@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Model metrics</title>
+<style>
+    html, body { margin: 0; }
+    #fig { width: 100vw; height: 100vh; }
+</style>
+<div id="fig"></div>
+<script type="module">
+    import { render } from "./metrics.js";
+    const slot = document.getElementById("fig");
+    const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dataset") ?? meta?.default ?? "thinning";
+    const data = await fetch(`./data/${id}.json`).then((r) => r.json());
+    const fig = render(slot, data, {
+        mode: "slide",
+        arm: params.get("arm") ?? undefined,
+        family: params.get("family") ?? undefined,
+    });
+    new ResizeObserver(() => fig.resize()).observe(slot);
+</script>

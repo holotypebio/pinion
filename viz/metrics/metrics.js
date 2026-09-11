@@ -1,0 +1,210 @@
+// Model-metrics small multiples: one panel per metric (information gain, rank quantile,
+// nonsyn Spearman) sharing an x-axis of report-card cells, a line per shown model family with
+// ±sd-over-seeds error bars, and — on the info-gain panel — the oracle ceiling as a dashed line.
+// An arm toggle switches which rung is shown (train / held-out clade / trajectory / ligand); a
+// family toggle collapses simple+complex into one "combined" curve (default) or splits them.
+//
+// The x-axis is generic: `data.x.kind === "ordinal"` (Experiment A's thinning levels) uses a
+// point scale over `data.x.order`; a future `"linear"` figure (Experiment B's λ frontier) would use
+// a numeric scale. So this one component serves the A/B/C metric figures via `?figure=`.
+//
+// data = {
+//   figure, title, subtitle,
+//   x: { kind:"ordinal", label, order:[levelKey...], labels:{levelKey->tick}, d:{levelKey->hamming} },
+//   metrics: [{ key, label, dir:"up"|"down", ceiling:bool }],
+//   families: ["all","simple","complex"], default_family, arms:[...], default_arm,
+//   ceilings: { family: { arm: number } },
+//   records: [{ level, family, arm, metric, mean, sd, n_seeds }],
+// }
+// opts = { mode?: "inline"|"slide", arm?, family?: "combined"|"split", width?, height? }
+//
+// Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
+// Returns { element, resize(width?, height?), destroy() }.
+
+import * as Plot from "../lib/plot.js";
+import * as d3 from "../lib/d3.js";
+import { buildLegend } from "../lib/colors.js";
+
+const FAMILY_COLOR = { all: "#333333", simple: "#2b6cb0", complex: "#c05621" };
+const FAMILY_NAME = { all: "combined", simple: "simple", complex: "complex" };
+const ARM_LABEL = {
+    train: "train",
+    clade: "held-out clade",
+    trajectory: "held-out trajectory",
+    ligand: "held-out ligand",
+};
+const GAP = 20;         // px between panels
+const MIN_PANEL = 220;  // px below which panels stack one-per-row
+
+export function render(container, data, opts = {}) {
+    const mode = opts.mode ?? "inline";
+    const axisFont = mode === "slide" ? "14px" : "12px";
+    let panelHeight = opts.height ?? (mode === "slide" ? 320 : 280);
+    let arm = data.arms.includes(opts.arm) ? opts.arm : (data.default_arm ?? data.arms[0]);
+    let famMode = opts.family === "split" || opts.family === "by-family" ? "split"
+        : opts.family === "combined" ? "combined"
+        : (data.default_family === "all" ? "combined" : "split");
+
+    const ordinal = data.x.kind !== "linear";
+    const famColor = (f) => FAMILY_COLOR[f] ?? "#808080";
+    const x = (d) => (ordinal ? d.level : d.x);
+    const shownFamilies = () => (famMode === "split" ? ["simple", "complex"] : ["all"]);
+
+    const root = document.createElement("div");
+    Object.assign(root.style, { font: "inherit", color: "#1a1a1a" });
+    container.appendChild(root);
+    let lastWidth = 0;
+
+    function measureWidth() {
+        const w = opts.width ?? Math.floor(container.clientWidth);
+        return Math.max(MIN_PANEL, w || 900);
+    }
+
+    function seriesFor(metricKey, family) {
+        return data.records.filter((r) => r.arm === arm && r.metric === metricKey && r.family === family);
+    }
+
+    function xOptions() {
+        return ordinal
+            ? { type: "point", domain: data.x.order, tickFormat: (lv) => data.x.labels[lv] ?? lv,
+                tickRotate: -40, label: null, grid: false }
+            : { type: "linear", label: null, nice: true };
+    }
+
+    // y-axis scaled to the plotted points (mean ± sd), NOT the oracle ceiling — so the curve fills the panel.
+    function yDomain(metric) {
+        const recs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
+            && shownFamilies().includes(r.family));
+        const lo = d3.min(recs, (r) => r.mean - r.sd);
+        const hi = d3.max(recs, (r) => r.mean + r.sd);
+        if (lo == null || hi == null) return undefined;
+        const pad = (hi - lo || 1) * 0.08;
+        return [lo - pad, hi + pad];
+    }
+
+    function panel(metric, width) {
+        const dom = yDomain(metric);
+        const marks = [
+            Plot.frame({ anchor: "left", stroke: "#333" }),
+            Plot.frame({ anchor: "bottom", stroke: "#333" }),
+        ];
+        // Draw the oracle ceiling only when it falls within the point-scaled view (off-scale by default).
+        if (metric.ceiling) {
+            for (const f of shownFamilies()) {
+                const c = data.ceilings?.[f]?.[arm];
+                if (c != null && (!dom || c <= dom[1])) marks.push(Plot.ruleY([c], { stroke: famColor(f),
+                    strokeOpacity: 0.45, strokeDasharray: "3,3" }));
+            }
+        }
+        for (const f of shownFamilies()) {
+            const recs = seriesFor(metric.key, f);
+            marks.push(
+                Plot.ruleX(recs, { x, y1: (d) => d.mean - d.sd, y2: (d) => d.mean + d.sd,
+                                   stroke: famColor(f), strokeOpacity: 0.55, strokeWidth: 1 }),
+                Plot.line(recs, { x, y: "mean", stroke: famColor(f), strokeWidth: 1.75, curve: "linear" }),
+                Plot.dot(recs, { x, y: "mean", fill: famColor(f), stroke: "white", strokeWidth: 0.6, r: 3.4 }),
+            );
+        }
+        const tipRecs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
+            && shownFamilies().includes(r.family));
+        marks.push(Plot.tip(tipRecs, Plot.pointer({
+            x, y: "mean",
+            title: (d) => `${FAMILY_NAME[d.family] ?? d.family}\n` +
+                `${ordinal ? (data.x.labels[d.level] ?? d.level) : d.x}\n` +
+                `${metric.label} ${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
+        })));
+        const arrow = metric.dir === "down" ? "  (↓ better)" : metric.dir === "up" ? "  (↑ better)" : "";
+        return Plot.plot({
+            style: { fontSize: axisFont, background: "transparent" },
+            width,
+            height: panelHeight,
+            marginTop: 16,
+            marginLeft: 66,
+            marginBottom: ordinal ? 64 : 44,
+            marginRight: 12,
+            x: xOptions(),
+            y: { label: metric.label + arrow, labelAnchor: "center", labelArrow: "none", grid: true,
+                 domain: dom },
+            marks,
+        });
+    }
+
+    // Segmented toggle. `role=radiogroup` on the wrap (and `role=radio` on the buttons) is both correct
+    // a11y and the hook press uses to strip interactive chrome from the static (PDF/LaTeX) export.
+    function segToggle(items, current, onPick) {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("role", "radiogroup");
+        Object.assign(wrap.style, { display: "inline-flex", flexWrap: "wrap", border: "1px solid #ccc",
+            borderRadius: "5px", overflow: "hidden", fontSize: "12px" });
+        items.forEach(({ key, label }, i) => {
+            const active = key === current;
+            const b = document.createElement("button");
+            b.type = "button";
+            b.setAttribute("role", "radio");
+            b.setAttribute("aria-checked", active ? "true" : "false");
+            b.textContent = label;
+            Object.assign(b.style, { border: "none", borderLeft: i ? "1px solid #ccc" : "none",
+                padding: "4px 10px", cursor: active ? "default" : "pointer", font: "inherit",
+                background: active ? "#333" : "#fff", color: active ? "#fff" : "#555" });
+            b.addEventListener("click", () => { if (!active) onPick(key); });
+            wrap.appendChild(b);
+        });
+        return wrap;
+    }
+
+    function draw(totalWidth) {
+        lastWidth = totalWidth;
+        root.replaceChildren();
+
+        // No in-component title/subtitle: like the fitness-flux components, the figure title and
+        // description live in the manuscript :::figure caption. Only the plot, controls, and legend render.
+        const controls = document.createElement("div");
+        Object.assign(controls.style, { display: "flex", flexWrap: "wrap", justifyContent: "space-between",
+            alignItems: "center", gap: "12px", margin: "0 0 10px" });
+        // Legend on the left (split only), toggles pulled right — the fitness-flux header layout.
+        const legendHolder = document.createElement("div");
+        if (famMode === "split") {
+            const famScale = { majorVariants: ["simple", "complex"], color: famColor,
+                               name: (f) => FAMILY_NAME[f] ?? f };
+            legendHolder.appendChild(buildLegend(famScale, { orientation: "horizontal", fontSize: "13px" }));
+        }
+        const toggles = document.createElement("div");
+        Object.assign(toggles.style, { display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" });
+        toggles.append(
+            segToggle(data.arms.map((a) => ({ key: a, label: ARM_LABEL[a] ?? a })), arm,
+                (k) => { arm = k; draw(lastWidth || measureWidth()); }),
+            segToggle([{ key: "combined", label: "combined" }, { key: "split", label: "by family" }], famMode,
+                (k) => { famMode = k; draw(lastWidth || measureWidth()); }),
+        );
+        controls.append(legendHolder, toggles);
+        root.appendChild(controls);
+
+        const n = data.metrics.length;
+        const sideBySide = totalWidth >= n * MIN_PANEL + (n - 1) * GAP;
+        const panelWidth = sideBySide
+            ? Math.floor((totalWidth - (n - 1) * GAP) / n)
+            : Math.max(MIN_PANEL, Math.floor(totalWidth));
+
+        const rowEl = document.createElement("div");
+        Object.assign(rowEl.style, { display: "flex", flexDirection: sideBySide ? "row" : "column",
+            gap: `${GAP}px`, flexWrap: "nowrap", alignItems: "flex-start" });
+        for (const metric of data.metrics) rowEl.appendChild(panel(metric, panelWidth));
+        root.appendChild(rowEl);
+
+        const cap = document.createElement("div");
+        Object.assign(cap.style, { fontSize: "12.5px", color: "#555", textAlign: "center", margin: "6px 0 0" });
+        cap.textContent = data.x.label ?? "";
+        root.appendChild(cap);
+    }
+
+    draw(measureWidth());
+
+    return {
+        element: root,
+        resize(width, newHeight) {
+            if (newHeight) panelHeight = newHeight;
+            draw(width ? Math.max(MIN_PANEL, Math.floor(width)) : measureWidth());
+        },
+        destroy() { root.remove(); },
+    };
+}
