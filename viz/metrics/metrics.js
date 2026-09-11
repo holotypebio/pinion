@@ -115,7 +115,7 @@ export function render(container, data, opts = {}) {
                 `${metric.label} ${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
         })));
         const arrow = metric.dir === "down" ? "  (↓ better)" : metric.dir === "up" ? "  (↑ better)" : "";
-        return Plot.plot({
+        const el = Plot.plot({
             style: { fontSize: axisFont, background: "transparent" },
             width,
             height: panelHeight,
@@ -128,6 +128,13 @@ export function render(container, data, opts = {}) {
                  domain: dom },
             marks,
         });
+        // Let hover tips spill past the panel edges instead of being clipped by the <svg> box, and raise
+        // the hovered panel so its tip floats above neighboring panels / page content.
+        el.style.overflow = "visible";
+        el.style.position = "relative";
+        el.addEventListener("pointerenter", () => { el.style.zIndex = "5"; });
+        el.addEventListener("pointerleave", () => { el.style.zIndex = ""; });
+        return el;
     }
 
     // Segmented toggle. `role=radiogroup` on the wrap (and `role=radio` on the buttons) is both correct
