@@ -7,7 +7,7 @@
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 import glob
 
-FIGURES = ["thinning", "lambda"]
+FIGURES = ["thinning", "lambda", "interaction"]
 
 
 rule all:

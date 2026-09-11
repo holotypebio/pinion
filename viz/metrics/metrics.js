@@ -47,9 +47,15 @@ export function render(container, data, opts = {}) {
         : (data.default_family === "all" ? "combined" : "split");
 
     const ordinal = data.x.kind !== "linear";
-    const famColor = (f) => FAMILY_COLOR[f] ?? "#808080";
+    const series = data.series;                                 // {field, order, labels, colors} or undefined
+    const seriesField = series?.field ?? "family";             // colored dimension: family (default) or model
+    const famFilter = data.default_family ?? "all";            // pooled family shown when series isn't family
     const x = (d) => (ordinal ? d.level : d.x);
-    const shownFamilies = () => (famMode === "split" ? ["simple", "complex"] : ["all"]);
+    const seriesKeys = () => (seriesField === "family"
+        ? (famMode === "split" ? ["simple", "complex"] : ["all"])
+        : series.order);
+    const seriesColor = (k) => series?.colors?.[k] ?? FAMILY_COLOR[k] ?? "#808080";
+    const seriesName = (k) => series?.labels?.[k] ?? FAMILY_NAME[k] ?? k;
 
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: "#1a1a1a" });
@@ -61,8 +67,9 @@ export function render(container, data, opts = {}) {
         return Math.max(MIN_PANEL, w || 900);
     }
 
-    function seriesFor(metricKey, family) {
-        return data.records.filter((r) => r.arm === arm && r.metric === metricKey && r.family === family);
+    function recordsFor(metricKey, key) {
+        return data.records.filter((r) => r.arm === arm && r.metric === metricKey
+            && r[seriesField] === key && (seriesField === "family" || r.family === famFilter));
     }
 
     function xOptions() {
@@ -74,8 +81,9 @@ export function render(container, data, opts = {}) {
 
     // y-axis scaled to the plotted points (mean ± sd), NOT the oracle ceiling — so the curve fills the panel.
     function yDomain(metric) {
+        const keys = seriesKeys();
         const recs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
-            && shownFamilies().includes(r.family));
+            && keys.includes(r[seriesField]) && (seriesField === "family" || r.family === famFilter));
         const lo = d3.min(recs, (r) => r.mean - r.sd);
         const hi = d3.max(recs, (r) => r.mean + r.sd);
         if (lo == null || hi == null) return undefined;
@@ -91,26 +99,29 @@ export function render(container, data, opts = {}) {
         ];
         // Draw the oracle ceiling only when it falls within the point-scaled view (off-scale by default).
         if (metric.ceiling) {
-            for (const f of shownFamilies()) {
+            const ceilFams = seriesField === "family" ? seriesKeys() : [famFilter];
+            for (const f of ceilFams) {
                 const c = data.ceilings?.[f]?.[arm];
-                if (c != null && (!dom || c <= dom[1])) marks.push(Plot.ruleY([c], { stroke: famColor(f),
+                const col = seriesField === "family" ? seriesColor(f) : "#333";
+                if (c != null && (!dom || c <= dom[1])) marks.push(Plot.ruleY([c], { stroke: col,
                     strokeOpacity: 0.45, strokeDasharray: "3,3" }));
             }
         }
-        for (const f of shownFamilies()) {
-            const recs = seriesFor(metric.key, f);
+        for (const k of seriesKeys()) {
+            const recs = recordsFor(metric.key, k);
             marks.push(
                 Plot.ruleX(recs, { x, y1: (d) => d.mean - d.sd, y2: (d) => d.mean + d.sd,
-                                   stroke: famColor(f), strokeOpacity: 0.55, strokeWidth: 1 }),
-                Plot.line(recs, { x, y: "mean", stroke: famColor(f), strokeWidth: 1.75, curve: "linear" }),
-                Plot.dot(recs, { x, y: "mean", fill: famColor(f), stroke: "white", strokeWidth: 0.6, r: 3.4 }),
+                                   stroke: seriesColor(k), strokeOpacity: 0.55, strokeWidth: 1 }),
+                Plot.line(recs, { x, y: "mean", stroke: seriesColor(k), strokeWidth: 1.75, curve: "linear" }),
+                Plot.dot(recs, { x, y: "mean", fill: seriesColor(k), stroke: "white", strokeWidth: 0.6, r: 3.4 }),
             );
         }
+        const keys = seriesKeys();
         const tipRecs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
-            && shownFamilies().includes(r.family));
+            && keys.includes(r[seriesField]) && (seriesField === "family" || r.family === famFilter));
         marks.push(Plot.tip(tipRecs, Plot.pointer({
             x, y: "mean",
-            title: (d) => `${FAMILY_NAME[d.family] ?? d.family}\n` +
+            title: (d) => `${seriesName(d[seriesField])}\n` +
                 `${ordinal ? (data.x.labels[d.level] ?? d.level) : d.x}\n` +
                 `${metric.label} ${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
         })));
@@ -171,19 +182,19 @@ export function render(container, data, opts = {}) {
             alignItems: "center", gap: "12px", margin: "0 0 10px" });
         // Legend on the left (split only), toggles pulled right — the fitness-flux header layout.
         const legendHolder = document.createElement("div");
-        if (famMode === "split") {
-            const famScale = { majorVariants: ["simple", "complex"], color: famColor,
-                               name: (f) => FAMILY_NAME[f] ?? f };
-            legendHolder.appendChild(buildLegend(famScale, { orientation: "horizontal", fontSize: "13px" }));
+        const keys = seriesKeys();
+        if (keys.length > 1) {                                  // legend when >1 line: split families or the models
+            const scale = { majorVariants: keys, color: seriesColor, name: seriesName };
+            legendHolder.appendChild(buildLegend(scale, { orientation: "horizontal", fontSize: "13px" }));
         }
         const toggles = document.createElement("div");
         Object.assign(toggles.style, { display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" });
-        toggles.append(
-            segToggle(data.arms.map((a) => ({ key: a, label: ARM_LABEL[a] ?? a })), arm,
-                (k) => { arm = k; animatedRedraw(); }),
-            segToggle([{ key: "combined", label: "combined" }, { key: "split", label: "by family" }], famMode,
-                (k) => { famMode = k; animatedRedraw(); }),
-        );
+        toggles.append(segToggle(data.arms.map((a) => ({ key: a, label: ARM_LABEL[a] ?? a })), arm,
+            (k) => { arm = k; animatedRedraw(); }));
+        if (seriesField === "family") {                        // combined/split family toggle (family-series only)
+            toggles.append(segToggle([{ key: "combined", label: "combined" }, { key: "split", label: "by family" }],
+                famMode, (k) => { famMode = k; animatedRedraw(); }));
+        }
         controls.append(legendHolder, toggles);
         root.appendChild(controls);
 

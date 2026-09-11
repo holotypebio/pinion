@@ -68,6 +68,20 @@ def parse_lambda(model: str):
     return ("full" if m["full"] else m["lbl"], int(m["seed"]))
 
 
+COTRAINC_RE = re.compile(r"^v2-cotrainC-(?P<level>[a-z0-9]+)-s(?P<seed>\d+)$")
+FULLCT_RE = re.compile(r"^v2-cotrainB-r0p25-s(?P<seed>\d+)$")   # co-train θ=full endpoint (reused from Exp B)
+
+
+def parse_cotrain(model: str):
+    m = COTRAINC_RE.match(model)
+    if m:
+        return (m["level"], int(m["seed"]))
+    m = FULLCT_RE.match(model)
+    if m:
+        return ("full", int(m["seed"]))
+    return None
+
+
 def load_cards(globs, parse):
     """[(level, seed, card)] for every card whose model name parses."""
     out = []
@@ -193,6 +207,51 @@ def build_lambda(card_dir):
     }
 
 
+def build_interaction(card_dir):
+    """Experiment C: MLM (λ=0) vs co-train (λ*) overlaid across the thinning axis. Colored series = model."""
+    cd = pathlib.Path(card_dir)
+    mlm = [(lv, s, c, "mlm") for lv, s, c in load_cards([str(cd / "v2-mlm-*.json")], parse_thinning)]
+    ct = [(lv, s, c, "cotrain") for lv, s, c in
+          load_cards([str(cd / "v2-cotrainC-*.json"), str(cd / "v2-cotrainB-r0p25-*.json")], parse_cotrain)]
+    if not ct:
+        return None
+    vals: dict = {}
+    ceil: dict = {}
+    for lv, _s, card, model in mlm + ct:
+        for fg, fams in FAMILY_GROUPS.items():
+            for ag, arms in ARM_GROUPS.items():
+                if model == "mlm":                       # oracle ceiling is model-independent; count once
+                    c = _pool_ceiling(card, fams, arms)
+                    if c is not None:
+                        ceil.setdefault((fg, ag), []).append(c)
+                for m in METRICS:
+                    v = _pool(card, fams, arms, m["key"])
+                    if v is not None:
+                        vals.setdefault((fg, ag, m["key"], lv, model), []).append(v)
+    recs = [
+        {"level": lv, "family": fg, "arm": ag, "metric": met, "model": model,
+         "mean": float(np.mean(sm)), "sd": float(np.std(sm)), "n_seeds": len(sm)}
+        for (fg, ag, met, lv, model), sm in vals.items()
+    ]
+    recs.sort(key=lambda r: (FAMILY_ORDER.index(r["family"]), ARM_ORDER.index(r["arm"]),
+                             r["metric"], THIN_ORDER.index(r["level"]), r["model"]))
+    ceilings = {fg: {} for fg in FAMILY_ORDER}
+    for (fg, ag), cs in ceil.items():
+        ceilings[fg][ag] = float(np.mean(cs))
+    present = [lv for lv in THIN_ORDER if any(r["level"] == lv for r in recs)]
+    return {
+        "figure": "interaction",
+        "title": "Co-training dissolves the need to thin the corpus",
+        "subtitle": "points = mean ± sd over seeds. MLM (λ=0) vs co-train (λ*≈0.3) across the thinning axis.",
+        "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
+              "labels": {lv: THIN_LABEL[lv] for lv in present}, "d": {lv: THIN_D[lv] for lv in present}},
+        "series": {"field": "model", "order": ["mlm", "cotrain"],
+                   "labels": {"mlm": "MLM (λ=0)", "cotrain": "co-train (λ*)"},
+                   "colors": {"mlm": "#7a7a7a", "cotrain": "#2b6cb0"}},
+        **_common(recs, ceilings),
+    }
+
+
 def _sanity(data):
     """Print the simple-clade nonsyn-Spearman curve (a quick check vs the notes)."""
     if data["x"]["kind"] == "ordinal":
@@ -200,12 +259,17 @@ def _sanity(data):
     else:
         xof = {r["level"]: r["x"] for r in data["records"]}
         levels = sorted(xof, key=lambda lv: xof[lv])
-    row = []
-    for lv in levels:
-        r = next((r for r in data["records"] if r["family"] == "simple" and r["arm"] == "clade"
-                  and r["metric"] == "spearman" and r["level"] == lv), None)
-        row.append(f"{lv}={r['mean']:.3f}" if r else f"{lv}=—")
-    print("   simple clade ρ:  " + "  ".join(row))
+    ser = data.get("series", {})
+    models = ser["order"] if ser.get("field") == "model" else [None]
+    for model in models:
+        row = []
+        for lv in levels:
+            r = next((r for r in data["records"] if r["family"] == "simple" and r["arm"] == "clade"
+                      and r["metric"] == "spearman" and r["level"] == lv
+                      and (model is None or r.get("model") == model)), None)
+            row.append(f"{lv}={r['mean']:.3f}" if r else f"{lv}=—")
+        tag = f" [{model}]" if model else ""
+        print(f"   simple clade ρ{tag}:  " + "  ".join(row))
 
 
 def main():
@@ -217,7 +281,8 @@ def main():
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
     figs = []
-    for name, fn in (("thinning", build_thinning), ("lambda", build_lambda)):
+    for name, fn in (("thinning", build_thinning), ("lambda", build_lambda),
+                     ("interaction", build_interaction)):
         data = fn(args.cards)
         if data is None:
             print(f"skip {name}: no matching cards in {args.cards}")

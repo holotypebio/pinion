@@ -74,6 +74,17 @@ Points are the mean over simple and complex ligands pooled (togglable to a per-f
 The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
 :::
 
+Co-training does more than raise the whole curve: on the thinning axis it flattens the dependence on how aggressively the corpus is thinned, dissolving the need to thin at all ([@fig:interaction]).
+
+:::figure{#fig:interaction component=metrics dataset=interaction}
+**Co-training dissolves the need to thin the corpus.**
+The same held-out metrics against the protein-identity thinning threshold as [@fig:thinning], now for two models: pure masked language modeling ($\lambda = 0$) and co-training with the next-substitution objective at $\lambda^\star \approx 0.3$.
+Under co-training the curves are flat and high across the whole thinning axis — the model reaches near-plateau fitness already on the raw, un-thinned corpus — whereas pure MLM must thin to recover it, and co-training on the full corpus beats the best-thinned MLM on every arm and metric.
+Panels show, left to right, information gain over a uniform baseline (nats), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between the model's log-odds and the true selective effect of nonsynonymous mutations.
+Points are the mean over simple and complex ligands pooled with error bars giving $\pm 1$ s.d. over training seeds.
+The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
+:::
+
 ## Methods
 
 TODO
