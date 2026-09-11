@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lattice folding ensemble</title>
+<!-- IBM Plex Mono + --mono, shared so other viz components can opt in the same way.
+     Keeps the amino-acid sequence readout column-aligned (the blotter theme's --mono
+     is a sans face). -->
+<link rel="stylesheet" href="../lib/fonts.css" />
+<style>
+    /* Direct-perception palette tokens (the component reads var(--...) with hex fallbacks
+       baked in, so these mainly keep the standalone preview brand-accurate). --mono is
+       supplied by ../lib/fonts.css. */
+    :root {
+        --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+        --paper: oklch(0.985 0.002 250);
+        --ink: oklch(0.22 0.008 250);
+        --ink-muted: color-mix(in oklch, var(--ink) 60%, var(--paper));
+        --ink-fill: color-mix(in oklch, var(--ink) 80%, var(--paper));
+        --line: color-mix(in oklch, var(--ink) 15%, var(--paper));
+        --wash: color-mix(in oklch, var(--ink) 6%, var(--paper));
+    }
+
+    html, body { margin: 0; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--mono); }
+    #fig { width: 100vw; height: 100vh; }
+</style>
+<div id="fig"></div>
+<script type="module">
+    import { render } from "./lattice-schematic.js";
+    const slot = document.getElementById("fig");
+    const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dataset") ?? meta?.default ?? "complex6_scurve";
+    // ?panels=N limits the grid to the first N folds (press passes the directive's
+    // `panels` attribute this way); omitted -> all folds.
+    const nPanels = Number(params.get("panels")) || undefined;
+    // ?ligand=true starts in the holo (ligand-bound) state instead of apo.
+    const ligand = params.get("ligand") === "true";
+    const data = await fetch(`./data/${id}.json`).then((r) => r.json());
+    const fig = render(slot, data, { mode: "slide", panels: nPanels, ligand });
+    new ResizeObserver(() => fig.resize()).observe(slot);
+</script>

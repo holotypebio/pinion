@@ -1,0 +1,29 @@
+/*
+ * Shared IBM Plex Mono for viz components.
+ *
+ * Link this from a component's index.html:
+ *     <link rel="stylesheet" href="../lib/fonts.css" />
+ * to both load the font and set --mono. The blotter theme (manuscript/theme/
+ * tokens.css) maps --mono to a sans face; components that need a true monospace
+ * (e.g. column-aligned amino-acid sequence readouts) opt into IBM Plex Mono here.
+ *
+ * url()s resolve relative to this file, so the woff2 live in ./fonts/ next to it.
+ */
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("./fonts/IBMPlexMono-400.woff2") format("woff2");
+}
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("./fonts/IBMPlexMono-600.woff2") format("woff2");
+}
+
+:root {
+    --mono: "IBM Plex Mono", "SF Mono", ui-monospace, "Menlo", Consolas, monospace;
+}

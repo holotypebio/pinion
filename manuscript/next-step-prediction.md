@@ -30,9 +30,21 @@ TODO
 
 ### Lattice protein synthetic data
 
-TODO
+[Description of lattice protein folding and evolution]
+
+:::figure{#fig:lattice component=lattice-schematic dataset=complex6_scurve panels=3 ligand=true}
+**Lattice proteins as a synthetic system with a known fitness landscape.**
+Each sequence folds as a self-avoiding walk on a two-dimensional square lattice.
+Residues are colored by class (hydrophobic, polar, charged) and interact through contacts between lattice-adjacent, non-bonded positions.
+Panels show representative conformations drawn from the Boltzmann ensemble at temperature $T$, with the target ligand (purple) held fixed.
+Fitness combines fold stability and ligand binding as $F = f \times (-\mathrm{BE})$, where $f$ is the equilibrium fraction of the ensemble in the native (lowest-energy) fold and $-\mathrm{BE}$ is the negative binding energy of that native fold to the ligand (higher is better).
+Every sequence thus has an exactly computable selective value against which model predictions can be scored.
+Here, fitness $F$ = 43.4 for this particular protein sequence against this particular ligand.
+:::
 
 ### Substitution modeling
+
+[Description of the next substitution task and evaluation metrics]
 
 In training protein language models via masked language modeling (MLM) it's standard practice to cluster by protein-identity and use a single representative for each cluster.
 This thinning improves empirical correlations with deep mutational scanning datasets [@meier2021language].
