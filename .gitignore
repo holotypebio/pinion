@@ -1,0 +1,59 @@
+# Files created by the pipeline, which we want to keep out of git
+data/
+logs/
+results/
+benchmarks/
+
+# Generated viz component manifests (deferred like the data/ tables they index)
+viz/*/meta.json
+
+# Compiled manuscript files
+next-step-prediction.tex
+next-step-prediction.pdf
+
+# press build output
+manuscript/dist/
+
+# Errors from tests
+*.err
+
+# From Snakemake
+.snakemake/
+
+# Sensitive environment variables
+environment*
+
+# For Python #
+##############
+*.pyc
+.tox/
+.cache/
+
+# LaTeX intermediaries #
+########################
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+
+# Compiled source #
+###################
+*.com
+*.class
+*.dll
+*.exe
+*.o
+*.so
+
+# OS generated files #
+######################
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+ehthumbs.db
+Thumbs.db
+*~
