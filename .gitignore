@@ -1,11 +1,4 @@
 # Files created by the pipeline, which we want to keep out of git
-data/
-logs/
-results/
-benchmarks/
-
-# Generated viz component manifests (deferred like the data/ tables they index)
-viz/*/meta.json
 
 # Compiled manuscript files
 next-step-prediction.tex

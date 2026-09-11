@@ -1,0 +1,9 @@
+{
+  "datasets": [
+    {
+      "id": "thinning",
+      "label": "Thinning recovers protein fitness (pure MLM, \u03bb=0)"
+    }
+  ],
+  "default": "thinning"
+}
