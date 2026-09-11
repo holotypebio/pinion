@@ -61,6 +61,19 @@ Points are the mean over simple and complex ligands pooled (togglable to a per-f
 The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
 :::
 
+Co-training the masked-language-modeling objective with the next-substitution prediction task sharpens fitness prediction ([@fig:lambda]).
+Here, 
+
+:::figure{#fig:lambda component=metrics dataset=lambda}
+**Co-training with the next-substitution objective sharpens fitness prediction.**
+Held-out performance as a function of the co-training proportion $\lambda$, the weight on the next-substitution loss in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
+$\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure next-substitution training.
+$L_\mathrm{MLM}$ uses un-thinned data.
+Panels show, left to right, information gain over a uniform baseline (nats), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between the model's log-odds and the true selective effect of nonsynonymous mutations.
+Points are the mean over simple and complex ligands pooled (togglable to a per-family split) with error bars giving $\pm 1$ s.d. over training seeds.
+The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
+:::
+
 ## Methods
 
 TODO

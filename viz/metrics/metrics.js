@@ -35,6 +35,7 @@ const ARM_LABEL = {
 };
 const GAP = 20;         // px between panels
 const MIN_PANEL = 220;  // px below which panels stack one-per-row
+const TRANSITION_MS = 500;  // toggle glide duration
 
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
@@ -172,9 +173,9 @@ export function render(container, data, opts = {}) {
         Object.assign(toggles.style, { display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" });
         toggles.append(
             segToggle(data.arms.map((a) => ({ key: a, label: ARM_LABEL[a] ?? a })), arm,
-                (k) => { arm = k; draw(lastWidth || measureWidth()); }),
+                (k) => { arm = k; animatedRedraw(); }),
             segToggle([{ key: "combined", label: "combined" }, { key: "split", label: "by family" }], famMode,
-                (k) => { famMode = k; draw(lastWidth || measureWidth()); }),
+                (k) => { famMode = k; animatedRedraw(); }),
         );
         controls.append(legendHolder, toggles);
         root.appendChild(controls);
@@ -195,6 +196,45 @@ export function render(container, data, opts = {}) {
         Object.assign(cap.style, { fontSize: "12.5px", color: "#555", textAlign: "center", margin: "6px 0 0" });
         cap.textContent = data.x.label ?? "";
         root.appendChild(cap);
+    }
+
+    // Glide marks to their new positions on toggle (like fitness-flux's animateToggle): snapshot the old
+    // dot/line/error-bar geometry, redraw (axis + labels snap), then transition each mark old → new. Only
+    // transitions when the mark counts match (an arm switch keeps the same points; combined↔split changes
+    // the count and simply snaps).
+    function snapshotMarks() {
+        return [...root.querySelectorAll("svg")].map((svg) => ({
+            dot: [...svg.querySelectorAll('g[aria-label="dot"] circle')],
+            line: [...svg.querySelectorAll('g[aria-label="line"] path')],
+            rule: [...svg.querySelectorAll('g[aria-label="rule"] line')],
+        }));
+    }
+
+    function animatedRedraw() {
+        const width = lastWidth || measureWidth();
+        const before = snapshotMarks().map((p) => ({
+            dot: p.dot.map((c) => c.getAttribute("cy")),
+            line: p.line.map((el) => el.getAttribute("d")),
+            rule: p.rule.map((el) => [el.getAttribute("y1"), el.getAttribute("y2")]),
+        }));
+        draw(width);
+        snapshotMarks().forEach((p, i) => {
+            const b = before[i];
+            if (!b) return;
+            if (b.dot.length === p.dot.length) p.dot.forEach((c, j) => {
+                const to = c.getAttribute("cy"); c.setAttribute("cy", b.dot[j]);
+                d3.select(c).transition().duration(TRANSITION_MS).attr("cy", to);
+            });
+            if (b.line.length === p.line.length) p.line.forEach((el, j) => {
+                const to = el.getAttribute("d"); el.setAttribute("d", b.line[j]);
+                d3.select(el).transition().duration(TRANSITION_MS).attr("d", to);
+            });
+            if (b.rule.length === p.rule.length) p.rule.forEach((el, j) => {
+                const y1 = el.getAttribute("y1"), y2 = el.getAttribute("y2");
+                el.setAttribute("y1", b.rule[j][0]); el.setAttribute("y2", b.rule[j][1]);
+                d3.select(el).transition().duration(TRANSITION_MS).attr("y1", y1).attr("y2", y2);
+            });
+        });
     }
 
     draw(measureWidth());

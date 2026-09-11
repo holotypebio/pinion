@@ -3,6 +3,10 @@
     {
       "id": "thinning",
       "label": "Thinning recovers protein fitness (pure MLM, \u03bb=0)"
+    },
+    {
+      "id": "lambda",
+      "label": "Co-training with the next-substitution objective sharpens fitness prediction"
     }
   ],
   "default": "thinning"
