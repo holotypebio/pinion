@@ -46,43 +46,50 @@ Here, fitness $f$ = 43.4 for this particular protein sequence against this parti
 
 #### Stationary distribution on a fixed fitness landscape
 
-With a fixed fitness landscape mutation and selection balance into a stationary distribution over sequences,
-$$\pi(a) \propto e^{\,2 N_e\, f(a)}$$
-where $\pi(a)$ is the equilibrium frequency of amino acid sequence $a$, $f(a)$ is its fitness and $N_e$ is the haploid effective population size [@sella2005application].
-This is a statistical energy function with inverse temperature $2 N_e$, where large $N_e$ sharpens the population onto peaks (selection) and small $N_e$ flattens it (drift).
+We first consider a population evolving on a fixed fitness landscape under strong-selection weak-mutation, where substitutions occur one at a time.
+The success of each mutation depends on its selective effect $s$ scaled by effective population size $N_e$ to yield $\gamma = 2 N_e s$
+$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}$$
+where $\phi$ is Kimura fixation relative to the neutral rate [@kimura1962probability] and $P(m)$ is the relative probability of mutation $m$ being the next mutation to fix.
+To isolate selection, we assume a reversible mutation process with a uniform reference distribution over amino acid sequences.
 
-The equilibrium log-odds is a scaled selection coefficient.
-Detailed balance of the fixation chain $P_{r \rightarrow v}(s)\,/\,P_{v \rightarrow r}(-s) = e^{2 N_e s}$, gives the equilibrium odds of variant $v$ vs reference $r$ at a site
-$$\log \frac{\pi_v}{\pi_r} = 2 N_e\,(f_v - f_r) = 2 N_e\,s \;\equiv\; \gamma$$
-so the log-frequency-odds is exactly the scaled selection coefficient $\gamma$ [@halpern1998evolutionary].
+At stationarity, the probability of finding the population fixed for sequence $a$ at a randomly sampled time is
+$$\pi(a) \propto e^{\,2 N_e^\star f(a)}$$
+where $f(a)$ is its fitness, $N_e$ is the haploid effective population size and $N_e^\star = N_e - 1$ under the haploid Kimura convention used here [@sella2005application].
+For large populations, $N_e^\star \approx N_e$ and we write $N_e$ in the following.
+This is a statistical energy function with inverse temperature $2 N_e$, where large populations concentrate on fitness peaks and small populations are more dispersed by drift.
+
+At a site $p$, we compare variant $v$ with reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus p}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
+Detailed balance of the fixation chain, $P_{r \rightarrow v}(s) \,/\, P_{v \rightarrow r}(-s) = e^{2 N_e s}$, gives the equilibrium log-odds
+$$\log \frac{\pi(v \mid a_{\setminus p})}{\pi(r \mid a_{\setminus p})} = 2 N_e^\star\,(f_v - f_r) \equiv \gamma.$$
+Thus equilibrium log-odds measures the scaled selection coefficient [@halpern1998evolutionary].
+Because the comparison holds the rest of the sequence fixed, it includes the effects of epistasis.
 
 :::figure{#fig:mlm_logodds_selection_coefficient src=figures/mlm_logodds_selection_coefficient.svg}
-At stationarity, residue frequency distribution is proportional to log-odds of fitness. 
+**Equilibrium residue frequencies encode fitness differences.**
+For a fixed sequence background, log-frequency odds gives the scaled selection coefficient.
 :::
 
-Analogously, a masked language model of protein sequences learns site-conditional frequencies [@meier2021language].
-Evolved sequences are draws from $\pi$.
-A masked model $p_\theta(a_p \mid a_{\setminus p})$ trained on them estimates the site-conditional frequencies, so its log-odds $\ell(m)$ is proportional to scaled selection coefficient $\gamma$
-$$\ell(m) = \log p_\theta(v \mid a_{\setminus p}) - \log p_\theta(r \mid a_{\setminus p}) \;\propto\; \gamma(m)$$
-The standard MLM / PLM log-odds _is_ a selection coefficient.
-It just sits on the classifier's own logit scale rather than on $\gamma$ and a single scalar separates the two.
+A masked language model of protein sequences [@meier2021language] learns these same site-conditional frequencies ([@fig:plm_site_conditional_frequencies]).
+Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{\setminus i})$ trained on them estimates the frequency of each residue given its background, and its log-odds
+$$\ell(m) = \log p_\theta(v \mid a_{\setminus i}) - \log p_\theta(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
+is proportional to the scaled selection coefficient of the residue change that $m$ induces.
+The standard MLM / pLM log-odds _is_ a selection coefficient.
+However, it sits on the classifier's own logit scale rather than on $\gamma$ and needs to be rescaled.
 
 :::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
-Protein language models rely on masked language modeling. 
+A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell$.
 :::
 
-The model supplies γ and the readout is Kimura.
-Same fixation readout as before, with scaled selection coefficient $\gamma$ calibrated from the masked model's log-odds by a single scalar $\kappa$
-$$\gamma(m) = \kappa\,\ell(m) \qquad \phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m \mid a, f) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}$$
-$\phi$ is the Kimura fixation in relative to the neutral rate, so that synonymous mutations have $\gamma = 0$ and $\phi = 1$.
-$\kappa$ absorbs the classifier's unknown logit gain, not effective population size.
-$N_e$ appears nowhere outside $\gamma$, so only the product $2 N_e s$ is identified.
+The language model supplies the scaled selection coefficient and the Kimura fixation law turns it into a probability distribution over which mutation fixes next ([@fig:kappa_calibration_kimura_readout]).
+We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates.
+Each candidate is then weighted by its fixation probability, and these weights are normalized over the potential mutations,
+$$\gamma(m) = \kappa\,\ell(m) \qquad \phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
+Beneficial mutations receive weights greater than 1, deleterious mutations receive weights less than 1, and synonymous changes have $\gamma = 0$ and $\phi = 1$.
+Within this approximation, $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
 
 :::figure{#fig:kappa_calibration_kimura_readout src=figures/kappa_calibration_kimura_readout.svg}
-Kappa calibration with Kimura readout. 
+The readout maps the log-odds $\ell$ (arbitrary scale) to $\gamma = \kappa\,\ell$, applies the Kimura tilt $\phi(\gamma)$ and normalizes to a distribution over candidate substitutions.
 :::
-
-
 
 ### Substitution modeling
 
