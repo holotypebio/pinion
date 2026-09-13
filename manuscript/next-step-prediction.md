@@ -42,13 +42,16 @@ Every sequence thus has an exactly computable selective value against which mode
 Here, fitness $f$ = 43.4 for this particular protein sequence against this particular ligand.
 :::
 
-### Population genetics
+### Masked language modeling
 
-#### Stationary distribution on a fixed fitness landscape
+Traditional approaches in protein language models apply _masked language modeling_ to predict masked amino acid residues given surrounding sequence context [@meier2021language].
+This objective predicts protein fitness as validated by deep mutational scanning assay data with typical Spearman rank correlations of ~0.5.
+Here, we describe the population genetic basis for this objective and demonstrate this approach on synthetic lattice protein data.
 
-We first consider a population evolving on a fixed fitness landscape under strong-selection weak-mutation, where substitutions occur one at a time.
-The success of each mutation depends on its selective effect $s$ scaled by effective population size $N_e$ to yield $\gamma = 2 N_e s$
-$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}$$
+We consider a population evolving on a constant fitness landscape under strong-selection weak-mutation, where substitutions occur one at a time.
+The success of each mutation depends on its selective effect $s$ scaled by effective population size $N_e$ to yield $\gamma = 2 N_e s$.
+This gives
+$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))},$$
 where $\phi$ is Kimura fixation relative to the neutral rate [@kimura1962probability] and $P(m)$ is the relative probability of mutation $m$ being the next mutation to fix.
 To isolate selection, we assume a reversible mutation process with a uniform reference distribution over amino acid sequences.
 
@@ -60,7 +63,7 @@ This is a statistical energy function with inverse temperature $2 N_e$, where la
 
 At a site $p$, we compare variant $v$ with reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus p}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
 Detailed balance of the fixation chain, $P_{r \rightarrow v}(s) \,/\, P_{v \rightarrow r}(-s) = e^{2 N_e s}$, gives the equilibrium log-odds
-$$\log \frac{\pi(v \mid a_{\setminus p})}{\pi(r \mid a_{\setminus p})} = 2 N_e^\star\,(f_v - f_r) \equiv \gamma.$$
+$$\log \frac{\pi(v \mid a_{\setminus p})}{\pi(r \mid a_{\setminus p})} = 2 N_e\,(f_v - f_r) = \gamma.$$
 Thus equilibrium log-odds measures the scaled selection coefficient [@halpern1998evolutionary].
 Because the comparison holds the rest of the sequence fixed, it includes the effects of epistasis.
 
@@ -70,11 +73,11 @@ For a fixed sequence background, log-frequency odds gives the scaled selection c
 :::
 
 A masked language model of protein sequences [@meier2021language] learns these same site-conditional frequencies ([@fig:plm_site_conditional_frequencies]).
-Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{\setminus i})$ trained on them estimates the frequency of each residue given its background, and its log-odds
+Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{\setminus i})$ estimates the frequency of each residue given its background, and its log-odds
 $$\ell(m) = \log p_\theta(v \mid a_{\setminus i}) - \log p_\theta(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
 is proportional to the scaled selection coefficient of the residue change that $m$ induces.
 The standard MLM / pLM log-odds _is_ a selection coefficient.
-However, it sits on the classifier's own logit scale rather than on $\gamma$ and needs to be rescaled.
+A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration and in practice $\ell$ it sits on the classifier's own logit scale and needs to be rescaled.
 
 :::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
 A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell$.
