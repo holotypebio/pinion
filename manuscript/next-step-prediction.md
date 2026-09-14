@@ -28,6 +28,14 @@ TODO
 
 ## Results and discussion
 
+### Overall objective
+
+Our overall goal is to predict substitutions along evolutionary trajectories.
+We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the single-nucleotide neighbors of the parent sequence.
+We score the substitution that actually occurred using information gain over a uniform baseline and its rank quantile among the candidates.
+Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
+We evaluate each metric on the training sequences themselves (train), unseen clades from the training trees (held-out clade), independent trajectories on training landscapes (held-out trajectory) and entirely new ligands (held-out ligand).
+
 ### Lattice protein synthetic data
 
 [Description of lattice protein folding and evolution]
@@ -42,9 +50,9 @@ Every sequence thus has an exactly computable selective value against which mode
 Here, fitness $f$ = 43.4 for this particular protein sequence against this particular ligand.
 :::
 
-### Masked language modeling
+### Population genetics and masked language modeling
 
-Traditional approaches in protein language models apply _masked language modeling_ to predict masked amino acid residues given surrounding sequence context [@meier2021language].
+Traditional approaches in protein language models apply _masked language modeling_ (MLM) to predict masked amino acid residues given surrounding sequence context [@meier2021language].
 This objective predicts protein fitness as validated by deep mutational scanning assay data with typical Spearman rank correlations of ~0.5.
 Here, we describe the population genetic basis for this objective and demonstrate this approach on synthetic lattice protein data.
 
@@ -94,47 +102,82 @@ Within this approximation, $N_e$ and $s$ enter only through their product $2N_e 
 The readout maps the log-odds $\ell$ (arbitrary scale) to $\gamma = \kappa\,\ell$, applies the Kimura tilt $\phi(\gamma)$ and normalizes to a distribution over candidate substitutions.
 :::
 
-### Substitution modeling
+The stationary relationship described above motivates masked language modeling (MLM) as a first training objective.
+We mask residue positions $M$ in a protein sequence $a$ and train the model to reconstruct them from a corrupted input $\tilde a$.
+The masked cross-entropy loss is
+$$L_\mathrm{MLM} = -\frac{1}{|M|}\sum_{i \in M} \log p_{\theta,i}(a_i \mid \tilde a),$$
+averaged over sequences and choices of $M$.
+When the training corpus represents the stationary distribution on a fixed landscape, the masked conditionals provide estimates of scaled selection.
+This is the standard approach for protein language models to learn fitness of sequences and variants.
 
-[Description of the next substitution task and evaluation metrics]
-
-In training protein language models via masked language modeling (MLM) it's standard practice to cluster by protein-identity and use a single representative for each cluster.
-This thinning improves empirical correlations with deep mutational scanning datasets [@meier2021language].
-We observe a similar result when training solely with a MLM objective ([@fig:thinning]).
-We observe improved fitness prediction when thinning by protein-identity with a rough plateau between 94% and 56% identity.
-Without thinning, phylogenetic happenstance in covariance across sites can masquerade as epistatic relationships. 
+However, closely related sequences share inherited residue patterns and densely sampled lineages give these patterns greater weight in the training loss.
+To reduce redundancy, protein language model training commonly clusters sequences by protein identity and samples representatives from the clusters [@meier2021language].
+We find that this thinning also improves fitness prediction in the lattice system when training solely with the MLM objective ([@fig:thinning]).
+Performance improves from the raw corpus and reaches a broad plateau between roughly 94% and 56% identity.
+Without thinning, phylogenetic happenstance in covariance across sites can masquerade as epistatic relationships.
 
 :::figure{#fig:thinning component=metrics dataset=thinning}
-**Thinning the training corpus recovers protein fitness.**
-Held-out performance of a next-substitution prediction task trained by masked language modeling ($\lambda = 0$) as a function of how aggressively the training corpus is thinned.
-The x-axis clusters amino acid sequences at a protein-identity threshold from raw (no clustering) down to 50%.
-Panels show, left to right, information gain over a uniform baseline (nats), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between the model's log-odds and the true selective effect of nonsynonymous mutations.
-Points are the mean over simple and complex ligands pooled (togglable to a per-family split) with error bars giving $\pm 1$ s.d. over training seeds.
-The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
+**Thinning the training corpus improves fitness prediction from masked language modeling.**
+Performance of models trained solely by masked language modeling ($\lambda = 0$) as a function of the protein-identity threshold used to thin the training corpus.
+The x-axis ranges from raw sequences without clustering to representatives clustered at 50% identity.
+Panels show information gain over a uniform baseline (nats; higher is better), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between model log-odds and true selective effects of nonsynonymous mutations (higher is better).
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
+Controls switch between the four evaluation groups and between results combining simple and complex ligands or showing each family separately.
 :::
 
-Co-training the masked-language-modeling objective with the next-substitution prediction task sharpens fitness prediction ([@fig:lambda]).
-Here, 
+### Next substitution modeling
+
+Thinning reduces redundancy, but does not ensure that the remaining sequences represent equilibrium.
+Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
+We instead train the model to predict the observed transitions between sequences.
+In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m$ producing its child.
+The entire parent protein remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
+These wildtype-marginal scores are distinct from the masked conditionals used above.
+We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
+The substitution cross-entropy loss is
+$$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m \mid x),$$
+averaged over observed transitions.
+Synonymous events remain in the loss, with their selective effects fixed at zero.
+Gradients pass through the fixation weights and their normalization into the protein model and the global calibration parameter $\kappa$.
+
+This objective fits the conditional probability of a substitution given its parent, so it does not require parent sequences to be sampled at equilibrium.
+Each unique transition contributes once, regardless of how many descendants inherit the resulting mutation.
+The supervision comes from observed sequence changes, without requiring fitness measurements as training labels.
+
+We next test whether combining residue reconstruction and substitution prediction improves performance.
+Both objectives train the same protein model, with their relative weights controlled by $\lambda$,
+$$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
+Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
+
+Using the full training corpus, we find that intermediate weights give higher information gain and lower rank quantiles than either objective alone across the held-out evaluation groups ([@fig:lambda]).
+Information gain generally peaks around $\lambda \approx 0.3$–$0.4$.
+Fitness Spearman shows a different pattern, reaching its highest values under pure substitution training.
+These results suggest that residue reconstruction adds useful constraints for substitution prediction, even though it does not maximize correlation with true selective effects.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
-**Co-training with the next-substitution objective sharpens fitness prediction.**
-Held-out performance as a function of the co-training proportion $\lambda$, the weight on the next-substitution loss in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
-$\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure next-substitution training.
-$L_\mathrm{MLM}$ uses un-thinned data.
-Panels show, left to right, information gain over a uniform baseline (nats), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between the model's log-odds and the true selective effect of nonsynonymous mutations.
-Points are the mean over simple and complex ligands pooled (togglable to a per-family split) with error bars giving $\pm 1$ s.d. over training seeds.
-The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
+**Co-training improves next-substitution prediction.**
+Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
+$\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
+The training corpus is un-thinned throughout.
+Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman, as in [@fig:thinning].
+Intermediate weights give the best next-substitution performance, while fitness Spearman is highest under pure substitution training.
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
+Controls switch between evaluation groups and combined or separate ligand families.
 :::
 
-Co-training does more than raise the whole curve: on the thinning axis it flattens the dependence on how aggressively the corpus is thinned, dissolving the need to thin at all ([@fig:interaction]).
+We then repeat the thinning experiment under co-training at $\lambda \approx 0.3$ ([@fig:interaction]).
+Here we thin the sequences used for MLM while retaining the full set of substitution training examples.
+Performance is much less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
+For held-out clades, nonsynonymous fitness Spearman is approximately 0.44 for simple ligands and 0.41 for complex ligands under co-training on the full corpus, compared with 0.26 and 0.14 for the best-thinned MLM.
 
 :::figure{#fig:interaction component=metrics dataset=interaction}
-**Co-training dissolves the need to thin the corpus.**
-The same held-out metrics against the protein-identity thinning threshold as [@fig:thinning], now for two models: pure masked language modeling ($\lambda = 0$) and co-training with the next-substitution objective at $\lambda^\star \approx 0.3$.
-Under co-training the curves are flat and high across the whole thinning axis — the model reaches near-plateau fitness already on the raw, un-thinned corpus — whereas pure MLM must thin to recover it, and co-training on the full corpus beats the best-thinned MLM on every arm and metric.
-Panels show, left to right, information gain over a uniform baseline (nats), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between the model's log-odds and the true selective effect of nonsynonymous mutations.
-Points are the mean over simple and complex ligands pooled with error bars giving $\pm 1$ s.d. over training seeds.
-The arm toggle switches between the in-sample training rung and the held-out clade, trajectory and ligand arms.
+**Co-training reduces the dependence on corpus thinning.**
+Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda^\star \approx 0.3$.
+Only the MLM sequence corpus is thinned; the substitution training examples are retained in full.
+Under co-training, performance is less sensitive to the thinning threshold and is already high on the raw corpus.
+Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman.
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
+Controls switch between the four evaluation groups.
 :::
 
 ## Methods
