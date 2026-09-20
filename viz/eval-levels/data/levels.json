@@ -1,0 +1,33 @@
+{
+  "figure": "evaluation",
+  "title": "Four levels of evaluation",
+  "footnote": "Each dot is a sequence; connecting segments represent substitutions. Tree shapes and trajectory lengths are schematic.",
+  "colors": {
+    "train": "#2b7bc4",
+    "heldout": "#e8ab07",
+    "cladeWash": "#fbf3d4",
+    "ligand": "#9d84bd",
+    "newCard": "#fdf8ea",
+    "newCardStroke": "#eadfb4"
+  },
+  "legend": [
+    { "label": "Training data", "key": "train" },
+    { "label": "Held-out data", "key": "heldout" }
+  ],
+  "trainingRegion": {
+    "primaryLigand": { "label": "Ligand A", "glyph": [[0,0],[1,0],[1,1],[2,1]] },
+    "treeLabel": "Phylogenetic tree",
+    "trajLabel": "Independent trajectories"
+  },
+  "newRegion": {
+    "ligands": [
+      { "label": "Ligand B", "glyph": [[0,0],[1,0],[0,1]] }
+    ]
+  },
+  "levels": [
+    { "n": 1, "key": "train", "label": "Train", "heldout": false, "desc": "Sequences used in training" },
+    { "n": 2, "key": "clade", "label": "Held-out clade", "heldout": true, "desc": "New clade within a training tree" },
+    { "n": 3, "key": "trajectory", "label": "Held-out trajectory", "heldout": true, "desc": "Independent start,\nsame fitness landscape" },
+    { "n": 4, "key": "ligand", "label": "Held-out ligand", "heldout": true, "desc": "Entire landscape absent\nfrom training" }
+  ]
+}

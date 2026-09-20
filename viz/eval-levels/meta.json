@@ -1,0 +1,6 @@
+{
+  "datasets": [
+    { "id": "levels", "label": "Four evaluation levels" }
+  ],
+  "default": "levels"
+}
