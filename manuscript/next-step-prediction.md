@@ -18,27 +18,50 @@ links:
     url: https://github.com/pegasus-research/next-step-prediction
 ---
 
-## Abstract
+# Abstract
 
 TODO
 
-## Introduction
+# Introduction
 
 TODO
 
-## Results and discussion
+# Results and discussion
 
-### Overall objective
+## Lattice protein synthetic data
+
+### Objective and generalization
 
 Our overall goal is to predict substitutions along evolutionary trajectories.
 We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the single-nucleotide neighbors of the parent sequence.
 We score the substitution that actually occurred using information gain over a uniform baseline and its rank quantile among the candidates.
 Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
-We evaluate each metric on the training sequences themselves (train), unseen clades from the training trees (held-out clade), independent trajectories on training landscapes (held-out trajectory) and entirely new ligands (held-out ligand).
+We evaluate each metric on the training sequences themselves (train), unseen clades from the training trees (held-out clade), independent trajectories on training landscapes (held-out trajectory) and entirely new ligands (held-out ligand), a progression of increasing distribution shift ([@fig:evaluation]).
 
-### Lattice protein synthetic data
+:::figure{#fig:evaluation component=eval-levels dataset=levels}
+**Four evaluation levels of increasing distribution shift.**
+Within a training landscape (defined by one ligand), *train* is the sequences the model saw, *held-out clade* is unseen branches of the same phylogenetic tree (shared recent ancestry) and *held-out trajectory* is an independent evolutionary walk on the same landscape with no shared ancestry.
+*Held-out ligand* moves to an entirely new landscape (a new ligand), the most out-of-distribution test.
+Simple and complex ligand families are evaluated separately within each level.
+:::
 
-[Description of lattice protein folding and evolution]
+### Lattice protein corpus generation
+
+We use lattice proteins as a synthetic system in which sequence, structure and fitness are explicitly linked ([@fig:lattice]). 
+Each protein consists of 18 amino acids encoded by a 54-nucleotide DNA sequence and folds as a self-avoiding walk on a two-dimensional square lattice.
+Non-bonded residues at adjacent lattice positions interact through amino-acid-specific contact energies, scored using the Miyazawa–Jernigan contact potential [@miyazawa1985estimation], with additional contacts between the protein and a fixed ligand.
+These energies determine the Boltzmann distribution over conformations, with the lowest-energy conformation defining the native fold.
+We define fitness as the equilibrium fraction of the protein in its native fold multiplied by the negative binding energy of that fold to the ligand [@bloom2004stability].
+High fitness thus requires both stable folding and favorable binding.
+We generate distinct fitness landscapes for 1,000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
+Within each landscape, substitutions can alter contacts and the preferred fold, making their fitness effects dependent on the surrounding sequence.
+
+We evolve these proteins at the DNA level under strong-selection weak-mutation (SSWM) dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears.
+At each step, we evaluate the fitness effects of all single-nucleotide mutations and sample the next substitution in proportion to its mutation rate and Kimura fixation probability [@kimura1962probability], which depends on its fitness effect and the effective population size. 
+Synonymous mutations are neutral and mutations introducing stop codons are lethal.
+Beneficial mutations are more likely to fix, although neutral and deleterious substitutions can also accumulate through drift. 
+We vary mutation spectra and effective population sizes among ligands and generate both independent evolutionary trajectories and branching phylogenies on each landscape.
+Recording every substitution gives us sequence corpora with known evolutionary histories and fitness effects, allowing us to evaluate prediction across shared ancestry, independent trajectories and distinct landscapes.
 
 :::figure{#fig:lattice component=lattice-schematic dataset=complex6_scurve panels=3 ligand=true}
 **Lattice proteins as a synthetic system with a known fitness landscape.**
@@ -85,7 +108,7 @@ Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{
 $$\ell(m) = \log p_\theta(v \mid a_{\setminus i}) - \log p_\theta(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
 is proportional to the scaled selection coefficient of the residue change that $m$ induces.
 The standard MLM / pLM log-odds _is_ a selection coefficient.
-A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration and in practice $\ell$ it sits on the classifier's own logit scale and needs to be rescaled.
+A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration [@guo2017calibration] and in practice $\ell$ it sits on the classifier's own logit scale and needs to be rescaled.
 
 :::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
 A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell$.
@@ -180,6 +203,16 @@ Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between the four evaluation groups.
 :::
 
-## Methods
+## Empirical analyses
+
+### Comparison to next substitution prediction in antiGen
+
+_Narrow focus on the head-to-head comparison with antiGen using evals in their paper and using the same train/test data for influenza, SARS-CoV-2, etc..._
+
+### Predicting evolution in empirical data
+
+_Experimenting now with ribosomal protein S9 where we have lots of training data available. Aim to compute info gain and rank quantile on held-out clades. Look at distribution of fitness effects of potential mutations and realized substitutions. Do substitutions follow the population genetic expectation? How much does epistasis buffet the fitness distribution from step to step?_
+
+# Methods
 
 TODO
