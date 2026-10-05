@@ -205,14 +205,25 @@ Controls switch between the four evaluation groups.
 
 ## Empirical analyses
 
-### Comparison to next substitution prediction in antiGen
+### Conserved proteins and purifying selection
 
-_Narrow focus on the head-to-head comparison with antiGen using evals in their paper and using the same train/test data for influenza, SARS-CoV-2, etc..._
+We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
+We use a cotrain objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to the diverse corpus of the ESMC Atlas protein sequence dataset.
+Masked language training with just this diverse corpus results in little update to ESMC weights.
+Here, the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
 
-### Predicting evolution in empirical data
+We find cotraining on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9]).
+We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.29 with cotraining ([@fig:s9]B).
+We find that the top 10% of model candidates represents 66% of realized nonsynonymous substitutions ([@fig:s9]C).
 
-_Experimenting now with ribosomal protein S9 where we have lots of training data available. Aim to compute info gain and rank quantile on held-out clades. Look at distribution of fitness effects of potential mutations and realized substitutions. Do substitutions follow the population genetic expectation? How much does epistasis buffet the fitness distribution from step to step?_
+:::figure{#fig:s9 src=figures/s9.png}
+**Ribosomal protein S9.**
+:::
 
+### Fast evolving proteins and positive selection
+
+Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense
+Show that we're competitive with antiGen for this task
 # Methods
 
 TODO
