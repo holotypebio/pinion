@@ -1,0 +1,16 @@
+# Pinned S3 source data for the S9 (bac120 ribosomal protein S9) experiment.
+#
+# data-prep tag: s9-corpus-v4  (produced upstream in the substitutions data-prep repo)
+#
+# `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
+# and they are then committed here. A later fetch whose digest differs fails the fetch rule.
+tag: s9-corpus-v4
+assets:
+  corpus:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/substitutions.jsonl.zst"
+    sha256: "f0e55a977ae1bebb86864e13f0c5a9374db97367560c14bd2bd854fd06d5e612"
+    bytes: 1481692
+  rehearsal:
+    s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
+    sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
+    bytes: 86477699

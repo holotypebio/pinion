@@ -1,0 +1,152 @@
+# S9 analysis: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.
+#
+# Two laptop-runnable fetch rules stage the pinned S3 inputs into the gitignored `s9/data/`; three
+# GPU-host rules (train-card -> select-ckpt -> eval-card) run manifold on a CUDA / H100 host and
+# (re)produce the committed eval bundle in `s9/source-data/bundle/`. The GPU rules are deliberately
+# NOT reachable from the default `rule all`: on a laptop the committed bundle is present, so
+# `snakemake s9` is a no-op; the bundle is the reproducibility seam. See s9/README.md.
+import yaml
+
+S9 = config["s9"]
+S9_RUN = S9["run_name"]                                   # e.g. s9_bb1e-4
+S9_RUNDIR = f"s9/data/runs/{S9_RUN}"
+S9_CORPUS = "s9/data/substitutions.jsonl.zst"
+S9_REHEARSAL = "s9/data/atlas-500k.faa.zst"
+S9_CONFIG = "s9/configs/s9.yaml"                          # the clean arm (s9_frozen available by swapping)
+
+# The committed seam (consumed by downstream / validated by `rule s9`). It has NO producing rule,
+# so Snakemake treats it as a static input and never tries to rebuild it on a laptop.
+S9_SEAM = [
+    "s9/source-data/bundle/strat.json",
+    "s9/source-data/bundle/dfe.json",
+    "s9/source-data/bundle/card_curve.jsonl",
+]
+# What eval-card produces on the GPU host (gitignored). Promote to the seam with a manual commit.
+S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S9_SEAM]
+
+# S3 keys are the single source of truth in the pin; read them at parse time.
+with open(S9["corpus_pin"]) as _fh:
+    _PIN = yaml.safe_load(_fh)
+S9_CORPUS_S3 = _PIN["assets"]["corpus"]["s3"]
+S9_REHEARSAL_S3 = _PIN["assets"]["rehearsal"]["s3"]
+AWS_FLAG = "--no-sign-request" if S9.get("aws_no_sign_request") else ""
+
+
+rule all_s9:
+    """Laptop seam: assert the committed S9 eval bundle is present (pulls no GPU work)."""
+    input:
+        S9_SEAM,
+
+
+# ---- Data prep (laptop-runnable: aws CLI + python, no manifold) ------------------------------
+
+rule s9_fetch_corpus:
+    """Fetch the pinned S9 substitutions corpus from S3 and verify its sha256 against the pin."""
+    output:
+        S9_CORPUS,
+    params:
+        url=S9_CORPUS_S3,
+        flag=AWS_FLAG,
+        pin=S9["corpus_pin"],
+    log:
+        "logs/s9/fetch_corpus.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        (
+          aws s3 cp {params.flag} {params.url} {output}
+          python s9/scripts/verify_pin.py {params.pin} corpus {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule s9_fetch_rehearsal:
+    """Fetch the pinned atlas-500k MLM rehearsal corpus from S3 and verify its sha256."""
+    output:
+        S9_REHEARSAL,
+    params:
+        url=S9_REHEARSAL_S3,
+        flag=AWS_FLAG,
+        pin=S9["corpus_pin"],
+    log:
+        "logs/s9/fetch_rehearsal.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        (
+          aws s3 cp {params.flag} {params.url} {output}
+          python s9/scripts/verify_pin.py {params.pin} rehearsal {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+# ---- GPU host (CUDA / H100): co-train + score. Not in `rule all`; run explicitly. ------------
+
+rule s9_train_card:
+    """Co-train the S9 substitution predictor (manifold train-card). GPU host only."""
+    input:
+        corpus=S9_CORPUS,
+        rehearsal=S9_REHEARSAL,
+        config=S9_CONFIG,
+    output:
+        f"{S9_RUNDIR}/card_curve.jsonl",
+    log:
+        "logs/s9/train_card.txt",
+    shell:
+        # cd into the analysis dir so the vendored config's relative paths (data/, data/runs/) resolve;
+        # the pipe to tee runs in the parent shell (repo root) so {log} is correct.
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9.yaml ) 2>&1 | tee {log}
+        """
+
+
+rule s9_select_ckpt:
+    """Pick the best checkpoint by held-out test_nonsyn_ig, restricted to steps saved on disk."""
+    input:
+        f"{S9_RUNDIR}/card_curve.jsonl",
+    output:
+        f"{S9_RUNDIR}/best_ckpt.txt",
+    params:
+        run_dir=S9_RUNDIR,
+    log:
+        "logs/s9/select_ckpt.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python s9/scripts/select_ckpt.py {input} --run-dir {params.run_dir} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule s9_eval_card:
+    """Score the selected checkpoint into the eval bundle (manifold eval-card). GPU host only.
+
+    Writes strat.json + dfe.json + card_curve.jsonl to the gitignored s9/data/bundle/. Promote it
+    to the committed seam (s9/source-data/bundle/) with a manual `cp` + commit — this keeps the seam
+    free of a producing rule so laptop builds never try to regenerate it.
+
+    site.json is intentionally not produced: the compact `substitutions` schema carries no
+    per-candidate alignment columns, so manifold's eval-card skips the site forecast.
+    """
+    input:
+        best=f"{S9_RUNDIR}/best_ckpt.txt",
+        corpus=S9_CORPUS,
+        config=S9_CONFIG,
+    output:
+        S9_EVAL_OUT,
+    params:
+        run=S9_RUN,
+    log:
+        "logs/s9/eval_card.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/bundle
+        ( cd s9 && manifold eval-card --config configs/s9.yaml \
+            --ckpt data/runs/{params.run}/$(cat data/runs/{params.run}/best_ckpt.txt) \
+            --out-dir data/bundle ) 2>&1 | tee {log}
+        """

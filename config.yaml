@@ -1,0 +1,25 @@
+# Top-level configuration for the reproducible analysis workflow.
+#
+# Each entry in `analyses` is a top-level subdirectory (e.g. `s9/`) with its own `.smk` rules,
+# vendored recipe, pinned source data, and committed eval bundle. See `s9/README.md`.
+
+analyses:
+  - s9
+
+# manifold is the GPU-host tool that runs train-card / eval-card. It is NOT needed on a laptop
+# (the laptop only fetches/verifies inputs and reproduces downstream from the committed bundle).
+# Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
+manifold:
+  repo: "git+https://github.com/pegasus-research/manifold.git"
+  ref: "05f5450"        # manifold main HEAD; switch to a release tag / PyPI once available
+  torch_index: "https://download.pytorch.org/whl/cu128"
+
+# S9: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.
+s9:
+  group: "bac120-nt-full-actino-PF00380.20"
+  run_name: "s9_bb1e-4"                       # must match train.run_name in s9/configs/s9.yaml
+  corpus_pin: "s9/source-data/corpus.pin.yaml"
+  aws_no_sign_request: false                  # flip to true once the S3 bucket is public
+  arms:                                       # vendored manifold recipes (clean + frozen baseline)
+    s9: "s9/configs/s9.yaml"
+    s9_frozen: "s9/configs/s9_frozen.yaml"

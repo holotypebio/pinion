@@ -8,6 +8,18 @@ live in the companion `contour` repo. This repo distills the committed report ca
 
 The repo data is regenerated from the committed cards by a Snakemake workflow with `snakemake -c1`.
 
+## Analyses
+
+Empirical analyses live in top-level per-analysis subdirectories, each wired into the workflow via
+`include:` in the root `Snakefile` and configured under `config.yaml`. Each analysis keeps fetched
+and generated files in a gitignored `data/` and commits its small reproducibility seam under
+`source-data/`.
+
+- [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis. Fetch the pinned S3
+  inputs, then co-train and score with [`manifold`](https://github.com/pegasus-research/manifold)
+  on a CUDA / H100 host; the committed eval bundle (`s9/source-data/bundle/`) is what the manuscript
+  figure is built from. `snakemake s9` validates the seam on a laptop.
+
 ## Manuscript
 
 From `manuscript/`, preview or build with [`press`](https://github.com/pegasus-research/press):

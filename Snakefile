@@ -5,9 +5,18 @@
 # per-cell outputs, copied from contour), and this workflow distills them into the render-ready JSON the
 # viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
+#
+# Per-analysis workflows live in top-level subdirs (e.g. `s9/`) and are wired in via `include:`.
+# `rule all` stays the lattice-metrics build so the laptop default never triggers GPU work; run a
+# per-analysis target (e.g. `snakemake s9`) explicitly.
 import glob
 
+configfile: "config.yaml"
+
 FIGURES = ["thinning", "lambda", "interaction"]
+
+
+include: "s9/s9.smk"
 
 
 rule all:
@@ -27,3 +36,9 @@ rule metrics_data:
         "viz/metrics/data/meta.json",
     shell:
         "python scripts/build_metrics_data.py"
+
+
+rule s9:
+    """Validate the committed S9 eval bundle (laptop seam). See s9/s9.smk for the GPU-host rules."""
+    input:
+        rules.all_s9.input,

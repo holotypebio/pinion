@@ -1,0 +1,8 @@
+# Laptop dependencies for driving the workflow (fetch + verify inputs, reproduce downstream from
+# the committed eval bundle). The GPU stage (manifold train-card / eval-card) runs on a separate
+# CUDA / H100 host and installs manifold there — see s9/README.md; manifold is NOT listed here.
+#
+# The `aws` CLI is also required on PATH (a system binary, e.g. `brew install awscli`).
+snakemake
+pyyaml
+numpy

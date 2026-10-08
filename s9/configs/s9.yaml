@@ -1,0 +1,39 @@
+# bac120 ribosomal-protein-S9 substitution analysis — the clean recipe (lambda=0.5, block dropout OFF,
+# mask-only MLM, global mu head, per-stratum kappa via the corpus `group`).
+#
+# Paths are relative to the run cwd, which is this analysis dir (`s9/`) — the s9.smk rules `cd s9` before
+# invoking manifold.
+#
+#   cd s9 && manifold train-card --config configs/s9.yaml
+#   cd s9 && manifold eval-card  --config configs/s9.yaml --ckpt data/runs/s9_bb1e-4/checkpoint-<best> --out-dir source-data/bundle/
+#
+# Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
+model:
+  esmc_name: esmc_600m
+  freeze: none
+  z_source: none
+  mu_head: global
+data:
+  corpus: data/substitutions.jsonl.zst      # one file; train/test is a per-record `split` field; .zst read on the fly
+  mlm_data: data/atlas-500k.faa.zst         # broad MLM rehearsal (FASTA.zst); omit for a single-corpus run
+  group: bac120-nt-full-actino-PF00380.20
+loss:
+  lambda_subst: 0.5
+  parent_dropout: 0
+  dropout: 0                                # ESM-C block-output dropout OFF (the MLM-confound resolution)
+  mlm_mask_only: true                       # mask-only MLM (not BERT 80/10/10)
+  label_smooth: 0.0
+optim:
+  lr: 2.0e-3
+  backbone_lr: 1.0e-4
+  warmup: 100
+  weight_decay: 0.05
+train:
+  run_name: s9_bb1e-4
+  out_dir: data/runs                        # train outputs stay in the gitignored data/ tree
+  batch_size: 16
+  steps: 3000
+  save_steps: 500
+  save_limit: 20
+  card_eval_steps: 250                      # held-out fixation info-gain -> data/runs/<run>/card_curve.jsonl
+  project: manifold-s9

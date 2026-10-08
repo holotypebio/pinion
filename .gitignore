@@ -12,6 +12,14 @@ manuscript/dist/
 
 # From Snakemake
 .snakemake/
+logs/
+
+# Per-analysis working data: fetched S3 inputs + training runs. The committed seam lives in each
+# analysis's source-data/ (versioned). Add one line per analysis.
+s9/data/
+
+# wandb run dirs written by manifold train-card (WANDB_MODE=offline) in the run cwd
+wandb/
 
 # Sensitive environment variables
 environment*
