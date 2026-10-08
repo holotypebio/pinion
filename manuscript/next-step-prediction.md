@@ -213,11 +213,15 @@ Masked language training with just this diverse corpus results in little update 
 Here, the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
 
 We find cotraining on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9]).
-We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.29 with cotraining ([@fig:s9]B).
-We find that the top 10% of model candidates represents 66% of realized nonsynonymous substitutions ([@fig:s9]C).
+We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.29 with cotraining ([@fig:s9]A).
+We find that the top 10% of model candidates represents 66% of realized nonsynonymous substitutions ([@fig:s9]B).
 
-:::figure{#fig:s9 src=figures/s9.png}
-**Ribosomal protein S9.**
+:::figure{#fig:s9 component=fitness-effects dataset=s9}
+**Ribosomal protein S9 substitution forecast.**
+(A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
+(B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
+(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
 ### Fast evolving proteins and positive selection

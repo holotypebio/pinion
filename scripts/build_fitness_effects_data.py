@@ -1,0 +1,157 @@
+#!/usr/bin/env python
+"""Distill a committed eval bundle into render-ready JSON for the viz/fitness-effects component.
+
+Reads an analysis's ``eval-card`` bundle (``dfe.json`` + ``strat.json``) and writes one minified
+``<out-dir>/<dataset>.json`` plus the component-root ``meta.json`` (upserted, so multiple analyses
+accumulate as datasets). All binning / aggregation lives here so the figure's ``render()`` stays pure.
+
+Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matched to it:
+  A per-fixation info-gain   strat.rows[].ig (all) / .ig_ns (nonsyn pool)   hist on [-6,8]
+  B capture curve            strat.rows[].rq / .rq_ns                       cap(q)=mean(rq<=q)
+  C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist on [-12,8]
+  D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  bins on [-8,8]
+
+    python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle --dataset s9
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+
+import numpy as np
+
+# report-card role palette (from plot_dfe.py): nonsyn / selection-aware = blue, all = brown,
+# available pool = grey, Kimura = near-black.
+NON, ALLC, AVAIL, KIMURA = "#3471ae", "#9f7d4b", "#c9c9c9", "#111111"
+
+
+def phi(g):
+    """Kimura fixation probability (relative): gamma/(1-e^-gamma), with the gamma->0 limit."""
+    g = np.asarray(g, float)
+    return np.where(np.abs(g) < 1e-6, 1.0 + g / 2.0, g / (1.0 - np.exp(-g)))
+
+
+def hist_bins(x, edges):
+    """Density histogram as a list of {x1, x2, y} (one per bin) for Plot.rectY."""
+    y, _ = np.histogram(np.asarray(x, float), bins=edges, density=True)
+    return [{"x1": float(edges[i]), "x2": float(edges[i + 1]), "y": float(y[i])} for i in range(len(y))]
+
+
+def finite_or_none(a):
+    return [None if not np.isfinite(v) else float(v) for v in a]
+
+
+def build(bundle_dir, dataset):
+    bundle = pathlib.Path(bundle_dir)
+    dfe = json.loads((bundle / "dfe.json").read_text())
+    strat = json.loads((bundle / "strat.json").read_text())
+    rows = strat["rows"]
+    kappa = dfe.get("kappa")
+    group = strat.get("group") or dfe.get("kappa_group")
+
+    # --- A: per-fixation info-gain (nats) ---
+    ig_all = np.array([r["ig"] for r in rows if r.get("ig") is not None], float)
+    ig_ns = np.array([r["ig_ns"] for r in rows if r.get("ig_ns") is not None], float)
+    ig_edges = np.linspace(-6, 8, 57)
+    infogain = {
+        "xlabel": "info-gain (nats)", "xdomain": [-4, 6], "zero": 0,
+        "series": [
+            {"key": "all", "label": "all substitutions", "color": ALLC,
+             "n": int(ig_all.size), "mean": float(ig_all.mean()) if ig_all.size else None,
+             "bins": hist_bins(ig_all, ig_edges)},
+            {"key": "ns", "label": "nonsyn", "color": NON,
+             "n": int(ig_ns.size), "mean": float(ig_ns.mean()) if ig_ns.size else None,
+             "bins": hist_bins(ig_ns, ig_edges)},
+        ],
+    }
+
+    # --- B: capture curve  cap(q) = fraction of observed with rank_quantile <= q ---
+    rq_all = np.array([r["rq"] for r in rows if r.get("rq") is not None], float)
+    rq_ns = np.array([r["rq_ns"] for r in rows if r.get("rq_ns") is not None], float)
+    q = np.linspace(0, 1, 201)
+    cap = lambda a: (a[:, None] <= q[None, :]).mean(axis=0) if a.size else np.zeros_like(q)
+    capture = {
+        "xlabel": "fraction of candidates nominated", "ylabel": "fraction of observed captured", "mark": 0.1,
+        "q": finite_or_none(q),
+        "series": [
+            {"key": "all", "label": "all substitutions", "color": ALLC, "n": int(rq_all.size),
+             "y": finite_or_none(cap(rq_all))},
+            {"key": "ns", "label": "nonsyn", "color": NON, "n": int(rq_ns.size),
+             "y": finite_or_none(cap(rq_ns))},
+        ],
+    }
+
+    # --- C: DFE  available pool vs realized fixations on gamma = kappa*ell ---
+    bg = np.asarray(dfe["background"], float)
+    fg = np.asarray(dfe["foreground"], float)
+    dfe_edges = np.linspace(-12, 8, 81)
+    dfe_panel = {
+        "xlabel": "Scaled selective coefficient γ", "xdomain": [-12, 8], "drift": [-1, 1],
+        "available": {"label": "available", "color": AVAIL,
+                      "n": int(dfe.get("n_background_full", bg.size)), "bins": hist_bins(bg, dfe_edges)},
+        "fixed": {"label": "fixed", "color": NON,
+                  "n": int(dfe.get("n_foreground", fg.size)), "bins": hist_bins(fg, dfe_edges)},
+    }
+
+    # --- D: fixation propensity  (fixed density / available density) vs Kimura phi(gamma) ---
+    gedges = np.linspace(-8, 8, 65)
+    gctr = 0.5 * (gedges[:-1] + gedges[1:])
+    hb, _ = np.histogram(bg, bins=gedges, density=True)
+    hf, _ = np.histogram(fg, bins=gedges, density=True)
+    ratio = hf / np.where(hb > 0, hb, np.nan)
+    ph = phi(gctr)
+    kimura = ph / np.nanmean(ph) * np.nanmean(ratio)        # scale phi to overlay the empirical ratio
+    propensity = {
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "fixed / available", "xdomain": [-8, 8], "drift": [-1, 1],
+        "color": NON, "kimuraColor": KIMURA,
+        "g": finite_or_none(gctr), "ratio": finite_or_none(ratio), "kimura": finite_or_none(kimura),
+    }
+
+    return {
+        "dataset": dataset, "group": group,
+        "kappa": (float(kappa) if kappa is not None else None),
+        "panels": {"infogain": infogain, "capture": capture, "dfe": dfe_panel, "propensity": propensity},
+    }
+
+
+def upsert_meta(meta_path, dataset, label):
+    """Read-modify-write the component-root meta.json so later analyses accumulate as datasets."""
+    meta = {"datasets": [], "default": dataset}
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text())
+        except json.JSONDecodeError:
+            pass
+    datasets = [d for d in meta.get("datasets", []) if d.get("id") != dataset]
+    datasets.append({"id": dataset, "label": label})
+    datasets.sort(key=lambda d: d["id"])
+    meta["datasets"] = datasets
+    meta.setdefault("default", dataset)
+    meta_path.write_text(json.dumps(meta, indent=2) + "\n")
+    return meta
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--bundle", default="s9/source-data/bundle", help="dir holding dfe.json + strat.json")
+    ap.add_argument("--dataset", default="s9", help="output id (data/<dataset>.json) and meta entry")
+    ap.add_argument("--label", default=None, help="human label for the meta dataset entry")
+    ap.add_argument("--out-dir", default="viz/fitness-effects/data")
+    args = ap.parse_args()
+
+    outdir = pathlib.Path(args.out_dir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    data = build(args.bundle, args.dataset)
+    (outdir / f"{args.dataset}.json").write_text(json.dumps(data, separators=(",", ":")))
+    label = args.label or data.get("group") or args.dataset
+    upsert_meta(outdir.parent / "meta.json", args.dataset, label)
+
+    ig = data["panels"]["infogain"]["series"]
+    print(f"wrote {outdir}/{args.dataset}.json  kappa={data['kappa']:.3f} "
+          f"ig_all(n={ig[0]['n']},μ={ig[0]['mean']:+.2f}) ig_ns(n={ig[1]['n']},μ={ig[1]['mean']:+.2f})")
+    print(f"upserted {outdir.parent}/meta.json  label={label!r}")
+
+
+if __name__ == "__main__":
+    main()

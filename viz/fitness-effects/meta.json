@@ -1,0 +1,9 @@
+{
+  "datasets": [
+    {
+      "id": "s9",
+      "label": "Ribosomal protein S9 substitution forecast"
+    }
+  ],
+  "default": "s9"
+}

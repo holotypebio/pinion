@@ -24,6 +24,9 @@ S9_SEAM = [
 # What eval-card produces on the GPU host (gitignored). Promote to the seam with a manual commit.
 S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S9_SEAM]
 
+# Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
+S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
+
 # S3 keys are the single source of truth in the pin; read them at parse time.
 with open(S9["corpus_pin"]) as _fh:
     _PIN = yaml.safe_load(_fh)
@@ -33,9 +36,30 @@ AWS_FLAG = "--no-sign-request" if S9.get("aws_no_sign_request") else ""
 
 
 rule all_s9:
-    """Laptop seam: assert the committed S9 eval bundle is present (pulls no GPU work)."""
+    """Laptop seam: build the S9 figure data from the committed eval bundle (no GPU work)."""
     input:
         S9_SEAM,
+        S9_FIG,
+
+
+rule s9_fitness_effects_data:
+    """Distill the committed bundle into viz/fitness-effects/data/s9.json (+ root meta.json)."""
+    input:
+        script="scripts/build_fitness_effects_data.py",
+        dfe="s9/source-data/bundle/dfe.json",
+        strat="s9/source-data/bundle/strat.json",
+    output:
+        S9_FIG,
+    log:
+        "logs/s9/fitness_effects_data.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle \
+            --dataset s9 --label "Ribosomal protein S9 substitution forecast" \
+            --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+        """
 
 
 # ---- Data prep (laptop-runnable: aws CLI + python, no manifold) ------------------------------
