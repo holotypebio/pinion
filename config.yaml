@@ -6,6 +6,11 @@
 analyses:
   - s9
 
+# Workflow flag: true (default) trains the model from scratch on the GPU host and uploads its weights to
+# S3; false reuses the pinned weights (downloads them) to regenerate the eval bundle without retraining.
+# Override per run with `snakemake --config retrain=false ...`.
+retrain: true
+
 # manifold is the GPU-host tool that runs train-card / eval-card. It is NOT needed on a laptop
 # (the laptop only fetches/verifies inputs and reproduces downstream from the committed bundle).
 # Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
@@ -19,6 +24,7 @@ s9:
   group: "s9-crossphylum"                     # shared tag the pool rule relabels every record to (one kappa)
   run_name: "s9_crossphylum"                  # must match train.run_name in s9/configs/s9.yaml
   corpus_pin: "s9/source-data/corpus.pin.yaml"
+  model_pin: "s9/source-data/model.pin.yaml"  # trained weights on S3, keyed by run_name (see retrain flag)
   aws_no_sign_request: false                  # flip to true once the S3 bucket is public
   arms:                                       # vendored manifold recipes (clean + frozen baseline)
     s9: "s9/configs/s9.yaml"

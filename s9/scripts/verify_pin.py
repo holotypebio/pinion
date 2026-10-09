@@ -2,12 +2,13 @@
 """Verify a fetched asset against the corpus pin (trust-on-first-use).
 
 Usage:
-    verify_pin.py <pin.yaml> <asset-name> <file>
+    verify_pin.py [--record] <pin.yaml> <asset-name> <file>
 
 Computes the sha256 and byte size of <file> and compares them to the pin entry
-`assets[<asset-name>]`. If the pin entry is still a placeholder (first fetch), the computed values
-are recorded back into the pin in place (comments preserved) and the script exits 0. If the pin
-holds real values, a mismatch exits non-zero so the fetch rule fails loudly.
+`assets[<asset-name>]`. If the pin entry is still a placeholder (first fetch), or `--record` is given,
+the computed values are recorded back into the pin in place (comments preserved) and the script exits 0
+(pass --record when an artifact is intentionally regenerated, e.g. retrained model weights). Otherwise a
+mismatch exits non-zero so the rule fails loudly.
 
 Depends only on the standard library + PyYAML.
 """
@@ -61,6 +62,8 @@ def record(pin_path: str, asset: str, sha: str, size: int) -> None:
 
 
 def main(argv: list[str]) -> int:
+    force = "--record" in argv
+    argv = [a for a in argv if a != "--record"]
     if len(argv) != 3:
         sys.exit(__doc__)
     pin_path, asset, file_path = argv
@@ -75,7 +78,7 @@ def main(argv: list[str]) -> int:
     sha, size = sha256_and_size(file_path)
     name = os.path.basename(file_path)
 
-    if is_unset(entry.get("sha256")):
+    if force or is_unset(entry.get("sha256")):
         record(pin_path, asset, sha, size)
         print(f"verify_pin: recorded {asset} {name} sha256={sha} bytes={size}")
         return 0

@@ -1,0 +1,13 @@
+# Trained S9 model weights, keyed by run_name.
+#
+# Weights are `model.safetensors` ONLY (the fine-tuned ESM-C trunk + readout) — no optimizer/scheduler state,
+# so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
+#   s3://pegasus-model-weights/next-step-prediction/<run_name>/model.safetensors   (+ card_curve.jsonl)
+#
+# sha256/bytes are recorded on the retrain=true upload (verify_pin.py --record) and verified on the
+# retrain=false download — linking the committed eval bundle to the exact weights that produced it.
+assets:
+  s9_crossphylum:
+    s3: "s3://pegasus-model-weights/next-step-prediction/s9_crossphylum/model.safetensors"
+    sha256: "b7e53b8ebc02d90c3bae608572594bcf68e0a46d8c4bb8fd8e9e4ae4a895f16e"
+    bytes: 2302559972

@@ -13,13 +13,14 @@ configs/
   s9.yaml                 # vendored manifold recipe, clean arm (paths adjusted to this layout)
   s9_frozen.yaml          # vendored frozen-trunk baseline arm (defaults: [s9.yaml])
 scripts/
-  verify_pin.py           # sha256-verify a fetched asset against corpus.pin.yaml
+  verify_pin.py           # sha256-verify (or --record) an asset vs corpus.pin.yaml / model.pin.yaml
   relabel_group.py        # relabel records to one shared group (pool -> single shared kappa)
   select_ckpt.py          # pick the best checkpoint by held-out test_nonsyn_ig
 source-data/              # VERSIONED
-  corpus.pin.yaml         # 5 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
+  corpus.pin.yaml         # 4 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
+  model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
   bundle/                 # committed eval seam: strat.json, dfe.json, card_curve.jsonl
-data/                     # GITIGNORED: fetched per-phylum corpora, pooled corpus, training runs
+data/                     # GITIGNORED: fetched corpora, pooled corpus, training runs, downloaded weights
 ```
 
 The **reproducibility seam** is `source-data/bundle/`. The GPU stage can't live in a laptop DAG, so
@@ -38,36 +39,47 @@ Note: the compact `substitutions` schema carries no per-candidate alignment colu
 pip install -r ../requirements.txt           # snakemake, pyyaml, numpy; aws CLI on PATH
 snakemake --cores 1 s9                       # asserts source-data/bundle/ is present (no GPU)
 
-# Fetch + sha256-verify the 5 pinned per-phylum corpora and pool them into one single-group corpus
+# Fetch + sha256-verify the 4 pinned per-phylum corpora and pool them into one single-group corpus
 # (needs AWS credentials until the bucket is public; set aws_no_sign_request: true in ../config.yaml).
-# The pool target pulls the 5 per-phylum fetches automatically:
+# The pool target pulls the 4 per-phylum fetches automatically:
 snakemake s9/data/substitutions.jsonl.zst s9/data/atlas-500k.faa.zst
 ```
 
-### CUDA / H100 GPU host — (re)produce the eval bundle
+### CUDA GPU host — (re)produce the eval bundle
 
-manifold is a GPU-host tool (torch is pinned to CUDA 12.8; there is no Apple-Silicon path). Pin the
-version in `../config.yaml` (`manifold.ref`). Install it, then run the three GPU rules:
+manifold is a GPU-host tool (torch is pinned to CUDA 12.8; there is no Apple-Silicon path). Install it
+(pin the version in `../config.yaml`, `manifold.ref`), then build the bundle via `s9_eval_card`. The
+top-level **`retrain` flag** (`../config.yaml`, default `true`) chooses how the model weights are obtained:
 
 ```
-# Python 3.11 is required for the esmc extra (the lock's `esm` pin splits at 3.12).
+# Python 3.11 for the esmc extra; + httpx (esm imports it; not in the lock):
 pip install "manifold[esmc] @ git+https://github.com/pegasus-research/manifold.git@<ref>" \
     --extra-index-url https://download.pytorch.org/whl/cu128
-pip install httpx                            # esm imports it at load; not in the lock
+pip install httpx
 
-# From the repo root, with the inputs fetched into s9/data/:
-snakemake --cores 1 s9_train_card s9_select_ckpt s9_eval_card
+# retrain=true (default): train from scratch, upload the weights to S3, then score.
+snakemake --cores 1 s9_eval_card
+
+# retrain=false: reuse the saved weights (download from S3, sha-verified) and score — no training.
+snakemake --cores 1 s9_eval_card --config retrain=false
 ```
 
-- `s9_train_card` → `data/runs/s9_crossphylum/{checkpoint-*, card_curve.jsonl}` (3000 steps,
-  contextual mu, ESM-C 600M; `WANDB_MODE=offline`). The committed recipe is the 80GB H100 batch-16
-  recipe; on a 40GB GPU (e.g. an A100) override with `train.batch_size=8 optim.grad_accum=2` (same
-  effective batch 16) and set `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. Checkpoints are
-  multi-GB and stay in gitignored `data/`.
-- `s9_select_ckpt` → `data/runs/s9_crossphylum/best_ckpt.txt` (max held-out `test_nonsyn_ig`,
-  restricted to steps that have a checkpoint on disk — best-checkpointing is load-bearing).
-- `s9_eval_card` → writes the bundle to gitignored `data/bundle/{strat,dfe,card_curve}` (eval forward
-  is fp32; use `--bs 16` on a 40GB GPU).
+The chain:
+- `s9_train_card` (retrain=true only) → `data/runs/<run>/{checkpoint-*, card_curve.jsonl}` (3000 steps,
+  contextual mu, ESM-C 600M; `WANDB_MODE=offline`). The committed recipe is the 80GB H100 batch-16 recipe;
+  on a 40GB GPU (e.g. an A100) override with `train.batch_size=8 optim.grad_accum=2` (same effective batch
+  16) and set `PYTORCH_ALLOC_CONF=expandable_segments:True`. Checkpoints are multi-GB, gitignored.
+- `s9_select_ckpt` (retrain=true only) → `best_ckpt.txt` (max held-out `test_nonsyn_ig` among saved steps).
+- `s9_model_weights` → `data/weights/<run>.safetensors`. retrain=true copies the selected checkpoint's
+  **model.safetensors only** (~2.3 GB — no optimizer/scheduler state, vs the ~6.5 GB full checkpoint),
+  records its sha256 in `model.pin.yaml`, and uploads it (+ `card_curve.jsonl`) to
+  `s3://pegasus-model-weights/next-step-prediction/<run_name>/`. retrain=false downloads + sha-verifies it.
+- `s9_eval_card` → scores the weights into gitignored `data/bundle/{strat,dfe,card_curve}` (fp32; `--bs 16`
+  on a 40GB GPU).
+
+Three reproducibility tiers: a **laptop** reproduces the figure from the committed `source-data/bundle/`;
+**retrain=false** regenerates the bundle from the saved weights (GPU, no training); **retrain=true** trains
+from scratch. On retrain, commit the refreshed `model.pin.yaml` alongside the bundle.
 
 Promote the fresh bundle to the committed seam (the seam has no producing rule, so laptop builds
 never try to regenerate it):
