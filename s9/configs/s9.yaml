@@ -1,22 +1,22 @@
-# bac120 ribosomal-protein-S9 substitution analysis — the clean recipe (lambda=0.5, block dropout OFF,
-# mask-only MLM, global mu head, per-stratum kappa via the corpus `group`).
+# bac120 ribosomal-protein-S9 substitution analysis — pooled cross-phylum clean recipe (lambda=0.5,
+# block dropout OFF, mask-only MLM, contextual mu head, single shared kappa via one pooled `group`).
 #
 # Paths are relative to the run cwd, which is this analysis dir (`s9/`) — the s9.smk rules `cd s9` before
 # invoking manifold.
 #
 #   cd s9 && manifold train-card --config configs/s9.yaml
-#   cd s9 && manifold eval-card  --config configs/s9.yaml --ckpt data/runs/s9_bb1e-4/checkpoint-<best> --out-dir source-data/bundle/
+#   cd s9 && manifold eval-card  --config configs/s9.yaml --ckpt data/runs/s9_crossphylum/checkpoint-<best> --out-dir source-data/bundle/
 #
 # Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
 model:
   esmc_name: esmc_600m
   freeze: none
   z_source: none
-  mu_head: global
+  mu_head: contextual                       # per-parent mutation spectrum (the pooled phyla differ)
 data:
-  corpus: data/substitutions.jsonl.zst      # one file; train/test is a per-record `split` field; .zst read on the fly
+  corpus: data/substitutions.jsonl.zst      # pooled 4-phylum corpus (built by s9_pool_corpus); per-record split/group
   mlm_data: data/atlas-500k.faa.zst         # broad MLM rehearsal (FASTA.zst); omit for a single-corpus run
-  group: bac120-nt-full-actino-PF00380.20
+  group: s9-crossphylum                     # display/fallback label; the pooled corpus carries one shared `group`
 loss:
   lambda_subst: 0.5
   parent_dropout: 0
@@ -29,9 +29,10 @@ optim:
   warmup: 100
   weight_decay: 0.05
 train:
-  run_name: s9_bb1e-4
+  run_name: s9_crossphylum
   out_dir: data/runs                        # train outputs stay in the gitignored data/ tree
   batch_size: 16
+
   steps: 3000
   save_steps: 500
   save_limit: 20

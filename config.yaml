@@ -16,8 +16,8 @@ manifold:
 
 # S9: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.
 s9:
-  group: "bac120-nt-full-actino-PF00380.20"
-  run_name: "s9_bb1e-4"                       # must match train.run_name in s9/configs/s9.yaml
+  group: "s9-crossphylum"                     # shared tag the pool rule relabels every record to (one kappa)
+  run_name: "s9_crossphylum"                  # must match train.run_name in s9/configs/s9.yaml
   corpus_pin: "s9/source-data/corpus.pin.yaml"
   aws_no_sign_request: false                  # flip to true once the S3 bucket is public
   arms:                                       # vendored manifold recipes (clean + frozen baseline)

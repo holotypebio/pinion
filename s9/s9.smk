@@ -1,7 +1,9 @@
-# S9 analysis: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.
+# S9 analysis: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast,
+# pooled cross-phylum (actino + bacillota + bacter + cyano) under a single shared kappa.
 #
-# Two laptop-runnable fetch rules stage the pinned S3 inputs into the gitignored `s9/data/`; three
-# GPU-host rules (train-card -> select-ckpt -> eval-card) run manifold on a CUDA / H100 host and
+# Laptop-runnable rules fetch the pinned per-phylum corpora + rehearsal into the gitignored `s9/data/`
+# and pool them into one single-group corpus; three GPU-host rules (train-card -> select-ckpt ->
+# eval-card) run manifold on a CUDA GPU host and
 # (re)produce the committed eval bundle in `s9/source-data/bundle/`. The GPU rules are deliberately
 # NOT reachable from the default `rule all`: on a laptop the committed bundle is present, so
 # `snakemake s9` is a no-op; the bundle is the reproducibility seam. See s9/README.md.
@@ -27,10 +29,12 @@ S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S
 # Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
 S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
 
+PHYLA = ["actino", "bacillota", "bacter", "cyano"]   # pooled cross-phylum S9 (PF00380.20)
+
 # S3 keys are the single source of truth in the pin; read them at parse time.
 with open(S9["corpus_pin"]) as _fh:
     _PIN = yaml.safe_load(_fh)
-S9_CORPUS_S3 = _PIN["assets"]["corpus"]["s3"]
+S9_PHYLUM_S3 = {p: _PIN["assets"][f"corpus_{p}"]["s3"] for p in PHYLA}
 S9_REHEARSAL_S3 = _PIN["assets"]["rehearsal"]["s3"]
 AWS_FLAG = "--no-sign-request" if S9.get("aws_no_sign_request") else ""
 
@@ -64,24 +68,51 @@ rule s9_fitness_effects_data:
 
 # ---- Data prep (laptop-runnable: aws CLI + python, no manifold) ------------------------------
 
-rule s9_fetch_corpus:
-    """Fetch the pinned S9 substitutions corpus from S3 and verify its sha256 against the pin."""
+rule s9_fetch_phylum:
+    """Fetch one pinned per-phylum S9 substitutions corpus from S3 and verify its sha256 against the pin."""
     output:
-        S9_CORPUS,
+        "s9/data/{phylum}.jsonl.zst",
+    wildcard_constraints:
+        phylum="|".join(PHYLA),
     params:
-        url=S9_CORPUS_S3,
+        url=lambda w: S9_PHYLUM_S3[w.phylum],
         flag=AWS_FLAG,
         pin=S9["corpus_pin"],
     log:
-        "logs/s9/fetch_corpus.txt",
+        "logs/s9/fetch_{phylum}.txt",
     shell:
         """
         set -euo pipefail
         mkdir -p logs/s9
         (
           aws s3 cp {params.flag} {params.url} {output}
-          python s9/scripts/verify_pin.py {params.pin} corpus {output}
+          python s9/scripts/verify_pin.py {params.pin} corpus_{wildcards.phylum} {output}
         ) 2>&1 | tee {log}
+        """
+
+
+rule s9_pool_corpus:
+    """Pool the per-phylum corpora into the single-group corpus train-card consumes.
+
+    Relabels every record's `group` to one shared tag so the pool collapses to a single shared kappa
+    (n_groups=1), matching the published cross-phylum result. manifold reads one corpus file, so the 5
+    (decompressed) streams are concatenated and recompressed. Dereplication is already applied upstream.
+    """
+    input:
+        expand("s9/data/{phylum}.jsonl.zst", phylum=PHYLA),
+    output:
+        S9_CORPUS,
+    params:
+        group=S9["group"],
+    log:
+        "logs/s9/pool_corpus.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        ( for f in {input}; do zstd -dc "$f"; done \
+            | python s9/scripts/relabel_group.py {params.group} \
+            | zstd -c > {output} ) 2> {log}
         """
 
 

@@ -1,15 +1,30 @@
-# Pinned S3 source data for the S9 (bac120 ribosomal protein S9) experiment.
+# Pinned S3 source data for the pooled cross-phylum S9 (bac120 ribosomal protein S9) experiment.
 #
-# data-prep tag: s9-corpus-v4  (produced upstream in the substitutions data-prep repo)
+# Four dereplicated per-phylum corpora (PF00380.20), pooled under one shared group tag at build time.
+# data-prep tag: s9-corpus-crossphylum-derep4-v1
+# data_prep_commit: 578a4d787050046b9d6545b6f844541cceafefe2   (substitutions repo; dereplicated, max_per_parent=4)
 #
 # `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
 # and they are then committed here. A later fetch whose digest differs fails the fetch rule.
-tag: s9-corpus-v4
+tag: s9-corpus-crossphylum-derep4-v1
+data_prep_commit: 578a4d787050046b9d6545b6f844541cceafefe2
 assets:
-  corpus:
+  corpus_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/substitutions.jsonl.zst"
-    sha256: "f0e55a977ae1bebb86864e13f0c5a9374db97367560c14bd2bd854fd06d5e612"
-    bytes: 1481692
+    sha256: "a7dd38768f73827f4ec9ccc8f05aaebc8b1a82c26ceaeb190dba200b85d6dff9"
+    bytes: 638299
+  corpus_bacillota:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/substitutions.jsonl.zst"
+    sha256: "4ba4ddc2a2e71fcee4f22b78b1da018e1156a27bbaddad2f19f7d31f493f9071"
+    bytes: 449807
+  corpus_bacter:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/substitutions.jsonl.zst"
+    sha256: "8649462e1c48bc524739b7deca7b5470c04625817ab7c3e689b9a25055aa8a55"
+    bytes: 307321
+  corpus_cyano:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/substitutions.jsonl.zst"
+    sha256: "224506a56de72c4d9733263572d8e80e5a0e68824259bc1f1f63d082d9928df4"
+    bytes: 55368
   rehearsal:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
