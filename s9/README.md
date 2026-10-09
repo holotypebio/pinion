@@ -16,6 +16,10 @@ scripts/
   verify_pin.py           # sha256-verify (or --record) an asset vs corpus.pin.yaml / model.pin.yaml
   relabel_group.py        # relabel records to one shared group (pool -> single shared kappa)
   select_ckpt.py          # pick the best checkpoint by held-out test_nonsyn_ig
+  score_gamma.py          # score every substitution (gamma=kappa*ell), sum per branch (GPU; manifold)
+  annotate_auspice_fitness.py  # join per-branch gamma onto the Auspice tree as node fitness (laptop)
+  vendor/                 # verbatim build_substitutions.py (+genetic_code, provenance) pinned to the
+                          #   data-prep commit; rebuilds the uncapped scoring corpus (see vendor/VENDORED.md)
 source-data/              # VERSIONED
   corpus.pin.yaml         # 4 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
@@ -88,6 +92,52 @@ never try to regenerate it):
 cp s9/data/bundle/{strat.json,dfe.json,card_curve.jsonl} s9/source-data/bundle/
 git add s9/source-data/bundle s9/source-data/corpus.pin.yaml && git commit
 ```
+
+## Auspice fitness annotation
+
+With the trained model in hand, every observed substitution can be scored by its predicted scaled selective
+coefficient **γ = κ·ℓ**, and those scores carried back onto the phylogeny for inspection in
+[auspice.us](https://auspice.us). Four rules annotate the actino Auspice tree with two per-node attributes:
+**`branch_fitness`** (Σ γ over the node's incoming-branch substitutions — the parent→node fitness delta) and
+**`cumulative_fitness`** (the running root→node sum).
+
+Since the trees are now tip-dereplicated upstream (`prune_tree`, `max_per_parent=4`), the `auspice.json` and
+the training `substitutions.jsonl.zst` share one pruned tree. But the training corpus still drops branches with
+more than `max_subs` (=10) substitutions, so to score **every** branch we rebuild an **uncapped** per-branch
+corpus from the fetched tree with the vendored `build_substitutions.py` (`s9/scripts/vendor/`, pinned to the
+data-prep commit) and score that — not the training corpus.
+
+```
+# Fetch + sha-pin the actino tree, then rebuild the uncapped scoring corpus (laptop; needs AWS creds + the
+# biopython/zstandard deps in requirements.txt):
+snakemake --cores 1 s9/data/auspice/actino.scoring.jsonl.zst
+
+# Score every branch into the branch-fitness seam (GPU host; trained weights x uncapped corpus):
+snakemake --cores 1 s9_score_gamma --config retrain=false       # or retrain=true to train first
+
+# Promote the seam (no producing rule, like the eval bundle) and commit it:
+cp s9/data/bundle/branch_fitness.json s9/source-data/bundle/
+git add s9/source-data/bundle/branch_fitness.json && git commit
+
+# Annotate the tree from the committed seam (laptop, no GPU) -> drag the output into auspice.us:
+snakemake --cores 1 s9_auspice_fitness                          # -> s9/data/auspice/actino.fitness.auspice.json
+```
+
+The chain:
+- `s9_scoring_corpus` (laptop) runs the vendored builder with `--max-subs` lifted → every branch's
+  substitutions, tagged with the shared group, keyed by `child_id` (= the Auspice `node_id` hash).
+- `s9_score_gamma` (GPU) scores that corpus with the exact DFE scoring path of `manifold.eval.card.dfe`
+  (one shared κ, fp32 forward, γ = κ·ℓ), summing the *observed* substitution's γ per branch into
+  `branch_fitness.json` = `{child_id: {branch_fitness, n_subs}}`. It prints a calibration line (median γ,
+  fraction γ>0) that should track the eval `dfe.json` foreground.
+- `s9_annotate_auspice` (laptop, stdlib only) walks the tree and writes `branch_fitness`/`cumulative_fitness`
+  on **every non-root node** (`--coverage all`: branches absent from the corpus — no-substitution or
+  unscoreable — get 0), so `cumulative_fitness` is a complete root→node sum. Adds two continuous
+  `meta.colorings`; leaves the big annotated tree in gitignored `data/`.
+
+The same `branch_fitness.json` seam can annotate the other phyla's trees unchanged (`child_id` hashes are
+phylum-namespaced). Note: the uncapped scoring corpus and the committed (capped) training corpus are different
+artifacts — training/eval use the capped `source-data/bundle`, annotation uses the uncapped rebuild.
 
 The frozen-trunk baseline is the same flow with `configs/s9_frozen.yaml` (run name `s9_frozen`);
 `manifold eval-card --ckpt init` gives the untrained ESM-C baseline. Once manifold ships on PyPI the

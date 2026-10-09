@@ -6,3 +6,8 @@
 snakemake
 pyyaml
 numpy
+# For the s9_scoring_corpus rule (vendored build_substitutions.py rebuilds an uncapped per-branch corpus from
+# the fetched auspice.json so every tree branch can be scored). biopython = Bio.Data.CodonTable; zstandard =
+# read/write the .zst corpus. Only this rule needs them; the rest of the laptop flow does not.
+biopython
+zstandard

@@ -1,31 +1,42 @@
 # Pinned S3 source data for the pooled cross-phylum S9 (bac120 ribosomal protein S9) experiment.
 #
-# Four dereplicated per-phylum corpora (PF00380.20), pooled under one shared group tag at build time.
-# data-prep tag: s9-corpus-crossphylum-derep4-v1
-# data_prep_commit: 578a4d787050046b9d6545b6f844541cceafefe2   (substitutions repo; dereplicated, max_per_parent=4)
+# Four per-phylum corpora (PF00380.20), pooled under one shared group tag at build time. As of the
+# treederep4 revision the max_per_parent=4 dereplication runs upstream in prune_tree (a tree-structure cap),
+# so each phylum's auspice.json tree and substitutions.jsonl.zst derive from the same pruned tree.
+# data-prep tag: s9-corpus-crossphylum-treederep4-v1
+# data_prep_commit: b82d238b73be90b5188a270ed1801a3569c88460   (substitutions repo; derep moved into prune_tree)
 #
 # `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
-# and they are then committed here. A later fetch whose digest differs fails the fetch rule.
-tag: s9-corpus-crossphylum-derep4-v1
-data_prep_commit: 578a4d787050046b9d6545b6f844541cceafefe2
+# and they are then committed here. A later fetch whose digest differs fails the fetch rule. The corpus +
+# auspice entries are reset to the placeholder below whenever the upstream data-prep is regenerated.
+tag: s9-corpus-crossphylum-treederep4-v1
+data_prep_commit: b82d238b73be90b5188a270ed1801a3569c88460
 assets:
   corpus_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/substitutions.jsonl.zst"
-    sha256: "a7dd38768f73827f4ec9ccc8f05aaebc8b1a82c26ceaeb190dba200b85d6dff9"
-    bytes: 638299
+    sha256: "323072f8e04f422e5e416dba12201d8b8ffc01e5fa1cab5d6999475b5c55daca"
+    bytes: 860895
   corpus_bacillota:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/substitutions.jsonl.zst"
-    sha256: "4ba4ddc2a2e71fcee4f22b78b1da018e1156a27bbaddad2f19f7d31f493f9071"
-    bytes: 449807
+    sha256: "d0175b851676ad428d9e7d6376acb7aceae3d7caad82e590a41bd485e547b9dc"
+    bytes: 591796
   corpus_bacter:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/substitutions.jsonl.zst"
-    sha256: "8649462e1c48bc524739b7deca7b5470c04625817ab7c3e689b9a25055aa8a55"
-    bytes: 307321
+    sha256: "dd62b2fbee607e246dd9bdbb18062a5f97699306c8ac6315dcfcf4f18be79b32"
+    bytes: 406966
   corpus_cyano:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/substitutions.jsonl.zst"
-    sha256: "224506a56de72c4d9733263572d8e80e5a0e68824259bc1f1f63d082d9928df4"
-    bytes: 55368
+    sha256: "2f75ce14ee352bd08e2d66d7aa40fad33828be941438721b3af576219a1f868a"
+    bytes: 72521
   rehearsal:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
+  # The actino Auspice tree (labeled: node_id-stamped, train/test-split, tip-dereplicated by prune_tree).
+  # Annotated with per-node fitness (branch_fitness / cumulative_fitness) by the s9_score_gamma ->
+  # s9_annotate_auspice rules; its node_id hashes are the same sha256("{analysis}|{name}")[:20] as the corpus
+  # child_id, so scored branches join straight onto tree nodes. Same S3 prefix as corpus_actino.
+  auspice_actino:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/auspice.json"
+    sha256: "c1fe5e795d854e229f1a16ce8ce3f706d281a0284960bf2cdd4719e839bb5ebd"
+    bytes: 10720883

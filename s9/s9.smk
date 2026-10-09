@@ -49,6 +49,19 @@ S9_MODEL_S3 = _MODELPIN["assets"][S9_RUN]["s3"]                 # .../<run_name>
 S9_MODEL_S3_PREFIX = S9_MODEL_S3.rsplit("/", 1)[0]             # .../<run_name>
 RETRAIN = str(config.get("retrain", True)).lower() not in ("false", "0", "no")
 
+# ---- Auspice fitness annotation (score the pinned corpus; annotate the actino tree) ----------
+# s9_score_gamma (GPU) scores every substitution's gamma = kappa*ell and sums it per branch (child_id) into a
+# small committed seam (branch_fitness.json, like the eval bundle); s9_annotate_auspice (laptop) joins that
+# onto the actino Auspice tree by node_id -> {branch_fitness, cumulative_fitness} node attributes. Only nodes
+# present in the (dereplicated) corpus are annotated — see s9/README.md. The tree S3 key lives in the pin.
+S9_AUSPICE_S3 = _PIN["assets"]["auspice_actino"]["s3"]
+S9_AUSPICE = "s9/data/auspice/actino.auspice.json"                 # downloaded tree (gitignored)
+S9_AUSPICE_ANALYSIS = S9["auspice_analysis"]                       # --analysis namespace (child_id == node_id)
+S9_SCORING_CORPUS = "s9/data/auspice/actino.scoring.jsonl.zst"     # uncapped per-branch corpus, ALL branches
+S9_BRANCH_FITNESS_OUT = "s9/data/bundle/branch_fitness.json"       # score_gamma output (gitignored)
+S9_BRANCH_FITNESS = "s9/source-data/bundle/branch_fitness.json"   # committed seam (promoted by hand)
+S9_AUSPICE_OUT = "s9/data/auspice/actino.fitness.auspice.json"    # annotated tree for auspice.us (gitignored)
+
 
 rule all_s9:
     """Laptop seam: build the S9 figure data from the committed eval bundle (no GPU work)."""
@@ -275,3 +288,123 @@ rule s9_eval_card:
             --ckpt data/weights/{params.run}.safetensors \
             --out-dir data/bundle ) 2>&1 | tee {log}
         """
+
+
+# ---- Auspice fitness annotation ---------------------------------------------------------------
+#
+# Four rules carry model-predicted fitness back onto the actino phylogeny for inspection in auspice.us:
+# fetch the tree (laptop) -> rebuild an UNCAPPED per-branch scoring corpus from it (laptop) -> score that into
+# the branch_fitness seam (GPU) -> annotate (laptop). The scoring corpus lifts the training corpus's
+# max_subs=10 cap so EVERY branch is scored (incl. the >10-substitution branches dropped from training). The
+# seam (branch_fitness.json) is promoted to source-data/ by hand like the eval bundle, so a laptop can rebuild
+# the annotated tree from the pinned tree + committed seam with no GPU.
+
+rule s9_fetch_auspice:
+    """Fetch the pinned actino Auspice tree from S3 and verify (or TOFU-record) its sha256."""
+    output:
+        S9_AUSPICE,
+    params:
+        url=S9_AUSPICE_S3,
+        flag=AWS_FLAG,
+        pin=S9["corpus_pin"],
+    log:
+        "logs/s9/fetch_auspice.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/auspice
+        (
+          aws s3 cp {params.flag} {params.url} {output}
+          python s9/scripts/verify_pin.py {params.pin} auspice_actino {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule s9_scoring_corpus:
+    """Rebuild an UNCAPPED per-branch corpus from the fetched tree so every branch can be scored.
+
+    Runs the vendored (pinned) build_substitutions.py with --max-subs lifted, so branches with >10
+    substitutions (dropped from the training corpus) are kept. Writes the group tag directly, so the output
+    feeds score_gamma without a separate relabel. node_id namespace (--analysis) must match how the tree was
+    labeled, so each record's child_id equals the tree node_id. Needs biopython + zstandard (requirements.txt).
+    """
+    input:
+        script="s9/scripts/vendor/build_substitutions.py",
+        auspice=S9_AUSPICE,
+    output:
+        corpus=S9_SCORING_CORPUS,
+        stats="s9/data/auspice/actino.scoring.stats.json",
+    params:
+        analysis=S9_AUSPICE_ANALYSIS,
+        group=S9["group"],
+    log:
+        "logs/s9/scoring_corpus.txt",
+    shell:
+        # --max-subs 100000000 effectively disables the long-branch cap (keeps every branch's substitutions).
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/auspice
+        python s9/scripts/vendor/build_substitutions.py \
+            --auspice {input.auspice} --analysis {params.analysis} --group {params.group} \
+            --max-subs 100000000 --output {output.corpus} --stats {output.stats} 2>&1 | tee {log}
+        """
+
+
+rule s9_score_gamma:
+    """Score every substitution (gamma = kappa*ell) and sum per branch -> branch_fitness.json. GPU host only.
+
+    Scores the UNCAPPED scoring corpus (s9_scoring_corpus) with the trained weights via the exact DFE scoring
+    path of manifold.eval.card.dfe, so every tree branch (incl. the >10-sub branches absent from the training
+    corpus) gets a per-branch gamma sum. Writes the gitignored s9/data/bundle/branch_fitness.json; promote it to
+    the committed seam (s9/source-data/bundle/branch_fitness.json) with a manual cp + commit — the seam has no
+    producing rule so laptop builds never try to regenerate it. Not in `rule all`; run explicitly on a GPU host."""
+    input:
+        weights=S9_WEIGHTS,
+        corpus=S9_SCORING_CORPUS,
+        script="s9/scripts/score_gamma.py",
+    output:
+        S9_BRANCH_FITNESS_OUT,
+    params:
+        run=S9_RUN,
+        group=S9["group"],
+    log:
+        "logs/s9/score_gamma.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/bundle
+        ( cd s9 && python scripts/score_gamma.py \
+            --corpus data/auspice/actino.scoring.jsonl.zst \
+            --ckpt data/weights/{params.run}.safetensors \
+            --group {params.group} \
+            --out data/bundle/branch_fitness.json ) 2>&1 | tee {log}
+        """
+
+
+rule s9_annotate_auspice:
+    """Annotate the actino Auspice tree with per-node branch_fitness + cumulative_fitness. Laptop-runnable.
+
+    Joins the committed branch_fitness seam onto the tree by node_id and annotates every non-root node (branches
+    absent from the seam -- no-substitution or unscoreable -- get 0), so cumulative_fitness is a complete
+    root->node sum. Writes the gitignored annotated tree to open in auspice.us."""
+    input:
+        script="s9/scripts/annotate_auspice_fitness.py",
+        auspice=S9_AUSPICE,
+        fitness=S9_BRANCH_FITNESS,
+    output:
+        S9_AUSPICE_OUT,
+    log:
+        "logs/s9/annotate_auspice.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/auspice
+        python s9/scripts/annotate_auspice_fitness.py \
+            --auspice {input.auspice} --fitness {input.fitness} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule s9_auspice_fitness:
+    """Convenience target: the annotated actino tree (fetch + annotate; scoring/seam done out of band)."""
+    input:
+        S9_AUSPICE_OUT,

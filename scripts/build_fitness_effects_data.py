@@ -8,8 +8,8 @@ accumulate as datasets). All binning / aggregation lives here so the figure's ``
 Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matched to it:
   A per-fixation info-gain   strat.rows[].ig (all) / .ig_ns (nonsyn pool)   hist on [-6,8]
   B capture curve            strat.rows[].rq / .rq_ns                       cap(q)=mean(rq<=q)
-  C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist on [-12,8]
-  D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  bins on [-8,8]
+  C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist on [-12,5]
+  D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  bins on [-8,5]
 
     python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle --dataset s9
 """
@@ -85,9 +85,9 @@ def build(bundle_dir, dataset):
     # --- C: DFE  available pool vs realized fixations on gamma = kappa*ell ---
     bg = np.asarray(dfe["background"], float)
     fg = np.asarray(dfe["foreground"], float)
-    dfe_edges = np.linspace(-12, 8, 81)
+    dfe_edges = np.linspace(-12, 5, 69)                     # 0.25-wide bins, γ axis capped at +5
     dfe_panel = {
-        "xlabel": "Scaled selective coefficient γ", "xdomain": [-12, 8], "drift": [-1, 1],
+        "xlabel": "Scaled selective coefficient γ", "xdomain": [-12, 5], "drift": [-1, 1],
         "available": {"label": "available", "color": AVAIL,
                       "n": int(dfe.get("n_background_full", bg.size)), "bins": hist_bins(bg, dfe_edges)},
         "fixed": {"label": "fixed", "color": NON,
@@ -95,7 +95,7 @@ def build(bundle_dir, dataset):
     }
 
     # --- D: fixation propensity  (fixed density / available density) vs Kimura phi(gamma) ---
-    gedges = np.linspace(-8, 8, 65)
+    gedges = np.linspace(-8, 5, 53)                         # 0.25-wide bins, γ axis capped at +5
     gctr = 0.5 * (gedges[:-1] + gedges[1:])
     hb, _ = np.histogram(bg, bins=gedges, density=True)
     hf, _ = np.histogram(fg, bins=gedges, density=True)
@@ -103,7 +103,7 @@ def build(bundle_dir, dataset):
     ph = phi(gctr)
     kimura = ph / np.nanmean(ph) * np.nanmean(ratio)        # scale phi to overlay the empirical ratio
     propensity = {
-        "xlabel": "Scaled selective coefficient γ", "ylabel": "fixed / available", "xdomain": [-8, 8], "drift": [-1, 1],
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "fixed / available", "xdomain": [-8, 5], "drift": [-1, 1],
         "color": NON, "kimuraColor": KIMURA,
         "g": finite_or_none(gctr), "ratio": finite_or_none(ratio), "kimura": finite_or_none(kimura),
     }
