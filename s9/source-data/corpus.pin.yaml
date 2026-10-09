@@ -1,42 +1,43 @@
 # Pinned S3 source data for the pooled cross-phylum S9 (bac120 ribosomal protein S9) experiment.
 #
-# Four per-phylum corpora (PF00380.20), pooled under one shared group tag at build time. As of the
-# treederep4 revision the max_per_parent=4 dereplication runs upstream in prune_tree (a tree-structure cap),
-# so each phylum's auspice.json tree and substitutions.jsonl.zst derive from the same pruned tree.
-# data-prep tag: s9-corpus-crossphylum-treederep4-v1
-# data_prep_commit: b82d238b73be90b5188a270ed1801a3569c88460   (substitutions repo; derep moved into prune_tree)
+# Four per-phylum corpora (PF00380.20), pooled under one shared group tag at build time. The upstream trees are
+# tip-dereplicated (prune_tree max_per_parent=4), saturation-filtered (max_branch_substitution_fraction, drops
+# garbled bad-gene-call tips), and REROOTED (reroot_tree.py) so substitution directionality (A->B vs B->A) is
+# correct; each phylum's auspice.json and substitutions.jsonl.zst derive from the same pruned+rerooted tree.
+# data-prep tag: s9-corpus-crossphylum-treederep4-rerooted-v1
+# data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3   (substitutions; built dirty = + uncommitted reroot_tree.py)
 #
 # `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
 # and they are then committed here. A later fetch whose digest differs fails the fetch rule. The corpus +
 # auspice entries are reset to the placeholder below whenever the upstream data-prep is regenerated.
-tag: s9-corpus-crossphylum-treederep4-v1
-data_prep_commit: b82d238b73be90b5188a270ed1801a3569c88460
+tag: s9-corpus-crossphylum-treederep4-rerooted-v1
+data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3
 assets:
   corpus_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/substitutions.jsonl.zst"
-    sha256: "323072f8e04f422e5e416dba12201d8b8ffc01e5fa1cab5d6999475b5c55daca"
-    bytes: 860895
+    sha256: "7cdb3be6b1c0d3452b2c633fe130dc97b124e520041d34fe528ce77aa1d0e3b7"
+    bytes: 858931
   corpus_bacillota:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/substitutions.jsonl.zst"
-    sha256: "d0175b851676ad428d9e7d6376acb7aceae3d7caad82e590a41bd485e547b9dc"
-    bytes: 591796
+    sha256: "07a425229023e42bbdbd9a240263a2a2984a9a2a8f2815c35bf21f387678e5a6"
+    bytes: 587234
   corpus_bacter:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/substitutions.jsonl.zst"
-    sha256: "dd62b2fbee607e246dd9bdbb18062a5f97699306c8ac6315dcfcf4f18be79b32"
-    bytes: 406966
+    sha256: "d98bca605f5d58db095b5b896f9e99ae60920306d0b170c78df09ffa0df78bf7"
+    bytes: 403907
   corpus_cyano:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/substitutions.jsonl.zst"
-    sha256: "2f75ce14ee352bd08e2d66d7aa40fad33828be941438721b3af576219a1f868a"
-    bytes: 72521
+    sha256: "b49b9f87f62536a539a373a584e19890ef17e1b91bf39ba3b6940c8d79cbca2c"
+    bytes: 71887
   rehearsal:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
-  # The actino Auspice tree (labeled: node_id-stamped, train/test-split, tip-dereplicated by prune_tree).
-  # Annotated with per-node fitness (branch_fitness / cumulative_fitness) by the s9_score_gamma ->
-  # s9_annotate_auspice rules; its node_id hashes are the same sha256("{analysis}|{name}")[:20] as the corpus
+  # The actino Auspice tree (labeled: node_id-stamped, train/test-split, tip-dereplicated, saturation-filtered,
+  # rerooted). Annotated with per-node fitness (branch_fitness / cumulative_fitness) by s9_score_gamma ->
+  # s9_annotate_auspice; its node_id hashes are the same sha256("{analysis}|{name}")[:20] as the corpus
   # child_id, so scored branches join straight onto tree nodes. Same S3 prefix as corpus_actino.
   auspice_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/auspice.json"
-    sha256: "c1fe5e795d854e229f1a16ce8ce3f706d281a0284960bf2cdd4719e839bb5ebd"
-    bytes: 10720883
+    sha256: "e0bb4d8fdf085448cd8f83226e85af99e42e28d867e97c50364841c5edd3875c"
+    bytes: 10638385
