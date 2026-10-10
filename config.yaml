@@ -16,7 +16,9 @@ retrain: true
 # Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
 manifold:
   repo: "git+https://github.com/pegasus-research/manifold.git"
-  ref: "05f5450"        # manifold main HEAD; switch to a release tag / PyPI once available
+  ref: "65c6db7"        # branch card-curve-dfe (one commit past main 05f5450): logs train/test DFE
+                        # mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
+                        # Required by the S9 recipe sweep + the committed s9_pseudo5_s20k bundle curve.
   torch_index: "https://download.pytorch.org/whl/cu128"
 
 # S9: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.

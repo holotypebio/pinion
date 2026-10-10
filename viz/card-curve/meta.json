@@ -1,0 +1,9 @@
+{
+  "datasets": [
+    {
+      "id": "s9-sweep",
+      "label": "S9 recipe sweep \u2014 \u03bb \u00d7 backbone LR \u00d7 MLM corpus"
+    }
+  ],
+  "default": "s9-sweep"
+}

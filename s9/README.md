@@ -1,7 +1,7 @@
 # S9: ribosomal protein S9 substitution analysis
 
 Co-train an ESM-C substitution predictor on realized bacterial ribosomal-protein-S9 substitutions
-(bac120 / PF00380.20), **pooled across four phyla** (actino + bacillota + bacter + cyano)
+(bac120 / PF00380.20), **pooled across five phyla** (actino + bacillota + bacter + cyano + pseudo)
 under a single shared kappa with contextual mu, against a broad MLM rehearsal corpus, then score it
 with a held-out report card. This directory is the reproducible driver; the heavy co-train + scoring
 runs with [`manifold`](https://github.com/pegasus-research/manifold) on a CUDA GPU host.
@@ -18,12 +18,15 @@ scripts/
   select_ckpt.py          # pick the best checkpoint by held-out test_nonsyn_ig
   score_gamma.py          # score every substitution (gamma=kappa*ell), sum per branch (GPU; manifold)
   annotate_auspice_fitness.py  # join per-branch gamma onto the Auspice tree as node fitness (laptop)
+  build_mlm_corpus.py     # build the narrow/mixed MLM-corpus sweep streams (laptop)
+  run_sweep.sh            # sequential, resumable GPU dispatcher for the recipe sweep (reads sweep.yaml)
   vendor/                 # verbatim build_substitutions.py (+genetic_code, provenance) pinned to the
                           #   data-prep commit; rebuilds the uncapped scoring corpus (see vendor/VENDORED.md)
 source-data/              # VERSIONED
-  corpus.pin.yaml         # 4 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
+  corpus.pin.yaml         # 5 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
   bundle/                 # committed eval seam: strat.json, dfe.json, card_curve.jsonl
+  sweep/                  # committed recipe-sweep seam: sweep.yaml + curves/<arm>.jsonl (see below)
 data/                     # GITIGNORED: fetched corpora, pooled corpus, training runs, downloaded weights
 ```
 
@@ -43,9 +46,9 @@ Note: the compact `substitutions` schema carries no per-candidate alignment colu
 pip install -r ../requirements.txt           # snakemake, pyyaml, numpy; aws CLI on PATH
 snakemake --cores 1 s9                       # asserts source-data/bundle/ is present (no GPU)
 
-# Fetch + sha256-verify the 4 pinned per-phylum corpora and pool them into one single-group corpus
+# Fetch + sha256-verify the 5 pinned per-phylum corpora and pool them into one single-group corpus
 # (needs AWS credentials until the bucket is public; set aws_no_sign_request: true in ../config.yaml).
-# The pool target pulls the 4 per-phylum fetches automatically:
+# The pool target pulls the 5 per-phylum fetches automatically:
 snakemake s9/data/substitutions.jsonl.zst s9/data/atlas-500k.faa.zst
 ```
 
@@ -142,3 +145,67 @@ artifacts — training/eval use the capped `source-data/bundle`, annotation uses
 The frozen-trunk baseline is the same flow with `configs/s9_frozen.yaml` (run name `s9_frozen`);
 `manifold eval-card --ckpt init` gives the untrained ESM-C baseline. Once manifold ships on PyPI the
 install shortens to `pip install manifold[esmc]`.
+
+## Recipe sweep (λ × backbone-LR × MLM-corpus)
+
+A paneled companion to the main figure: does the near-centered **training** DFE of the flagship 2-epoch run
+survive moving each recipe lever, and does the held-out DFE ever follow? `source-data/sweep/` holds the sweep.
+
+```
+source-data/sweep/
+  sweep.yaml            # single source of truth: arms + overrides + corpus/MLM-corpus provenance
+  curves/<arm>.jsonl    # the committed per-arm card_curve.jsonl seam (promoted by hand; no producing rule)
+```
+
+Three levers, each a column; the clean recipe (λ=0.5, backbone LR 1e-4, broad MLM) is the shared **anchor**
+(the already-committed `s9_pseudo5_s20k` run — reused, not re-trained) sitting in the middle of every column:
+
+| lever | levels |
+|---|---|
+| co-train mix λ | 0, 0.25, **0.5**, 0.75, 1 |
+| backbone LR | 2e-5, 5e-5, **1e-4**, 2e-4 |
+| MLM corpus | **broad** (atlas-500k), narrow (dedup train parents), mixed (50/50) |
+
+All arms train 20,000 steps (= 2.00 epochs) on the **pooled 5-phylum corpus** and score an identical card-eval
+subsample (train IG via `rng(0)`, train DFE via `rng(1)`, neither seeded by `train.seed`), so arms are directly
+comparable. The MLM-corpus streams are built laptop-side:
+
+```bash
+# narrow = deduplicated train-split parent orf_aa; mixed = narrow + an equal-count seeded atlas subsample
+snakemake --cores 1 s9/data/mlm/narrow.faa.zst s9/data/mlm/mixed.faa.zst
+```
+
+Train the arms on a CUDA host. The sweep needs the **DFE-capable manifold** — ref `65c6db7` (branch
+`card-curve-dfe`, one commit past `main`), the only tree that logs `{train,test}_dfe_*` on the card curve and
+accepts `train.card_eval_dfe_train_limit`. The dispatcher is the usual driver (sequential, resumable — it skips
+arms whose curve is already complete):
+
+```bash
+# ~41 h for the 9 non-anchor arms, one at a time (set MANIFOLD_SRC/MANIFOLD_BIN if your layout differs):
+nohup bash s9/scripts/run_sweep.sh > logs/s9/sweep.out 2>&1 &
+# DRY_RUN=1 prints the per-arm commands; SMOKE=1 runs a 20-step preflight.
+# Snakemake equivalent for one arm:  snakemake --cores 1 s9/data/runs/s9_sw_lam0/card_curve.jsonl
+```
+
+Promote each finished curve to the committed seam (like the eval bundle), then rebuild the figure data (laptop):
+
+```bash
+for a in lam0 lam025 lam075 lam1 bblr2e5 bblr5e5 bblr2e4 mlmnarrow mlmmixed; do
+  cp s9/data/runs/s9_sw_$a/card_curve.jsonl s9/source-data/sweep/curves/$a.jsonl
+done
+snakemake --cores 1 s9        # -> viz/card-curve/data/s9-sweep.json (rule s9_card_curve_data)
+```
+
+The `card-curve` viz component (`viz/card-curve/`) renders the 4×3 grid (rows = train/test nonsyn info gain,
+train/test median DFE). The anchor is a neutral heavy reference line in all three columns; ordinal levers use a
+blue ramp, the MLM-corpus lever is categorical. `s9_card_curve_data`'s build asserts the anchor's final-step
+values still match the committed bundle (guards against promoting the wrong file).
+
+> **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
+> its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.
+
+> **Pin note (carried from the 71831b5 caveat).** `corpus.pin.yaml` now pins all five phyla (the `s9_pool_corpus`
+> output is decompressed-byte-identical to the anchor's corpus), but `model.pin.yaml` still names the 3,000-step
+> 4-phylum weights (`3faafb…`) — which match neither the pooled corpus nor the committed 2-epoch bundle. A
+> `retrain=false` run would therefore score the 5-phylum corpus with 4-phylum weights. Making the 2-epoch run
+> fully canonical means uploading + re-pinning the `s9_pseudo5_s20k` weights; that is a separate, deliberate step.

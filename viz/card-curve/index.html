@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Card curve sweep</title>
+<link rel="stylesheet" href="../lib/fonts.css" />
+<style>
+    html, body { margin: 0; }
+    :root { --paper: #fcfcfb; --ink: #1a1a1a; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--mono, system-ui), sans-serif; }
+    #fig { width: 100vw; min-height: 100vh; padding: 16px; box-sizing: border-box; }
+</style>
+<div id="fig"></div>
+<script type="module">
+    import { render } from "./card-curve.js";
+    const slot = document.getElementById("fig");
+    const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dataset") ?? meta?.default ?? "s9-sweep";
+    const data = await fetch(`./data/${id}.json`).then((r) => r.json());
+    const fig = render(slot, data, { mode: "slide" });
+    new ResizeObserver(() => fig.resize()).observe(slot);
+</script>

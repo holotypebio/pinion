@@ -224,6 +224,14 @@ We find that the top 10% of model candidates represents 66% of realized nonsynon
 (D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
+:::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep}
+**S9 recipe sweep across three training levers.**
+Each column varies one lever of the co-training recipe against the shared clean-recipe anchor (heavy dark line, present in every column): the co-train mixing weight $\lambda$, the backbone learning rate, and the MLM rehearsal corpus (broad atlas rehearsal, narrow S9 parents, or a 50/50 mix).
+Rows show, versus training step (20,000 steps = 2.00 epochs): (A–C) training-set nonsynonymous information gain, (D–F) held-out nonsynonymous information gain, (G–I) training-set median distribution of fitness effects $\gamma$, and (J–L) held-out median $\gamma$ (dotted line marks $\gamma=0$).
+Information gain is in nats; higher is better for the ranking panels.
+At $\lambda=0$ the substitution readout receives no gradient, so $\kappa$ stays at its initialization and that arm reports raw ESM-C scored at $\kappa=1$.
+:::
+
 ### Fast evolving proteins and positive selection
 
 Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense

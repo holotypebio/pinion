@@ -4,13 +4,13 @@
 # tip-dereplicated (prune_tree max_per_parent=4), saturation-filtered (max_branch_substitution_fraction, drops
 # garbled bad-gene-call tips), and REROOTED (reroot_tree.py) so substitution directionality (A->B vs B->A) is
 # correct; each phylum's auspice.json and substitutions.jsonl.zst derive from the same pruned+rerooted tree.
-# data-prep tag: s9-corpus-crossphylum-treederep4-rerooted-v1
+# data-prep tag: s9-corpus-pentaphylum-treederep4-rerooted-v1 (adds the pseudo phylum to the pooled v1)
 # data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3   (substitutions; built dirty = + uncommitted reroot_tree.py)
 #
 # `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
 # and they are then committed here. A later fetch whose digest differs fails the fetch rule. The corpus +
 # auspice entries are reset to the placeholder below whenever the upstream data-prep is regenerated.
-tag: s9-corpus-crossphylum-treederep4-rerooted-v1
+tag: s9-corpus-pentaphylum-treederep4-rerooted-v1
 data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3
 assets:
   corpus_actino:
@@ -29,6 +29,14 @@ assets:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/substitutions.jsonl.zst"
     sha256: "b49b9f87f62536a539a373a584e19890ef17e1b91bf39ba3b6940c8d79cbca2c"
     bytes: 71887
+  corpus_pseudo:
+    # Fifth phylum, same rerooted + saturation-filtered + tree-derep4 build as the other four (uploaded
+    # 2026-10-09 alongside them). Added so the pooled corpus the s9_pseudo5_s20k run + this sweep train on is
+    # reproducible on-pin. The 5-phylum s9_pool_corpus output is byte-identical (decompressed) to the ad-hoc
+    # substitutions_pooled5.jsonl.zst the anchor trained on (verified 2026-10-09).
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/substitutions.jsonl.zst"
+    sha256: "e136194504659eb4dbbf5d08aeb4e889ec0d69cf8d0256d93f1207f90d7822fd"
+    bytes: 1330780
   rehearsal:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"

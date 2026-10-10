@@ -29,7 +29,21 @@ S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S
 # Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
 S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
 
-PHYLA = ["actino", "bacillota", "bacter", "cyano"]   # pooled cross-phylum S9 (PF00380.20)
+# --- Recipe sweep (λ × backbone-LR × MLM-corpus) ----------------------------------------------
+# sweep.yaml is the single source of truth (arms + overrides); the per-arm card_curve.jsonl under curves/ is the
+# committed seam (promoted by hand like source-data/bundle/, no producing rule). The card-curve component data is
+# distilled from them by the laptop-runnable s9_card_curve_data rule.
+S9_SWEEP_DIR = "s9/source-data/sweep"
+S9_SWEEP_YAML = f"{S9_SWEEP_DIR}/sweep.yaml"
+S9_CARD_CURVE_FIG = ["viz/card-curve/data/s9-sweep.json", "viz/card-curve/meta.json"]
+with open(S9_SWEEP_YAML) as _sfh:
+    _SWEEP = yaml.safe_load(_sfh)
+S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # anchor + 9 lever arms
+S9_SWEEP_TRAIN_ARMS = [a["id"] for a in _SWEEP["arms"] if not a.get("reuse")]
+S9_SWEEP_CURVES = [f"{S9_SWEEP_DIR}/curves/{a}.jsonl" for a in S9_SWEEP_ARMS]
+S9_MLM_KINDS = ["narrow", "mixed"]                                       # from the pool + atlas; tips is tree-sourced (build_tip_corpus.py)
+
+PHYLA = ["actino", "bacillota", "bacter", "cyano", "pseudo"]   # pooled cross-phylum S9 (PF00380.20); pseudo added for the 5-phylum sweep pool
 
 # S3 keys are the single source of truth in the pin; read them at parse time.
 with open(S9["corpus_pin"]) as _fh:
@@ -64,10 +78,11 @@ S9_AUSPICE_OUT = "s9/data/auspice/actino.fitness.auspice.json"    # annotated tr
 
 
 rule all_s9:
-    """Laptop seam: build the S9 figure data from the committed eval bundle (no GPU work)."""
+    """Laptop seam: build the S9 figure data from the committed eval bundle + sweep curves (no GPU work)."""
     input:
         S9_SEAM,
         S9_FIG,
+        S9_CARD_CURVE_FIG,
 
 
 rule s9_fitness_effects_data:
@@ -87,6 +102,25 @@ rule s9_fitness_effects_data:
         python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle \
             --dataset s9 --label "Ribosomal protein S9 substitution forecast" \
             --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+        """
+
+
+rule s9_card_curve_data:
+    """Distill the committed recipe-sweep card curves into viz/card-curve/data/s9-sweep.json (+ meta.json)."""
+    input:
+        script="scripts/build_card_curve_data.py",
+        sweep=S9_SWEEP_YAML,
+        curves=S9_SWEEP_CURVES,
+    output:
+        S9_CARD_CURVE_FIG,
+    log:
+        "logs/s9/card_curve_data.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python scripts/build_card_curve_data.py --sweep {S9_SWEEP_DIR} \
+            --out-dir viz/card-curve/data 2>&1 | tee {log}
         """
 
 
@@ -158,6 +192,31 @@ rule s9_fetch_rehearsal:
           aws s3 cp {params.flag} {params.url} {output}
           python s9/scripts/verify_pin.py {params.pin} rehearsal {output}
         ) 2>&1 | tee {log}
+        """
+
+
+rule s9_mlm_corpus:
+    """Build a sweep MLM-corpus lever stream (narrow | mixed) from the pooled corpus + atlas. Laptop-runnable.
+
+    narrow = deduplicated train-split parent orf_aa; mixed = narrow + an equal-count seeded atlas subsample.
+    These feed the MLM-corpus arms of the recipe sweep (data.mlm_data override). Needs zstandard (requirements.txt)."""
+    input:
+        script="s9/scripts/build_mlm_corpus.py",
+        corpus=S9_CORPUS,
+        atlas=S9_REHEARSAL,
+    output:
+        "s9/data/mlm/{kind}.faa.zst",
+    wildcard_constraints:
+        kind="|".join(S9_MLM_KINDS),
+    log:
+        "logs/s9/mlm_corpus_{kind}.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/mlm
+        python -I s9/scripts/build_mlm_corpus.py --mode {wildcards.kind} \
+            --corpus {input.corpus} --atlas {input.atlas} --seed 0 \
+            --out {output} 2>&1 | tee {log}
         """
 
 
@@ -288,6 +347,52 @@ rule s9_eval_card:
             --ckpt data/weights/{params.run}.safetensors \
             --out-dir data/bundle ) 2>&1 | tee {log}
         """
+
+
+# ---- Recipe sweep training (GPU host): one card curve per lever arm. Not in `rule all`; run explicitly. ----
+#
+# Each arm trains 20,000 steps on the pooled corpus, differing from configs/s9.yaml in one lever (see sweep.yaml).
+# The curve written to data/runs/<run>/card_curve.jsonl is promoted by hand to source-data/sweep/curves/<arm>.jsonl
+# (the committed seam, like the eval bundle). The sequential dispatcher s9/scripts/run_sweep.sh is the usual driver
+# (resumable, reads sweep.yaml); this rule is the per-arm Snakemake equivalent. Needs the DFE-capable manifold
+# (ref 65c6db7) on PATH — see s9/README.md. The anchor arm is `reuse: true` and has no training rule.
+_SWEEP_RUN = {a["id"]: a for a in _SWEEP["arms"]}
+
+
+def _sweep_overrides(arm_id):
+    a = _SWEEP_RUN[arm_id]
+    ov = dict(_SWEEP["shared_overrides"])
+    ov.update(a.get("overrides") or {})
+    ov["train.run_name"] = a["run"]
+    return " ".join(f"{k}={v}" for k, v in ov.items())
+
+
+rule s9_sweep_train:
+    """Train one recipe-sweep arm (manifold train-card). GPU host only. See s9/scripts/run_sweep.sh for the driver."""
+    input:
+        corpus=S9_CORPUS,
+        config=S9_CONFIG,
+    output:
+        "s9/data/runs/{arm_run}/card_curve.jsonl",
+    wildcard_constraints:
+        arm_run="|".join(a["run"] for a in _SWEEP["arms"] if not a.get("reuse")),
+    params:
+        overrides=lambda w: _sweep_overrides(next(a["id"] for a in _SWEEP["arms"] if a["run"] == w.arm_run)),
+    log:
+        "logs/s9/sweep_{arm_run}.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9.yaml {params.overrides} ) 2>&1 | tee {log}
+        """
+
+
+rule s9_sweep:
+    """Aggregate target: every lever arm's card curve (anchor is reused, so it is excluded from training)."""
+    input:
+        expand("s9/data/runs/{run}/card_curve.jsonl",
+               run=[a["run"] for a in _SWEEP["arms"] if not a.get("reuse")]),
 
 
 # ---- Auspice fitness annotation ---------------------------------------------------------------
