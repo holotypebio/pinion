@@ -29,7 +29,7 @@ S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S
 # Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
 S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
 
-# --- Recipe sweep (λ × backbone-LR × MLM-corpus) ----------------------------------------------
+# --- Recipe sweep (λ × MLM-corpus) ------------------------------------------------------------
 # sweep.yaml is the single source of truth (arms + overrides); the per-arm card_curve.jsonl under curves/ is the
 # committed seam (promoted by hand like source-data/bundle/, no producing rule). The card-curve component data is
 # distilled from them by the laptop-runnable s9_card_curve_data rule.
@@ -38,10 +38,9 @@ S9_SWEEP_YAML = f"{S9_SWEEP_DIR}/sweep.yaml"
 S9_CARD_CURVE_FIG = ["viz/card-curve/data/s9-sweep.json", "viz/card-curve/meta.json"]
 with open(S9_SWEEP_YAML) as _sfh:
     _SWEEP = yaml.safe_load(_sfh)
-S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # anchor + 9 lever arms
+S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # anchor + 3 lever arms
 S9_SWEEP_TRAIN_ARMS = [a["id"] for a in _SWEEP["arms"] if not a.get("reuse")]
 S9_SWEEP_CURVES = [f"{S9_SWEEP_DIR}/curves/{a}.jsonl" for a in S9_SWEEP_ARMS]
-S9_MLM_KINDS = ["narrow", "mixed"]                                       # from the pool + atlas; tips is tree-sourced (build_tip_corpus.py)
 
 PHYLA = ["actino", "bacillota", "bacter", "cyano", "pseudo"]   # pooled cross-phylum S9 (PF00380.20); pseudo added for the 5-phylum sweep pool
 
@@ -67,8 +66,8 @@ RETRAIN = str(config.get("retrain", True)).lower() not in ("false", "0", "no")
 # s9_score_gamma (GPU) scores every substitution's gamma = kappa*ell and sums it per branch (child_id) into a
 # small committed seam (branch_fitness.json, like the eval bundle); s9_annotate_auspice (laptop) joins that
 # onto the actino Auspice tree by node_id -> {branch_fitness, cumulative_fitness} node attributes. Only nodes
-# present in the (dereplicated) corpus are annotated — see s9/README.md. The tree S3 key lives in the pin.
-S9_AUSPICE_S3 = _PIN["assets"]["auspice_actino"]["s3"]
+# present in the (dereplicated) corpus are annotated — see s9/README.md. The tree S3 keys live in the pin
+# (auspice_<phylum>); s9_fetch_auspice fetches any one by its {phylum} wildcard.
 S9_AUSPICE = "s9/data/auspice/actino.auspice.json"                 # downloaded tree (gitignored)
 S9_AUSPICE_ANALYSIS = S9["auspice_analysis"]                       # --analysis namespace (child_id == node_id)
 S9_SCORING_CORPUS = "s9/data/auspice/actino.scoring.jsonl.zst"     # uncapped per-branch corpus, ALL branches
@@ -192,31 +191,6 @@ rule s9_fetch_rehearsal:
           aws s3 cp {params.flag} {params.url} {output}
           python s9/scripts/verify_pin.py {params.pin} rehearsal {output}
         ) 2>&1 | tee {log}
-        """
-
-
-rule s9_mlm_corpus:
-    """Build a sweep MLM-corpus lever stream (narrow | mixed) from the pooled corpus + atlas. Laptop-runnable.
-
-    narrow = deduplicated train-split parent orf_aa; mixed = narrow + an equal-count seeded atlas subsample.
-    These feed the MLM-corpus arms of the recipe sweep (data.mlm_data override). Needs zstandard (requirements.txt)."""
-    input:
-        script="s9/scripts/build_mlm_corpus.py",
-        corpus=S9_CORPUS,
-        atlas=S9_REHEARSAL,
-    output:
-        "s9/data/mlm/{kind}.faa.zst",
-    wildcard_constraints:
-        kind="|".join(S9_MLM_KINDS),
-    log:
-        "logs/s9/mlm_corpus_{kind}.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p logs/s9 s9/data/mlm
-        python -I s9/scripts/build_mlm_corpus.py --mode {wildcards.kind} \
-            --corpus {input.corpus} --atlas {input.atlas} --seed 0 \
-            --out {output} 2>&1 | tee {log}
         """
 
 
@@ -405,23 +379,51 @@ rule s9_sweep:
 # the annotated tree from the pinned tree + committed seam with no GPU.
 
 rule s9_fetch_auspice:
-    """Fetch the pinned actino Auspice tree from S3 and verify (or TOFU-record) its sha256."""
+    """Fetch a pinned per-phylum Auspice tree from S3 and verify (or TOFU-record) its sha256.
+
+    actino feeds the fitness-annotation workflow below (S9_AUSPICE); all five feed s9_narrow_mlm_corpus."""
     output:
-        S9_AUSPICE,
+        "s9/data/auspice/{phylum}.auspice.json",
+    wildcard_constraints:
+        phylum="|".join(PHYLA),
     params:
-        url=S9_AUSPICE_S3,
+        url=lambda w: _PIN["assets"][f"auspice_{w.phylum}"]["s3"],
         flag=AWS_FLAG,
         pin=S9["corpus_pin"],
     log:
-        "logs/s9/fetch_auspice.txt",
+        "logs/s9/fetch_auspice_{phylum}.txt",
     shell:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/auspice
         (
           aws s3 cp {params.flag} {params.url} {output}
-          python s9/scripts/verify_pin.py {params.pin} auspice_actino {output}
+          python s9/scripts/verify_pin.py {params.pin} auspice_{wildcards.phylum} {output}
         ) 2>&1 | tee {log}
+        """
+
+
+rule s9_narrow_mlm_corpus:
+    """Build the narrow MLM-corpus stream (all train nodes: reconstructed internal ancestors ∪ observed leaves)
+    from the five pinned per-phylum Auspice trees. Laptop-runnable (stdlib + zstandard). Dedup is insertion-
+    ordered, so the trees are passed in the fixed PHYLA order; the freshly built file is checked against the
+    sha256 recorded in the sweep manifest (mlm_corpora.narrow) so any drift from the sweep's corpus fails loudly."""
+    input:
+        script="s9/scripts/build_narrow_mlm_corpus.py",
+        auspice=expand("s9/data/auspice/{phylum}.auspice.json", phylum=PHYLA),
+    output:
+        "s9/data/mlm/narrow.faa.zst",
+    params:
+        want=_SWEEP["mlm_corpora"]["narrow"]["sha256"],
+    log:
+        "logs/s9/narrow_mlm_corpus.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/mlm
+        python s9/scripts/build_narrow_mlm_corpus.py --auspice {input.auspice} --out {output} 2>&1 | tee {log}
+        got=$(shasum -a 256 {output} | cut -d' ' -f1)
+        [ "$got" = "{params.want}" ] || {{ echo "narrow sha $got != pinned {params.want}" | tee -a {log} >&2; exit 1; }}
         """
 
 

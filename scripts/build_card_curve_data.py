@@ -2,15 +2,17 @@
 """Distill the committed S9 recipe-sweep card curves into viz/card-curve/data/s9-sweep.json.
 
 Reads the sweep manifest (s9/source-data/sweep/sweep.yaml) + the per-arm card_curve.jsonl files under
-curves/, and emits one render-ready JSON for the `card-curve` viz component: three lever columns
-(λ / backbone-LR / MLM-corpus), each a set of training-step series, with four metrics carried per point
+curves/, and emits one render-ready JSON for the `card-curve` viz component: two lever rows
+(λ / MLM-corpus), each a set of training-step series, with four metric columns per row
 (train/test nonsyn info gain, train/test median DFE). Colours are embedded (press component contract).
 
 Colour scheme (validated with the dataviz skill):
-  - The anchor (clean recipe, shared by all three columns) is a neutral dark reference line in every column.
-  - λ and backbone-LR are ORDINAL levers -> a single-hue blue ramp over the non-anchor levels (validated
-    --ordinal: monotone lightness, visible step gaps, light end clears 2:1).
-  - MLM corpus is CATEGORICAL -> orange (narrow) + aqua (mixed); the pair clears CVD ΔE 9.2 / normal 27.6.
+  - The anchor (clean recipe, shared by both lever rows) takes its natural ramp colour and is set apart by a
+    heavier stroke, not a different hue.
+  - λ is an ORDINAL lever -> a single-hue blue ramp over its levels (validated --ordinal: monotone lightness,
+    visible step gaps, light end clears 2:1).
+  - MLM corpus is CATEGORICAL -> broad=blue (the anchor) + narrow=orange (theme slots 1-2); blue↔orange is
+    the most robust categorical split (CVD ΔE well above the floor).
 Identity is never colour-alone: every panel carries an ordered legend, and the anchor is also stroked heavier.
 
 Pure data prep so the component's render() stays pure. Run via `snakemake s9` (rule s9_card_curve_data) or:
@@ -31,9 +33,8 @@ from build_fitness_effects_data import upsert_meta  # noqa: E402
 
 RAMPS = {  # one colour per level in lever `order` (anchor included) — the anchor takes its natural ramp colour
     # and is set apart only by a heavier stroke (see the component), not by a different hue.
-    "lambda": ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#0d366b"],   # ordinal blue: 0 .25 .5 .75 1
-    "bb_lr": ["#86b6ef", "#3987e5", "#1c5cab", "#0d366b"],               # ordinal blue: 2e-5 5e-5 1e-4 2e-4
-    "mlm": ["#2a78d6", "#eb6834", "#6250d6", "#008300", "#1baf7a"],       # categorical: broad narrow tips all mixed
+    "lambda": ["#86b6ef", "#2a78d6", "#0d366b"],                        # ordinal blue: 0 .5(anchor) 1
+    "mlm": ["#2a78d6", "#eb6834"],                                       # categorical: broad (anchor) + narrow (theme slots 1-2)
 }
 # Each metric names a column (`col` = train | held-out, the column header) and a measure (`ylabel`, the y-axis
 # label); the two info-gain columns share one y-measure, the two DFE columns another. `label` is the full name
@@ -162,7 +163,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sweep", default="s9/source-data/sweep", help="dir with sweep.yaml + curves/")
     ap.add_argument("--dataset", default="s9-sweep")
-    ap.add_argument("--label", default="S9 recipe sweep — λ × backbone LR × MLM corpus")
+    ap.add_argument("--label", default="S9 recipe sweep — λ × MLM corpus")
     ap.add_argument("--out-dir", default="viz/card-curve/data")
     args = ap.parse_args(argv)
 

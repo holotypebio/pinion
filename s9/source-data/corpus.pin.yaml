@@ -41,11 +41,30 @@ assets:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
-  # The actino Auspice tree (labeled: node_id-stamped, train/test-split, tip-dereplicated, saturation-filtered,
-  # rerooted). Annotated with per-node fitness (branch_fitness / cumulative_fitness) by s9_score_gamma ->
-  # s9_annotate_auspice; its node_id hashes are the same sha256("{analysis}|{name}")[:20] as the corpus
-  # child_id, so scored branches join straight onto tree nodes. Same S3 prefix as corpus_actino.
+  # Per-phylum Auspice trees (labeled: node_id-stamped, train/test-split, tip-dereplicated, saturation-filtered,
+  # rerooted), one per phylum under the same S3 prefix as the matching corpus_<phylum>. Two consumers:
+  #   - auspice_actino feeds the fitness-annotation workflow (s9_score_gamma -> s9_annotate_auspice): its node_id
+  #     hashes are the same sha256("{analysis}|{name}")[:20] as the corpus child_id, so scored branches join
+  #     straight onto tree nodes.
+  #   - all five feed s9_narrow_mlm_corpus (build_narrow_mlm_corpus.py), which walks every train node to build the
+  #     narrow MLM rehearsal stream. The four non-actino shas are trust-on-first-use (recorded on first fetch).
   auspice_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/auspice.json"
     sha256: "e0bb4d8fdf085448cd8f83226e85af99e42e28d867e97c50364841c5edd3875c"
     bytes: 10638385
+  auspice_bacillota:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/auspice.json"
+    sha256: "a56b15397c36b5b45bcb33ea4b68552de39af6714d2f7ce5d7b1f2c88871e1b1"
+    bytes: 7802573
+  auspice_bacter:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/auspice.json"
+    sha256: "ec8114695425e8eb875f50f79bb7a5a1a2a6d996de359ea333105c3fab50ec18"
+    bytes: 5040243
+  auspice_cyano:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/auspice.json"
+    sha256: "2596fbcbae5ef11c6476fc412859991e3c358f9f279e782b06b803bf068c75c3"
+    bytes: 907899
+  auspice_pseudo:
+    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/auspice.json"
+    sha256: "090aef3c57d19ae8b0649cd86bb623bf9e982116fe487b56adc6a766a0ff8bb9"
+    bytes: 17353593

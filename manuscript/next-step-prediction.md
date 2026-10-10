@@ -225,17 +225,19 @@ We find that the top 10% of model candidates represents 66% of realized nonsynon
 :::
 
 :::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep}
-**S9 recipe sweep across three training levers.**
-Each column varies one lever of the co-training recipe against the shared clean-recipe anchor (heavy dark line, present in every column): the co-train mixing weight $\lambda$, the backbone learning rate, and the MLM rehearsal corpus (broad atlas rehearsal, narrow S9 parents, or a 50/50 mix).
-Rows show, versus training step (20,000 steps = 2.00 epochs): (A–C) training-set nonsynonymous information gain, (D–F) held-out nonsynonymous information gain, (G–I) training-set median distribution of fitness effects $\gamma$, and (J–L) held-out median $\gamma$ (dotted line marks $\gamma=0$).
-Information gain is in nats; higher is better for the ranking panels.
-At $\lambda=0$ the substitution readout receives no gradient, so $\kappa$ stays at its initialization and that arm reports raw ESM-C scored at $\kappa=1$.
+**S9 recipe sweep over the co-train weight and MLM rehearsal corpus.**
+Each row varies one lever of the co-training recipe against the shared clean-recipe anchor (λ=0.5, broad MLM; heavy line, present in both rows): the co-train mixing weight $\lambda$ (top row; 0, 0.5, 1) and the MLM rehearsal corpus (bottom row; broad ESMC Atlas rehearsal vs. narrow S9-specific rehearsal over all tree nodes — reconstructed ancestors and observed tips).
+Within each row the four columns track, versus training step (20,000 steps = 2.00 epochs): training and held-out nonsynonymous information gain (A, B and E, F; nats, higher is better) and training and held-out median distribution of fitness effects $\gamma$ (C, D and G, H; dotted line marks $\gamma = 0$).
+Across every arm the training median $\gamma$ climbs toward and crosses zero (C, G) while the held-out median $\gamma$ stays firmly negative (D, H): the near-centered training DFE of the flagship model ([@fig:s9]C) reflects training exposure rather than the particular recipe.
+The narrow rehearsal corpus sharply inflates the training metrics (E, G) without improving held-out performance (F, H) — the signature of overfitting the rehearsal corpus.
+At $\lambda = 0$ the substitution readout receives no gradient, so $\kappa$ stays at its initialization and that arm reports raw ESMC scored at $\kappa = 1$ (the flat lightest line in A–D).
 :::
 
 ### Fast evolving proteins and positive selection
 
 Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense
 Show that we're competitive with antiGen for this task
+
 # Methods
 
 TODO

@@ -18,8 +18,9 @@ scripts/
   select_ckpt.py          # pick the best checkpoint by held-out test_nonsyn_ig
   score_gamma.py          # score every substitution (gamma=kappa*ell), sum per branch (GPU; manifold)
   annotate_auspice_fitness.py  # join per-branch gamma onto the Auspice tree as node fitness (laptop)
-  build_mlm_corpus.py     # build the narrow/mixed MLM-corpus sweep streams (laptop)
+  build_narrow_mlm_corpus.py  # build the narrow MLM-corpus stream (all train nodes) from the auspice trees (laptop)
   run_sweep.sh            # sequential, resumable GPU dispatcher for the recipe sweep (reads sweep.yaml)
+  pull_sweep_curves.sh    # pull per-arm card curves from the training host into the committed seam (laptop)
   vendor/                 # verbatim build_substitutions.py (+genetic_code, provenance) pinned to the
                           #   data-prep commit; rebuilds the uncapped scoring corpus (see vendor/VENDORED.md)
 source-data/              # VERSIONED
@@ -146,7 +147,7 @@ The frozen-trunk baseline is the same flow with `configs/s9_frozen.yaml` (run na
 `manifold eval-card --ckpt init` gives the untrained ESM-C baseline. Once manifold ships on PyPI the
 install shortens to `pip install manifold[esmc]`.
 
-## Recipe sweep (λ × backbone-LR × MLM-corpus)
+## Recipe sweep (λ × MLM-corpus)
 
 A paneled companion to the main figure: does the near-centered **training** DFE of the flagship 2-epoch run
 survive moving each recipe lever, and does the held-out DFE ever follow? `source-data/sweep/` holds the sweep.
@@ -157,22 +158,24 @@ source-data/sweep/
   curves/<arm>.jsonl    # the committed per-arm card_curve.jsonl seam (promoted by hand; no producing rule)
 ```
 
-Three levers, each a column; the clean recipe (λ=0.5, backbone LR 1e-4, broad MLM) is the shared **anchor**
-(the already-committed `s9_pseudo5_s20k` run — reused, not re-trained) sitting in the middle of every column:
+Two levers, each a row; the clean recipe (λ=0.5, backbone LR 1e-4, broad MLM) is the shared **anchor**
+(re-trained on Lambda as `s9_sw_anchor`, so every series shares one hardware/software stack) and appears in
+both rows. Backbone LR was swept earlier but dropped: it barely moved the hill-climb, so it is not shown.
 
 | lever | levels |
 |---|---|
-| co-train mix λ | 0, 0.25, **0.5**, 0.75, 1 |
-| backbone LR | 2e-5, 5e-5, **1e-4**, 2e-4 |
-| MLM corpus | **broad** (atlas-500k), narrow (dedup train parents), mixed (50/50) |
+| co-train mix λ | 0, **0.5**, 1 |
+| MLM corpus | **broad** (atlas-500k), narrow (all train nodes: internal ∪ leaves) |
 
 All arms train 20,000 steps (= 2.00 epochs) on the **pooled 5-phylum corpus** and score an identical card-eval
 subsample (train IG via `rng(0)`, train DFE via `rng(1)`, neither seeded by `train.seed`), so arms are directly
-comparable. The MLM-corpus streams are built laptop-side:
+comparable. The narrow (S9-analysis-specific) MLM stream is tree-sourced from the five phyla's pinned
+`auspice.json` (`s9_narrow_mlm_corpus` fetches + pins the trees, walks every train node, and verifies the build
+against the sha256 recorded in `sweep.yaml`, so it can't silently diverge from the corpus the sweep trained on):
 
 ```bash
-# narrow = deduplicated train-split parent orf_aa; mixed = narrow + an equal-count seeded atlas subsample
-snakemake --cores 1 s9/data/mlm/narrow.faa.zst s9/data/mlm/mixed.faa.zst
+# narrow = all train nodes (reconstructed internal ancestors ∪ observed leaves), deduplicated across phyla
+snakemake --cores 1 s9/data/mlm/narrow.faa.zst
 ```
 
 Train the arms on a CUDA host. The sweep needs the **DFE-capable manifold** — ref `65c6db7` (branch
@@ -181,7 +184,7 @@ accepts `train.card_eval_dfe_train_limit`. The dispatcher is the usual driver (s
 arms whose curve is already complete):
 
 ```bash
-# ~41 h for the 9 non-anchor arms, one at a time (set MANIFOLD_SRC/MANIFOLD_BIN if your layout differs):
+# ~4.5 h per arm for the 5 non-anchor arms, one at a time (set MANIFOLD_SRC/MANIFOLD_BIN if your layout differs):
 nohup bash s9/scripts/run_sweep.sh > logs/s9/sweep.out 2>&1 &
 # DRY_RUN=1 prints the per-arm commands; SMOKE=1 runs a 20-step preflight.
 # Snakemake equivalent for one arm:  snakemake --cores 1 s9/data/runs/s9_sw_lam0/card_curve.jsonl
@@ -190,16 +193,17 @@ nohup bash s9/scripts/run_sweep.sh > logs/s9/sweep.out 2>&1 &
 Promote each finished curve to the committed seam (like the eval bundle), then rebuild the figure data (laptop):
 
 ```bash
-for a in lam0 lam025 lam075 lam1 bblr2e5 bblr5e5 bblr2e4 mlmnarrow mlmmixed; do
+for a in lam0 lam1 mlmnarrow; do
   cp s9/data/runs/s9_sw_$a/card_curve.jsonl s9/source-data/sweep/curves/$a.jsonl
 done
 snakemake --cores 1 s9        # -> viz/card-curve/data/s9-sweep.json (rule s9_card_curve_data)
 ```
 
-The `card-curve` viz component (`viz/card-curve/`) renders the 4×3 grid (rows = train/test nonsyn info gain,
-train/test median DFE). The anchor is a neutral heavy reference line in all three columns; ordinal levers use a
-blue ramp, the MLM-corpus lever is categorical. `s9_card_curve_data`'s build asserts the anchor's final-step
-values still match the committed bundle (guards against promoting the wrong file).
+The `card-curve` viz component (`viz/card-curve/`) renders the 2×4 grid (rows = the λ and MLM-corpus levers;
+columns = train/held-out nonsyn info gain, train/held-out median DFE). The anchor takes its ramp colour with a
+heavier stroke in both rows; λ uses an ordinal blue ramp, the MLM-corpus lever is categorical.
+`s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and centered train DFE land in the
+expected bands (guards against a grossly wrong curve).
 
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
 > its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.

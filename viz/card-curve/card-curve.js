@@ -1,15 +1,16 @@
-// S9 recipe-sweep card curves: a 3×4 small-multiples grid of training-step line charts. Rows are the three
-// hyper-parameter levers (co-train mix λ · backbone LR · MLM corpus); columns are four metrics (train/held-out
-// nonsyn info gain, train/held-out median DFE). Each panel draws one line per lever level; the clean-recipe
-// anchor (λ=0.5, bb-LR 1e-4, broad MLM) is the shared heavy neutral line in all three rows, so scanning down a
+// S9 recipe-sweep card curves: a 2×4 small-multiples grid of training-step line charts. Rows are the two
+// hyper-parameter levers (co-train mix λ · MLM corpus); columns are four metrics (train/held-out nonsyn info
+// gain, train/held-out median DFE). Each panel draws one line per lever level; the clean-recipe anchor
+// (λ=0.5, bb-LR 1e-4, broad MLM) takes its ramp colour with a heavier stroke in both rows, so scanning down a
 // column shows how each knob moves that metric against the fixed flagship. y is shared per column (same metric,
-// so comparable across the three levers); the two DFE columns carry a dotted γ=0 reference.
+// so comparable across levers); the two DFE columns carry a dotted γ=0 reference. The grid is data-driven —
+// it renders one row per lever present, so dropping/adding a lever needs no code change.
 //
 // data = {
 //   dataset, anchor,
 //   x: { key:"step", label, max, epochs, epoch_caption },
 //   metrics: [{ key, label, split, zero }],                      // 4, in column order
-//   levers:  [{ key, label, held, series:[{ key,label,color,anchor, step:[…], <metricKey>:[…] }] }],  // 3 rows
+//   levers:  [{ key, label, held, series:[{ key,label,color,anchor, step:[…], <metricKey>:[…] }] }],  // one per row
 // }
 // opts = { mode?: "inline"|"slide", width?, height? }
 //

@@ -1,4 +1,4 @@
-# S9 recipe sweep — the single source of truth for the λ × backbone-LR × MLM-corpus hyper-parameter sweep.
+# S9 recipe sweep — the single source of truth for the λ × MLM-corpus hyper-parameter sweep.
 #
 # Read by BOTH s9/scripts/run_sweep.sh (the GPU dispatcher) and scripts/build_card_curve_data.py (the figure
 # data build), so arm definitions live in exactly one place. Each arm trains `manifold train-card` on the
@@ -7,8 +7,8 @@
 # curves/ is the seam (promoted by hand like source-data/bundle/, no producing rule).
 #
 # The anchor (λ=0.5, backbone LR 1e-4, broad MLM) is the clean recipe itself — the held-fixed point shared by
-# all three lever columns, so its curve appears as the middle series in each. It is re-trained alongside the
-# lever arms (run s9_sw_anchor) so every series in the figure comes from ONE hardware/software stack. All arms
+# both lever rows, so its curve appears in each (the λ=0.5 and broad-MLM arms are the same run). It is re-trained
+# alongside the lever arms (run s9_sw_anchor) so every series in the figure comes from ONE hardware/software stack. All arms
 # score an IDENTICAL card-eval subsample (train IG via np.random.default_rng(0) over 2000 records, train DFE via
 # default_rng(1) over 4000 nonsyn fixations — neither depends on train.seed), so arms are directly comparable.
 #
@@ -25,18 +25,12 @@ corpus:
   records: 173595                                                        # 159,620 train / 13,975 test
   note: "5-phylum pool; decompressed-byte-identical to the anchor's ad-hoc substitutions_pooled5.jsonl.zst"
 
-mlm_corpora:                         # the three MLM-lever rehearsal streams (built by s9/scripts/build_mlm_corpus.py)
-  broad:  {path: "data/atlas-500k.faa.zst", n_seq: 500000}
-  narrow: {path: "data/mlm/narrow.faa.zst", n_seq: 27948,   # train INTERNAL (ancestral) nodes, tree-sourced
-           sha256: "08d8501c1b402ec1a068d8542fa62dfe2da7103e5b35f865e24654ddb76e3b96"}
-  tips:   {path: "data/mlm/tips.faa.zst",   n_seq: 27225,   # observed train LEAF seqs from the 5 auspice trees
-           # (build_tip_corpus.py; vs narrow = ancestral parent seqs from the subs corpus). Captures every
-           # train leaf incl. zero-change ones the subs corpus omits.
-           sha256: "46720053a351bbbc41ebbcc0d02f60436e582a98836f9c3697e6d398995518ae"}
-  allnodes: {path: "data/mlm/allnodes.faa.zst", n_seq: 42028,  # all train nodes = internal ∪ leaf (tree-sourced)
+mlm_corpora:                         # the two MLM-lever rehearsal streams: broad vs S9-analysis-specific narrow
+  broad:  {path: "data/atlas-500k.faa.zst", n_seq: 500000}   # pinned broad atlas rehearsal (s9_fetch_rehearsal)
+  narrow: {path: "data/mlm/narrow.faa.zst", n_seq: 42028,   # all train nodes = internal ancestors ∪ observed
+           # leaves, tree-sourced from the 5 auspice trees (build_narrow_mlm_corpus.py). Captures every train
+           # node incl. the zero-change leaves the subs corpus omits.
            sha256: "f85a0d041ae307c76024c4a3c0f71d832874e7e320e50b708d2c7c8048776ac8"}
-  mixed:  {path: "data/mlm/mixed.faa.zst",  n_seq: 55896,   # tree-internal narrow (27948) + equal atlas subsample
-           sha256: "72aab8f1875788c35cc77c5ac603e2031563c03be8896f7e5343cff5f24003f5"}
 
 # Overrides applied to EVERY arm (OmegaConf dotlist, appended after --config). save_steps is set to never so no
 # 2.3 GB intermediate checkpoints accumulate; trainer.save_model() still writes the final model.safetensors.
@@ -51,21 +45,17 @@ shared_overrides:
 levers:
   - key: lambda
     label: "co-train mix λ"
-    held: "backbone LR 1e-4 · broad MLM"
-    order: ["0", "0.25", "0.5", "0.75", "1"]
-  - key: bb_lr
-    label: "backbone LR"
-    held: "λ 0.5 · broad MLM"
-    order: ["2e-5", "5e-5", "1e-4", "2e-4"]
+    held: "broad MLM"
+    order: ["0", "0.5", "1"]
   - key: mlm
     label: "MLM corpus"
-    held: "λ 0.5 · backbone LR 1e-4"
-    order: ["broad", "narrow", "tips", "all", "mixed"]
+    held: "λ 0.5"
+    order: ["broad", "narrow"]
 
 anchor: anchor                       # arm id that is the shared held-fixed recipe (reused, not re-run)
 
 # Arms. `member_of` lists the lever column(s) the arm appears in and its legend label there (the anchor is in
-# all three). `overrides` is the per-arm dotlist on top of shared_overrides. `reuse: true` => don't train;
+# both). `overrides` is the per-arm dotlist on top of shared_overrides. `reuse: true` => don't train;
 # its curve is already committed (copied in as curves/<id>.jsonl).
 arms:
   - id: anchor
@@ -73,52 +63,18 @@ arms:
     overrides: {}
     member_of:
       - {lever: lambda, label: "0.5"}
-      - {lever: bb_lr,  label: "1e-4"}
       - {lever: mlm,    label: "broad"}
 
   - id: lam0
     run: s9_sw_lam0
     overrides: {loss.lambda_subst: 0}        # pure MLM: readout gets no gradient, so κ stays at its 1.0 init
     member_of: [{lever: lambda, label: "0"}]
-  - id: lam025
-    run: s9_sw_lam025
-    overrides: {loss.lambda_subst: 0.25}
-    member_of: [{lever: lambda, label: "0.25"}]
-  - id: lam075
-    run: s9_sw_lam075
-    overrides: {loss.lambda_subst: 0.75}
-    member_of: [{lever: lambda, label: "0.75"}]
   - id: lam1
     run: s9_sw_lam1
     overrides: {loss.lambda_subst: 1}        # substitution-only: the broad MLM forward still runs, weighted 0
     member_of: [{lever: lambda, label: "1"}]
 
-  - id: bblr2e5
-    run: s9_sw_bblr2e5
-    overrides: {optim.backbone_lr: 2.0e-5}
-    member_of: [{lever: bb_lr, label: "2e-5"}]
-  - id: bblr5e5
-    run: s9_sw_bblr5e5
-    overrides: {optim.backbone_lr: 5.0e-5}
-    member_of: [{lever: bb_lr, label: "5e-5"}]
-  - id: bblr2e4
-    run: s9_sw_bblr2e4
-    overrides: {optim.backbone_lr: 2.0e-4}
-    member_of: [{lever: bb_lr, label: "2e-4"}]
-
   - id: mlmnarrow
-    run: s9_sw_mlmnarrow
-    overrides: {data.mlm_data: "data/mlm/narrow.faa.zst"}
+    run: s9_sw_mlmnarrow                                      # committed curve was trained as the "all train nodes" arm (historically s9_sw_mlmall)
+    overrides: {data.mlm_data: "data/mlm/narrow.faa.zst"}     # S9-analysis-specific: all train nodes (internal ∪ leaves)
     member_of: [{lever: mlm, label: "narrow"}]
-  - id: mlmtips
-    run: s9_sw_mlmtips
-    overrides: {data.mlm_data: "data/mlm/tips.faa.zst"}   # narrow built from observed train LEAVES, not parents
-    member_of: [{lever: mlm, label: "tips"}]
-  - id: mlmall
-    run: s9_sw_mlmall
-    overrides: {data.mlm_data: "data/mlm/allnodes.faa.zst"}   # all train nodes: internal ancestors ∪ observed leaves
-    member_of: [{lever: mlm, label: "all"}]
-  - id: mlmmixed
-    run: s9_sw_mlmmixed
-    overrides: {data.mlm_data: "data/mlm/mixed.faa.zst"}
-    member_of: [{lever: mlm, label: "mixed"}]
