@@ -2,17 +2,15 @@
 """Distill the committed S9 recipe-sweep card curves into viz/card-curve/data/s9-sweep.json.
 
 Reads the sweep manifest (s9/source-data/sweep/sweep.yaml) + the per-arm card_curve.jsonl files under
-curves/, and emits one render-ready JSON for the `card-curve` viz component: two lever rows
-(λ / MLM-corpus), each a set of training-step series, with four metric columns per row
+curves/, and emits one render-ready JSON for the `card-curve` viz component: three lever rows
+(λ@broad / λ@narrow / MLM-corpus), each a set of training-step series, with four metric columns per row
 (train/test nonsyn info gain, train/test median DFE). Colours are embedded (press component contract).
 
 Colour scheme (validated with the dataviz skill):
-  - The anchor (clean recipe, shared by both lever rows) takes its natural ramp colour and is set apart by a
-    heavier stroke, not a different hue.
-  - λ is an ORDINAL lever -> a single-hue blue ramp over its levels (validated --ordinal: monotone lightness,
-    visible step gaps, light end clears 2:1).
-  - MLM corpus is CATEGORICAL -> broad=blue (the anchor) + narrow=orange (theme slots 1-2); blue↔orange is
-    the most robust categorical split (CVD ΔE well above the floor).
+  - Two ORDINAL λ-sweep rows, one hue each: broad MLM = yellow ramp, narrow MLM = blue ramp (both validated
+    --ordinal: monotone lightness, visible step gaps, light end clears 2:1); λ runs 0 → 1 dark → light.
+  - The MLM-corpus row is a CATEGORICAL broad-vs-narrow comparison at λ=0.5, reusing each corpus's own λ=0.5
+    colour (broad #9d7c00, narrow #4884bf; CVD ΔE 21.8) so the λ=0.5 points match across rows.
 Identity is never colour-alone: every panel carries an ordered legend, and the anchor is also stroked heavier.
 
 Pure data prep so the component's render() stays pure. Run via `snakemake s9` (rule s9_card_curve_data) or:
@@ -33,21 +31,22 @@ from build_fitness_effects_data import upsert_meta  # noqa: E402
 
 RAMPS = {  # one colour per level in lever `order` (anchor included) — the anchor takes its natural ramp colour
     # and is set apart only by a heavier stroke (see the component), not by a different hue.
-    "lambda": ["#86b6ef", "#2a78d6", "#0d366b"],                        # ordinal blue: 0 .5(anchor) 1
-    "mlm": ["#2a78d6", "#eb6834"],                                       # categorical: broad (anchor) + narrow (theme slots 1-2)
+    "lambda": ["#4d400c", "#9d7c00", "#f1be3a"],                        # ordinal yellow: broad MLM, λ 0 .5 1
+    "lambda_narrow": ["#553450", "#9f69a5", "#d3bddb"],                 # ordinal purple: narrow MLM, λ 0 .5 1
+    "mlm": ["#9d7c00", "#9f69a5"],                                       # broad (λ=.5 yellow) vs narrow (λ=.5 purple)
 }
 # Each metric names a column (`col` = train | held-out, the column header) and a measure (`ylabel`, the y-axis
 # label); the two info-gain columns share one y-measure, the two DFE columns another. `label` is the full name
 # used in hover tooltips. `zero` draws the dotted γ=0 reference on the DFE columns.
 METRICS = [
-    {"key": "train_nonsyn_ig", "col": "train", "ylabel": "nonsyn info gain (nats)",
+    {"key": "train_nonsyn_ig", "col": "train", "ylabel": "Nonsyn info gain (nats)",
      "label": "train nonsyn info gain (nats)", "zero": False},
-    {"key": "test_nonsyn_ig", "col": "held-out", "ylabel": "nonsyn info gain (nats)",
+    {"key": "test_nonsyn_ig", "col": "held-out", "ylabel": "Nonsyn info gain (nats)",
      "label": "held-out nonsyn info gain (nats)", "zero": False},
-    {"key": "train_dfe_median", "col": "train", "ylabel": "median DFE  γ",
-     "label": "train median DFE γ", "zero": True},
-    {"key": "test_dfe_median", "col": "held-out", "ylabel": "median DFE  γ",
-     "label": "held-out median DFE γ", "zero": True},
+    {"key": "train_dfe_median", "col": "train", "ylabel": "Median substitution γ",
+     "label": "train median substitution γ", "zero": True},
+    {"key": "test_dfe_median", "col": "held-out", "ylabel": "Median substitution γ",
+     "label": "held-out median substitution γ", "zero": True},
 ]
 
 
@@ -109,7 +108,7 @@ def build(sweep_dir: str) -> dict:
                 continue
             series.append({
                 "key": aid,
-                "label": label + (" (anchor)" if is_anchor else ""),
+                "label": label,
                 "color": color,
                 "anchor": is_anchor,
                 "step": c["step"],
@@ -124,11 +123,22 @@ def build(sweep_dir: str) -> dict:
     steps_per_epoch = train_recs / 16
     epochs = round(steps_max / steps_per_epoch, 2)
 
+    # The fig:s9 primary model is one sweep arm's epoch-1 checkpoint (narrow λ=0.5 @ 10k). Mark it with a dot
+    # in the rows where that arm appears; snap to the nearest eval step actually in its curve (= 10,000).
+    primary = None
+    primary_id = man.get("primary")
+    if primary_id and series_cache.get(primary_id):
+        target = steps_max / epochs if epochs else steps_max
+        psteps = series_cache[primary_id]["step"]
+        pstep = min(psteps, key=lambda s: abs(s - target))
+        primary = {"arm": primary_id, "step": pstep}
+
     return {
         "dataset": "s9-sweep",
         "anchor": anchor_id,
-        "x": {"key": "step", "label": "training step", "max": steps_max, "epochs": epochs,
-              "epoch_caption": f"{steps_max:,} steps = {epochs:.2f} epochs"},
+        "primary": primary,
+        "x": {"key": "step", "label": "Training step", "max": steps_max, "epochs": epochs,
+              "epoch_caption": f"{round(steps_max / epochs):,} steps = 1.00 epochs"},
         "metrics": METRICS,
         "levers": levers_out,
     }

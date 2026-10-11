@@ -1,10 +1,9 @@
-// S9 recipe-sweep card curves: a 2×4 small-multiples grid of training-step line charts. Rows are the two
-// hyper-parameter levers (co-train mix λ · MLM corpus); columns are four metrics (train/held-out nonsyn info
-// gain, train/held-out median DFE). Each panel draws one line per lever level; the clean-recipe anchor
-// (λ=0.5, bb-LR 1e-4, broad MLM) takes its ramp colour with a heavier stroke in both rows, so scanning down a
-// column shows how each knob moves that metric against the fixed flagship. y is shared per column (same metric,
-// so comparable across levers); the two DFE columns carry a dotted γ=0 reference. The grid is data-driven —
-// it renders one row per lever present, so dropping/adding a lever needs no code change.
+// S9 recipe-sweep card curves: a 3×4 small-multiples grid of training-step line charts. Rows are three lever
+// views (co-train mix λ at broad MLM · co-train mix λ at narrow MLM · broad-vs-narrow MLM at λ=0.5); columns
+// are four metrics (train/held-out nonsyn info gain, train/held-out median DFE). Each panel draws one
+// equal-weight line per lever level; y is shared per column (same metric, so comparable across levers); the
+// two DFE columns carry a dotted γ=0 reference. The grid is data-driven — it renders one row per lever
+// present, so dropping/adding a lever needs no code change.
 //
 // data = {
 //   dataset, anchor,
@@ -81,10 +80,11 @@ export function render(container, data, opts = {}) {
     }
 
     const xMax = data.x.max;
+    const epochStep = data.x.epochs ? data.x.max / data.x.epochs : null;   // steps in one epoch (epoch=1 guide line)
 
     function panel(lever, metric, { width, letter, domain }) {
         const marks = [Plot.frame({ anchor: "left", stroke: FRAME }), Plot.frame({ anchor: "bottom", stroke: FRAME })];
-        if (metric.zero) marks.push(Plot.ruleY([0], { stroke: INK, strokeOpacity: 0.45, strokeDasharray: "2,2" }));
+        if (epochStep) marks.push(Plot.ruleX([epochStep], { stroke: "#ccc", strokeWidth: 1, strokeDasharray: "3,3" }));
         // Non-anchor levels first, the anchor last (drawn on top).
         const ordered = [...lever.series].sort((a, b) => (a.anchor === b.anchor ? 0 : a.anchor ? 1 : -1));
         for (const s of ordered) {
@@ -94,7 +94,17 @@ export function render(container, data, opts = {}) {
                 if (v != null && isFinite(v)) rows.push({ step: s.step[i], y: v });
             }
             marks.push(Plot.line(rows, { x: "step", y: "y", stroke: s.color,
-                strokeWidth: s.anchor ? 2.4 : 1.6, strokeOpacity: s.anchor ? 1 : 0.9 }));
+                strokeWidth: 1.8, strokeOpacity: 0.9 }));
+        }
+        // Primary (fig:s9) checkpoint: a dot on the primary arm's curve at its epoch-1 step, shown only in
+        // the rows where that arm appears (the narrow λ-sweep and the broad-vs-narrow comparison).
+        if (data.primary) {
+            const ps = lever.series.find((s) => s.key === data.primary.arm);
+            const pi = ps ? ps.step.indexOf(data.primary.step) : -1;
+            const pv = pi >= 0 ? ps[metric.key][pi] : null;
+            if (pv != null && isFinite(pv))
+                marks.push(Plot.dot([{ step: ps.step[pi], y: pv }], { x: "step", y: "y",
+                    fill: ps.color, stroke: "#fff", strokeWidth: 2, r: 4.5 }));
         }
         marks.push(Plot.tip(seriesRows(lever, metric), Plot.pointer({
             x: "step", y: "y",
@@ -109,8 +119,9 @@ export function render(container, data, opts = {}) {
             marginLeft: 52,                 // constant across every panel in a column -> plot areas stay aligned
             marginBottom: 26,
             marginRight: 10,
-            // x labels on every panel: just the endpoints (0k / 20k) to stay legible across the 12-panel grid.
-            x: { type: "linear", domain: [0, xMax], ticks: [0, xMax], tickFormat: (t) => (t / 1000) + "k", label: null },
+            // x ticks on every panel: endpoints plus the epoch=1 mark (0k / 10k / 20k), kept sparse for legibility.
+            x: { type: "linear", domain: [0, xMax], ticks: epochStep ? [0, epochStep, xMax] : [0, xMax],
+                 tickFormat: (t) => (t / 1000) + "k", label: null },
             // The measure (info gain / DFE) is the y-axis label; the train/held-out split is the column header.
             // labelOffset pulls the rotated label in toward the tick numbers (default leaves a wider gap).
             y: { label: metric.ylabel, labelAnchor: "center", labelArrow: "none", labelOffset: 38, grid: true, domain },
@@ -152,9 +163,12 @@ export function render(container, data, opts = {}) {
         const title = document.createElement("div");
         title.textContent = lever.label;
         Object.assign(title.style, { fontWeight: "700", fontSize: "13px", color: INK, flex: "0 0 auto" });
-        const held = document.createElement("div");
-        held.textContent = "held: " + lever.held;
-        Object.assign(held.style, { fontSize: "10.5px", color: MUTED, flex: "0 0 auto" });
+        let held = null;
+        if (lever.held) {                                    // omit the "held:" caption when a lever has none
+            held = document.createElement("div");
+            held.textContent = "held: " + lever.held;
+            Object.assign(held.style, { fontSize: "10.5px", color: MUTED, flex: "0 0 auto" });
+        }
         const legSeries = lever.series.map((s) => ({ key: s.key, label: s.label, color: s.color }));
         const color = {}, name = {};
         for (const s of legSeries) { color[s.key] = s.color; name[s.key] = s.label; }
@@ -162,7 +176,7 @@ export function render(container, data, opts = {}) {
             { orientation: "horizontal", fontSize: "11px", swatch: 9 });
         // Pull the legend to the right; it wraps within the header (flex-wrap) so it never overflows/clips.
         Object.assign(legend.style, { marginLeft: "auto", flex: "0 1 auto", minWidth: "0", justifyContent: "flex-end" });
-        head.append(title, held, legend);
+        head.append(...[title, held, legend].filter(Boolean));
         return head;
     }
 
