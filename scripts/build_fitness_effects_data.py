@@ -10,8 +10,9 @@ Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matche
   B capture curve            strat.rows[].rq / .rq_ns                       cap(q)=mean(rq<=q)
   C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist on [-15,10]
   D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  bins on [-15,10]
+                             (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
 
-    python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle --dataset s9
+    python scripts/build_fitness_effects_data.py --bundle s9/source-data/fitness-effects --dataset s9
 """
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ def finite_or_none(a):
     return [None if not np.isfinite(v) else float(v) for v in a]
 
 
-def build(bundle_dir, dataset):
+def build(bundle_dir, dataset, min_count=10):
     bundle = pathlib.Path(bundle_dir)
     dfe = json.loads((bundle / "dfe.json").read_text())
     strat = json.loads((bundle / "strat.json").read_text())
@@ -55,7 +56,7 @@ def build(bundle_dir, dataset):
     ig_ns = np.array([r["ig_ns"] for r in rows if r.get("ig_ns") is not None], float)
     ig_edges = np.linspace(-6, 8, 57)
     infogain = {
-        "xlabel": "info-gain (nats)", "xdomain": [-4, 6], "zero": 0,
+        "xlabel": "Information gain (nats)", "xdomain": [-4, 6], "zero": 0,
         "series": [
             {"key": "all", "label": "all substitutions", "color": ALLC,
              "n": int(ig_all.size), "mean": float(ig_all.mean()) if ig_all.size else None,
@@ -71,14 +72,16 @@ def build(bundle_dir, dataset):
     rq_ns = np.array([r["rq_ns"] for r in rows if r.get("rq_ns") is not None], float)
     q = np.linspace(0, 1, 201)
     cap = lambda a: (a[:, None] <= q[None, :]).mean(axis=0) if a.size else np.zeros_like(q)
+    mark = 0.1                                              # the top-10%-nominated guide (dashed vertical)
+    markcap = lambda a: float((a <= mark).mean()) if a.size else None   # fraction of observed captured in the top 10%
     capture = {
-        "xlabel": "fraction of candidates nominated", "ylabel": "fraction of observed captured", "mark": 0.1,
+        "xlabel": "Fraction of candidates nominated", "ylabel": "Fraction of observed captured", "mark": mark,
         "q": finite_or_none(q),
         "series": [
             {"key": "all", "label": "all substitutions", "color": ALLC, "n": int(rq_all.size),
-             "y": finite_or_none(cap(rq_all))},
+             "mark_capture": markcap(rq_all), "y": finite_or_none(cap(rq_all))},
             {"key": "ns", "label": "nonsyn", "color": NON, "n": int(rq_ns.size),
-             "y": finite_or_none(cap(rq_ns))},
+             "mark_capture": markcap(rq_ns), "y": finite_or_none(cap(rq_ns))},
         ],
     }
 
@@ -89,9 +92,11 @@ def build(bundle_dir, dataset):
     dfe_panel = {
         "xlabel": "Scaled selective coefficient γ", "xdomain": [-15, 10], "drift": [-1, 1],
         "available": {"label": "available", "color": AVAIL,
-                      "n": int(dfe.get("n_background_full", bg.size)), "bins": hist_bins(bg, dfe_edges)},
+                      "n": int(dfe.get("n_background_full", bg.size)), "median": float(np.median(bg)),
+                      "bins": hist_bins(bg, dfe_edges)},
         "fixed": {"label": "fixed", "color": NON,
-                  "n": int(dfe.get("n_foreground", fg.size)), "bins": hist_bins(fg, dfe_edges)},
+                  "n": int(dfe.get("n_foreground", fg.size)), "median": float(np.median(fg)),
+                  "bins": hist_bins(fg, dfe_edges)},
     }
 
     # --- D: fixation propensity  (fixed density / available density) vs Kimura phi(gamma) ---
@@ -101,10 +106,25 @@ def build(bundle_dir, dataset):
     hf, _ = np.histogram(fg, bins=gedges, density=True)
     ratio = hf / np.where(hb > 0, hb, np.nan)
     ph = phi(gctr)
-    kimura = ph / np.nanmean(ph) * np.nanmean(ratio)        # scale phi to overlay the empirical ratio
+    kimura = ph / np.nanmean(ph) * np.nanmean(ratio)        # scale phi to overlay the empirical ratio (full range)
+    # Gate the EMPIRICAL ratio to well-sampled bins. hf/hb is a ratio of two densities, so a bin holding only a
+    # handful of substitutions (few fixed at low γ, few available at high γ) gives a wild ratio that is pure
+    # small-sample noise. Keep ONE contiguous segment: find the first and last bin where BOTH the fixed and
+    # available histograms clear min_count raw substitutions, draw every bin between them (so a lone sparse bin
+    # in the interior doesn't punch a gap), and null out only the under-sampled low/high-γ tails. The Kimura
+    # overlay (theory) is scaled to the full-range mean above and spans the whole γ axis.
+    cf, _ = np.histogram(fg, bins=gedges)                   # raw counts (not density) gate the ratio
+    cb, _ = np.histogram(bg, bins=gedges)
+    enough = (cf >= min_count) & (cb >= min_count)
+    if enough.any():
+        lo = int(np.argmax(enough)); hi = len(enough) - 1 - int(np.argmax(enough[::-1]))
+        span = np.zeros(enough.shape, bool); span[lo:hi + 1] = True
+        ratio = np.where(span, ratio, np.nan)
+    else:
+        ratio = np.full(ratio.shape, np.nan)
     propensity = {
-        "xlabel": "Scaled selective coefficient γ", "ylabel": "fixed / available", "xdomain": [-15, 10], "drift": [-1, 1],
-        "color": NON, "kimuraColor": KIMURA,
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "Fixed / available", "xdomain": [-15, 10], "drift": [-1, 1],
+        "color": NON, "kimuraColor": KIMURA, "min_count": int(min_count),
         "g": finite_or_none(gctr), "ratio": finite_or_none(ratio), "kimura": finite_or_none(kimura),
     }
 
@@ -134,15 +154,18 @@ def upsert_meta(meta_path, dataset, label):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bundle", default="s9/source-data/bundle", help="dir holding dfe.json + strat.json")
+    ap.add_argument("--bundle", default="s9/source-data/fitness-effects", help="dir holding dfe.json + strat.json")
     ap.add_argument("--dataset", default="s9", help="output id (data/<dataset>.json) and meta entry")
     ap.add_argument("--label", default=None, help="human label for the meta dataset entry")
     ap.add_argument("--out-dir", default="viz/fitness-effects/data")
+    ap.add_argument("--propensity-min-count", type=int, default=10,
+                    help="panel D: draw the empirical fixed/available ratio only in bins with this many "
+                         "raw fixed AND available substitutions (gates out the noisy low/high-γ tails)")
     args = ap.parse_args()
 
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
-    data = build(args.bundle, args.dataset)
+    data = build(args.bundle, args.dataset, args.propensity_min_count)
     (outdir / f"{args.dataset}.json").write_text(json.dumps(data, separators=(",", ":")))
     label = args.label or data.get("group") or args.dataset
     upsert_meta(outdir.parent / "meta.json", args.dataset, label)

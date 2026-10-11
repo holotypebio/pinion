@@ -213,8 +213,8 @@ Masked language training with just this diverse corpus results in little update 
 Here, the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
 
 We find cotraining on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9]).
-We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.29 with cotraining ([@fig:s9]A).
-We find that the top 10% of model candidates represents 66% of realized nonsynonymous substitutions ([@fig:s9]B).
+We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.53 with cotraining ([@fig:s9]A).
+We find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9]B).
 
 :::figure{#fig:s9 component=fitness-effects dataset=s9}
 **Ribosomal protein S9 substitution forecast.**

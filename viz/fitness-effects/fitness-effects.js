@@ -64,6 +64,9 @@ export function render(container, data, opts = {}) {
     });
     // House style (cf. metrics.js): no Observable Plot label arrows; centered axis labels.
     const ax = (o) => ({ labelArrow: "none", labelAnchor: "center", ...o });
+    // L-shaped axis spines (left + bottom), matching the metrics (fig:interaction) and card-curve
+    // (fig:s9-sweep) panels. Drawn first so the data marks sit on top.
+    const axisFrame = () => [Plot.frame({ anchor: "left", stroke: INK }), Plot.frame({ anchor: "bottom", stroke: INK })];
 
     // A panel cell: the panel letter at the left with the legend swatches right-aligned inline. The
     // legend fills the remaining header width (flex: 1 1 0%), a definite size, so its swatches wrap
@@ -97,18 +100,18 @@ export function render(container, data, opts = {}) {
     // --- A: per-fixation info-gain (step histograms) ---
     function panelInfogain(width) {
         const g = P.infogain;
-        const marks = [Plot.ruleX([g.zero ?? 0], { stroke: INK, strokeWidth: 1.2 })];
+        const marks = [...axisFrame(), Plot.ruleX([g.zero ?? 0], { stroke: INK, strokeWidth: 1.2 })];
         for (const s of g.series) {
             marks.push(Plot.line(stepPoints(s.bins), { x: "x", y: "y", stroke: s.color, strokeWidth: 1.8,
                 clip: true }));
         }
         const el = Plot.plot(base(width, {
             x: ax({ label: g.xlabel, domain: g.xdomain, grid: false }),
-            y: ax({ label: "density", grid: true, labelAnchor: "center" }),
+            y: ax({ label: "Density", grid: true, labelAnchor: "center" }),
             marks,
         }));
         const legSeries = g.series.map((s) => ({ ...s,
-            label: `${s.label}${s.mean != null ? ` (μ=${s.mean >= 0 ? "+" : ""}${s.mean.toFixed(2)})` : ""}` }));
+            label: `${s.label}${s.mean != null ? ` (mean ${s.mean >= 0 ? "" : ""}${s.mean.toFixed(2)})` : ""}` }));
         return cell("A", legend(legSeries), el);
     }
 
@@ -116,6 +119,7 @@ export function render(container, data, opts = {}) {
     function panelCapture(width) {
         const c = P.capture;
         const marks = [
+            ...axisFrame(),
             Plot.line([{ x: 0, y: 0 }, { x: 1, y: 1 }], { x: "x", y: "y", stroke: MUTED, strokeDasharray: "2,3" }),
             Plot.ruleX([c.mark ?? 0.1], { stroke: MUTED, strokeDasharray: "2,3" }),
         ];
@@ -127,25 +131,30 @@ export function render(container, data, opts = {}) {
             y: ax({ label: c.ylabel, domain: [0, 1], grid: true, labelAnchor: "center" }),
             marks,
         }));
-        return cell("B", legend(c.series), el);
+        const legSeries = c.series.map((s) => ({ ...s,
+            label: `${s.label}${s.mark_capture != null ? ` (${Math.round(s.mark_capture * 100)}% @ ${Math.round(c.mark * 100)}%)` : ""}` }));
+        return cell("B", legend(legSeries), el);
     }
 
     // --- C: DFE (available filled vs fixed step) ---
     function panelDfe(width) {
         const d = P.dfe;
         const marks = [
+            ...axisFrame(),
             Plot.rectY(d.available.bins, { x1: "x1", x2: "x2", y: "y", fill: d.available.color, fillOpacity: 0.55 }),
             Plot.line(stepPoints(d.fixed.bins), { x: "x", y: "y", stroke: d.fixed.color, strokeWidth: 1.8, clip: true }),
             Plot.ruleX(d.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
         ];
         const el = Plot.plot(base(width, {
             x: ax({ label: d.xlabel, domain: d.xdomain, grid: false }),
-            y: ax({ label: "density", grid: true, labelAnchor: "center" }),
+            y: ax({ label: "Density", grid: true, labelAnchor: "center" }),
             marks,
         }));
         const legSeries = [
-            { key: "fixed", color: d.fixed.color, label: "fixed" },
-            { key: "available", color: d.available.color, label: "available" },
+            { key: "fixed", color: d.fixed.color,
+              label: `fixed${d.fixed.median != null ? ` (median ${d.fixed.median.toFixed(2)})` : ""}` },
+            { key: "available", color: d.available.color,
+              label: `available${d.available.median != null ? ` (median ${d.available.median.toFixed(2)})` : ""}` },
         ];
         return cell("C", legend(legSeries), el);
     }
@@ -153,13 +162,19 @@ export function render(container, data, opts = {}) {
     // --- D: fixation propensity vs Kimura (log y) ---
     function panelPropensity(width) {
         const p = P.propensity;
-        const ratio = zip(p.g, p.ratio).filter((d) => d.y != null && d.y > 0);
+        // The empirical ratio is already null in bins without enough raw data (build_fitness_effects_data.py
+        // gates it on per-bin fixed/available counts). Keep those nulls in the line's data so Plot interrupts
+        // the line at sparse bins rather than bridging the noisy tails; the dots (and the log scale) take only
+        // the finite, positive points.
+        const ratioPts = zip(p.g, p.ratio);
+        const ratioDots = ratioPts.filter((d) => d.y != null && d.y > 0);
         const kim = zip(p.g, p.kimura).filter((d) => d.y != null && d.y > 0);
         const marks = [
+            ...axisFrame(),
             Plot.ruleX(p.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
             Plot.line(kim, { x: "x", y: "y", stroke: p.kimuraColor, strokeWidth: 1.8, strokeDasharray: "5,4" }),
-            Plot.line(ratio, { x: "x", y: "y", stroke: p.color, strokeWidth: 1.6 }),
-            Plot.dot(ratio, { x: "x", y: "y", fill: p.color, r: 2.3 }),
+            Plot.line(ratioPts, { x: "x", y: "y", stroke: p.color, strokeWidth: 1.6 }),
+            Plot.dot(ratioDots, { x: "x", y: "y", fill: p.color, r: 2.3 }),
         ];
         const el = Plot.plot(base(width, {
             x: ax({ label: p.xlabel, domain: p.xdomain, grid: false }),
