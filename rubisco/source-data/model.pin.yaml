@@ -1,0 +1,14 @@
+# Trained rubisco model weights, keyed by run_name.
+#
+# Weights are `model.safetensors` ONLY (the fine-tuned ESM-C trunk + readout) — no optimizer/scheduler state,
+# so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
+#   s3://pegasus-model-weights/next-step-prediction/<run_name>/model.safetensors   (+ card_curve.jsonl)
+#
+# sha256/bytes are recorded by rubisco_publish_weights (verify_pin.py --record, on the credentialed machine that
+# uploads them) and verified on the retrain=false download — linking the committed eval bundle to the exact
+# weights that produced it.
+assets:
+  rubisco:
+    s3: "s3://pegasus-model-weights/next-step-prediction/rubisco/model.safetensors"
+    sha256: "7e52de355510c14a8f726765a901d590fdb1859bba858e3327587c6b00240faf"
+    bytes: 2302559972

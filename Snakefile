@@ -6,9 +6,9 @@
 # viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
-# Per-analysis workflows live in top-level subdirs (e.g. `s9/`) and are wired in via `include:`.
+# Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`) and are wired in via `include:`.
 # `rule all` stays the lattice-metrics build so the laptop default never triggers GPU work; run a
-# per-analysis target (e.g. `snakemake s9`) explicitly.
+# per-analysis target (e.g. `snakemake s9`, `snakemake rubisco`) explicitly.
 import glob
 
 configfile: "config.yaml"
@@ -17,6 +17,7 @@ FIGURES = ["thinning", "lambda", "interaction"]
 
 
 include: "s9/s9.smk"
+include: "rubisco/rubisco.smk"
 
 
 rule all:
@@ -42,3 +43,9 @@ rule s9:
     """Validate the committed S9 eval bundle (laptop seam). See s9/s9.smk for the GPU-host rules."""
     input:
         rules.all_s9.input,
+
+
+rule rubisco:
+    """Build the rubisco figure data from the committed eval bundle (laptop seam). See rubisco/rubisco.smk."""
+    input:
+        rules.all_rubisco.input,

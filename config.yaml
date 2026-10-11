@@ -5,6 +5,7 @@
 
 analyses:
   - s9
+  - rubisco
 
 # Workflow flag: true (default) trains the model from scratch on the GPU host and uploads its weights to
 # S3; false reuses the pinned weights (downloads them) to regenerate the eval bundle without retraining.
@@ -30,3 +31,12 @@ s9:
   auspice_analysis: "bac120-nt-full-actino-PF00380.20"  # --analysis namespace for the scoring-corpus rebuild
                                               # (must match how the tree was labeled, so child_id == node_id)
   aws_no_sign_request: false                  # flip to true once the S3 bucket is public
+
+# Rubisco: green-plant rbcL (Rubisco large subunit) fixation forecast — the S9 primary recipe on one rbcL tree.
+rubisco:
+  group: "rubisco-nt-full-rbcL"                    # the corpus's native group tag (one analysis -> one kappa; no pooling)
+  run_name: "rubisco"                              # must match train.run_name in rubisco/configs/rubisco.yaml
+  corpus_pin: "rubisco/source-data/corpus.pin.yaml"
+  model_pin: "rubisco/source-data/model.pin.yaml"  # trained weights on S3, keyed by run_name
+  auspice_analysis: "rubisco-nt-full-rbcL"         # --analysis namespace for the scoring-corpus rebuild (child_id == node_id)
+  aws_no_sign_request: false

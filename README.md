@@ -19,6 +19,13 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
   inputs, then co-train and score with [`manifold`](https://github.com/pegasus-research/manifold)
   on a CUDA / H100 host; the committed eval bundle (`s9/source-data/fitness-effects/`) is what the manuscript
   figure is built from. `snakemake s9` validates the seam on a laptop.
+- [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
+  S9 primary recipe applied unchanged to one rbcL phylogeny. Same layout and reproducibility tiers as `s9/`;
+  `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
+
+Analysis-agnostic helpers shared by the analyses (pin verification, checkpoint selection, the narrow MLM
+corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build_substitutions.py`) live in
+`scripts/`.
 
 ## Manuscript
 

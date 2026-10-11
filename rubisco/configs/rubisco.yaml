@@ -1,0 +1,46 @@
+# Green-plant rbcL (Rubisco large subunit) substitution analysis — the S9 PRIMARY recipe applied unchanged to
+# rbcL: narrow rbcL-specific MLM rehearsal, co-train lambda=0.5, ~1 epoch (10,000 steps); block dropout OFF,
+# mask-only MLM, contextual mu head, single kappa (the corpus carries one `group`). Diff against
+# s9/configs/s9_crossphylum.yaml: only data.group, train.run_name, train.project and comments differ.
+#
+# Paths are relative to the run cwd, which is this analysis dir (`rubisco/`) — the rubisco.smk rules
+# `cd rubisco` before invoking manifold.
+#
+#   cd rubisco && manifold train-card --config configs/rubisco.yaml
+#   cd rubisco && manifold eval-card  --config configs/rubisco.yaml --ckpt data/weights/rubisco.safetensors --out-dir data/bundle
+#
+# Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
+model:
+  esmc_name: esmc_600m
+  freeze: none
+  z_source: none
+  mu_head: contextual                       # per-parent mutation spectrum (as the S9 primary)
+data:
+  corpus: data/substitutions.jsonl.zst      # rbcL corpus, fetched as-is (one analysis -> one group; no pooling)
+  mlm_data: data/mlm/narrow.faa.zst         # narrow rbcL MLM rehearsal (all train nodes; build_narrow_mlm_corpus.py)
+  group: rubisco-nt-full-rbcL               # the corpus's native group tag (= the upstream analysis name)
+loss:
+  lambda_subst: 0.5
+  parent_dropout: 0
+  dropout: 0                                # ESM-C block-output dropout OFF (the MLM-confound resolution)
+  mlm_mask_only: true                       # mask-only MLM (not BERT 80/10/10)
+  label_smooth: 0.0
+optim:
+  lr: 2.0e-3
+  backbone_lr: 1.0e-4
+  warmup: 100
+  weight_decay: 0.05
+train:
+  run_name: rubisco
+  out_dir: data/runs                        # train outputs stay in the gitignored data/ tree
+  batch_size: 16
+
+  steps: 10000                              # ~1 epoch: 155,656 train / batch 16 = 9,729 steps/epoch -> 1.03 epochs.
+                                            # Kept at S9's 10,000 so the cosine schedule and the 500-step card-eval
+                                            # cadence match (card evals fire only on multiples of card_eval_steps,
+                                            # and select_ckpt needs one at the saved step).
+  save_steps: 10000                         # save only the final checkpoint; rubisco_select_ckpt then picks it
+  save_limit: 20
+  card_eval_steps: 500                      # held-out fixation info-gain -> data/runs/<run>/card_curve.jsonl
+  card_eval_dfe_train_limit: 4000           # train-DFE card metric sampled over 4,000 nonsyn fixations
+  project: manifold-rubisco
