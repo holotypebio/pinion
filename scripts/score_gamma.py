@@ -4,7 +4,7 @@ aggregated per branch (``child_id``), for annotating an Auspice tree.
 
 Usage:
     score_gamma.py --corpus <substitutions.jsonl.zst> --ckpt <model.safetensors> \
-        [--group s9_crossphylum] [--bs 16] [--mu-head contextual] [--z-source none] \
+        --group <group> [--bs 16] [--mu-head contextual] [--z-source none] \
         [--esmc-name esmc_600m] --out <branch_fitness.json>
 
 This is the DFE scoring path of ``manifold.eval.card.dfe`` (same model construction, same single
@@ -60,7 +60,7 @@ def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source
     model = load_model(ckpt, esmc_name=esmc_name, n_groups=n_groups, mu_head=mu_head, z_source=z_source)
 
     # ONE fixation-regime kappa, selected exactly as card.dfe(): the ``*_internal`` stratum if present, else
-    # the single group. For the pooled single-group S9 corpus this is the one shared kappa.
+    # the single group. For a single-group corpus (pooled S9, rubisco) this is the one shared kappa.
     kappa_arr = model.readout.kappa().flatten().detach().cpu().numpy()
     kgroup = next((g for g in gm if g.endswith("_internal")), None) or next(iter(gm))
     kdfe = float(kappa_arr[gm[kgroup]])
@@ -117,7 +117,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--ckpt", required=True, help="model.safetensors (or a checkpoint dir, or 'init')")
-    ap.add_argument("--group", default="s9_crossphylum")
+    ap.add_argument("--group", required=True)
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--mu-head", default="contextual")
     ap.add_argument("--z-source", default="none")

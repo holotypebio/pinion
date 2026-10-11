@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Build the `narrow` MLM corpus: every TRAIN node's ORF-aa, straight from the Auspice tree(s).
 
-"narrow" is the S9-analysis-specific MLM rehearsal stream (the counterpart to the broad atlas-500k): the
+"narrow" is the analysis-specific MLM rehearsal stream (the counterpart to the broad atlas-500k): the
 union of all train nodes on the phylogeny — reconstructed internal ancestors AND observed leaves (tips). We
-walk each phylum's Auspice JSON directly, reconstructing the running nucleotide sequence down the tree exactly
+walk each Auspice JSON directly (one per phylum for S9, one for rubisco), reconstructing the running nucleotide sequence down the tree exactly
 as the vendored build_substitutions does, and emit every train node's ORF-aa (via the same parent_orf_and_map,
-so the sequences match the corpus's orf_aa format). Pools across phyla and dedupes.
+so the sequences match the corpus's orf_aa format). Pools across the given trees and dedupes.
 
 Building from the tree (rather than from the substitutions corpus) is what makes this complete: the subs
 corpus only carries branches that HAD >=1 substitution, so it misses every zero-change leaf and undercounts.
 
     build_narrow_mlm_corpus.py --auspice actino.json bacillota.json … --split train --out data/mlm/narrow.faa.zst
 
-Reuses the pinned vendored builder (s9/scripts/vendor/build_substitutions.py); stdlib + zstandard.
+Reuses the pinned vendored builder (scripts/vendor/build_substitutions.py); stdlib + zstandard.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def tree_nodes(auspice: dict, split_want: str, trim_begin=None, trim_end=None):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--auspice", nargs="+", required=True, help="one or more labeled auspice.json (per phylum)")
+    ap.add_argument("--auspice", nargs="+", required=True, help="one or more labeled auspice.json (pooled in the order given)")
     ap.add_argument("--split", default="train")
     ap.add_argument("--trim-begin", type=int, default=None)
     ap.add_argument("--trim-end", type=int, default=None)

@@ -12,16 +12,9 @@ runs with [`manifold`](https://github.com/pegasus-research/manifold) on a CUDA G
 configs/
   s9_crossphylum.yaml     # vendored manifold recipe (narrow MLM, λ=0.5, 1 epoch) — the primary recipe
 scripts/
-  verify_pin.py           # sha256-verify (or --record) an asset vs corpus.pin.yaml / model.pin.yaml
   relabel_group.py        # relabel records to one shared group (pool -> single shared kappa)
-  select_ckpt.py          # pick the best checkpoint by held-out test_nonsyn_ig
-  score_gamma.py          # score every substitution (gamma=kappa*ell), sum per branch (GPU; manifold)
-  annotate_auspice_fitness.py  # join per-branch gamma onto the Auspice tree as node fitness (laptop)
-  build_narrow_mlm_corpus.py  # build the narrow MLM-corpus stream (all train nodes) from the auspice trees (laptop)
   run_sweep.sh            # sequential, resumable GPU dispatcher for the recipe sweep (reads sweep.yaml)
   pull_sweep_curves.sh    # pull per-arm card curves from the training host into the committed seam (laptop)
-  vendor/                 # verbatim build_substitutions.py (+genetic_code, provenance) pinned to the
-                          #   data-prep commit; rebuilds the uncapped scoring corpus (see vendor/VENDORED.md)
 source-data/              # VERSIONED
   corpus.pin.yaml         # 5 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
@@ -33,6 +26,10 @@ data/                     # GITIGNORED: fetched corpora, pooled corpus, training
 The **reproducibility seam** is `source-data/fitness-effects/`. The GPU stage can't live in a laptop DAG, so
 it runs out-of-band on a GPU host and only the small eval bundle is committed. Everything the
 manuscript needs is downstream of that bundle.
+
+The analysis-agnostic helpers (`verify_pin.py`, `select_ckpt.py`, `score_gamma.py`,
+`annotate_auspice_fitness.py`, `build_narrow_mlm_corpus.py` and the vendored `build_substitutions.py` under
+`vendor/`) live in the top-level [`scripts/`](../scripts/), shared with the other analyses.
 
 Note: the compact `substitutions` schema carries no per-candidate alignment columns, so manifold's
 `eval-card` skips the per-site forecast — the bundle is `{strat, dfe, card_curve}`, with no
@@ -107,7 +104,7 @@ coefficient **γ = κ·ℓ**, and those scores carried back onto the phylogeny f
 Since the trees are now tip-dereplicated upstream (`prune_tree`, `max_per_parent=4`), the `auspice.json` and
 the training `substitutions.jsonl.zst` share one pruned tree. But the training corpus still drops branches with
 more than `max_subs` (=10) substitutions, so to score **every** branch we rebuild an **uncapped** per-branch
-corpus from the fetched tree with the vendored `build_substitutions.py` (`s9/scripts/vendor/`, pinned to the
+corpus from the fetched tree with the vendored `build_substitutions.py` (`scripts/vendor/`, pinned to the
 data-prep commit) and score that — not the training corpus.
 
 ```

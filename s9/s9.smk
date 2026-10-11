@@ -143,7 +143,7 @@ rule s9_fetch_phylum:
         mkdir -p logs/s9
         (
           aws s3 cp {params.flag} {params.url} {output}
-          python s9/scripts/verify_pin.py {params.pin} corpus_{wildcards.phylum} {output}
+          python scripts/verify_pin.py {params.pin} corpus_{wildcards.phylum} {output}
         ) 2>&1 | tee {log}
         """
 
@@ -189,7 +189,7 @@ rule s9_fetch_rehearsal:
         mkdir -p logs/s9
         (
           aws s3 cp {params.flag} {params.url} {output}
-          python s9/scripts/verify_pin.py {params.pin} rehearsal {output}
+          python scripts/verify_pin.py {params.pin} rehearsal {output}
         ) 2>&1 | tee {log}
         """
 
@@ -236,7 +236,7 @@ if RETRAIN:
             """
             set -euo pipefail
             mkdir -p logs/s9
-            python s9/scripts/select_ckpt.py {input} --run-dir {params.run_dir} --out {output} 2>&1 | tee {log}
+            python scripts/select_ckpt.py {input} --run-dir {params.run_dir} --out {output} 2>&1 | tee {log}
             """
 
     rule s9_model_weights:
@@ -260,7 +260,7 @@ if RETRAIN:
             mkdir -p logs/s9 s9/data/weights
             (
               cp {params.rundir}/$(cat {params.rundir}/best_ckpt.txt)/model.safetensors {output}
-              python s9/scripts/verify_pin.py --record {params.pin} {params.run} {output}
+              python scripts/verify_pin.py --record {params.pin} {params.run} {output}
               aws s3 cp {params.flag} {output} {params.s3}
               aws s3 cp {params.flag} {params.rundir}/card_curve.jsonl {params.prefix}/card_curve.jsonl
             ) 2>&1 | tee {log}
@@ -285,7 +285,7 @@ else:
             mkdir -p logs/s9 s9/data/weights "$(dirname {output.card})"
             (
               aws s3 cp {params.flag} {params.s3} {output.weights}
-              python s9/scripts/verify_pin.py {params.pin} {params.run} {output.weights}
+              python scripts/verify_pin.py {params.pin} {params.run} {output.weights}
               aws s3 cp {params.flag} {params.prefix}/card_curve.jsonl {output.card}
             ) 2>&1 | tee {log}
             """
@@ -360,7 +360,7 @@ rule s9_fetch_auspice:
         mkdir -p logs/s9 s9/data/auspice
         (
           aws s3 cp {params.flag} {params.url} {output}
-          python s9/scripts/verify_pin.py {params.pin} auspice_{wildcards.phylum} {output}
+          python scripts/verify_pin.py {params.pin} auspice_{wildcards.phylum} {output}
         ) 2>&1 | tee {log}
         """
 
@@ -371,7 +371,7 @@ rule s9_narrow_mlm_corpus:
     ordered, so the trees are passed in the fixed PHYLA order; the freshly built file is checked against the
     sha256 recorded in the sweep manifest (mlm_corpora.narrow) so any drift from the sweep's corpus fails loudly."""
     input:
-        script="s9/scripts/build_narrow_mlm_corpus.py",
+        script="scripts/build_narrow_mlm_corpus.py",
         auspice=expand("s9/data/auspice/{phylum}.auspice.json", phylum=PHYLA),
     output:
         "s9/data/mlm/narrow.faa.zst",
@@ -383,7 +383,7 @@ rule s9_narrow_mlm_corpus:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/mlm
-        python s9/scripts/build_narrow_mlm_corpus.py --auspice {input.auspice} --out {output} 2>&1 | tee {log}
+        python scripts/build_narrow_mlm_corpus.py --auspice {input.auspice} --out {output} 2>&1 | tee {log}
         got=$(shasum -a 256 {output} | cut -d' ' -f1)
         [ "$got" = "{params.want}" ] || {{ echo "narrow sha $got != pinned {params.want}" | tee -a {log} >&2; exit 1; }}
         """
@@ -398,7 +398,7 @@ rule s9_scoring_corpus:
     labeled, so each record's child_id equals the tree node_id. Needs biopython + zstandard (requirements.txt).
     """
     input:
-        script="s9/scripts/vendor/build_substitutions.py",
+        script="scripts/vendor/build_substitutions.py",
         auspice=S9_AUSPICE,
     output:
         corpus=S9_SCORING_CORPUS,
@@ -413,7 +413,7 @@ rule s9_scoring_corpus:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/auspice
-        python s9/scripts/vendor/build_substitutions.py \
+        python scripts/vendor/build_substitutions.py \
             --auspice {input.auspice} --analysis {params.analysis} --group {params.group} \
             --max-subs 100000000 --output {output.corpus} --stats {output.stats} 2>&1 | tee {log}
         """
@@ -430,11 +430,10 @@ rule s9_score_gamma:
     input:
         weights=S9_WEIGHTS,
         corpus=S9_SCORING_CORPUS,
-        script="s9/scripts/score_gamma.py",
+        script="scripts/score_gamma.py",
     output:
         S9_BRANCH_FITNESS_OUT,
     params:
-        run=S9_RUN,
         group=S9["group"],
     log:
         "logs/s9/score_gamma.txt",
@@ -442,11 +441,11 @@ rule s9_score_gamma:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/bundle
-        ( cd s9 && python scripts/score_gamma.py \
-            --corpus data/auspice/actino.scoring.jsonl.zst \
-            --ckpt data/weights/{params.run}.safetensors \
+        python scripts/score_gamma.py \
+            --corpus {input.corpus} \
+            --ckpt {input.weights} \
             --group {params.group} \
-            --out data/bundle/branch_fitness.json ) 2>&1 | tee {log}
+            --out {output} 2>&1 | tee {log}
         """
 
 
@@ -457,7 +456,7 @@ rule s9_annotate_auspice:
     absent from the seam -- no-substitution or unscoreable -- get 0), so cumulative_fitness is a complete
     root->node sum. Writes the gitignored annotated tree to open in auspice.us."""
     input:
-        script="s9/scripts/annotate_auspice_fitness.py",
+        script="scripts/annotate_auspice_fitness.py",
         auspice=S9_AUSPICE,
         fitness=S9_BRANCH_FITNESS,
     output:
@@ -468,7 +467,7 @@ rule s9_annotate_auspice:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/auspice
-        python s9/scripts/annotate_auspice_fitness.py \
+        python scripts/annotate_auspice_fitness.py \
             --auspice {input.auspice} --fitness {input.fitness} --out {output} 2>&1 | tee {log}
         """
 

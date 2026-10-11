@@ -7,7 +7,7 @@
 # data-prep tag: s9-corpus-pentaphylum-treederep4-rerooted-v1 (adds the pseudo phylum to the pooled v1)
 # data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3   (substitutions; built dirty = + uncommitted reroot_tree.py)
 #
-# `sha256`/`bytes` are trust-on-first-use: the first fetch records them (s9/scripts/verify_pin.py),
+# `sha256`/`bytes` are trust-on-first-use: the first fetch records them (scripts/verify_pin.py),
 # and they are then committed here. A later fetch whose digest differs fails the fetch rule. The corpus +
 # auspice entries are reset to the placeholder below whenever the upstream data-prep is regenerated.
 tag: s9-corpus-pentaphylum-treederep4-rerooted-v1
