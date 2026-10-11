@@ -15,7 +15,10 @@
 //     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, g:[...], ratio:[...], kimura:[...] },
 //   }
 // }
-// opts = { mode?: "inline"|"slide", width?, height? }
+// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax? }
+//   xmin / xmax: γ-axis bounds for panels C and D (default: the data's xdomain, [-15, 10]). Passed per figure via
+//   the directive, e.g. `:::figure{#fig:x component=fitness-effects dataset=rubisco xmin=-10 xmax=15}`. The γ
+//   panels are binned over the full data range, so any window shows real (not renormalized) densities.
 //
 // Pure: no fetching, no ResizeObserver (the host owns both). Returns { element, resize(width?,height?), destroy() }.
 
@@ -40,11 +43,20 @@ function zip(xs, ys) {
     return out;
 }
 
+// Keep only what falls in the x window, so off-screen tails neither draw nor stretch the y scale.
+const binsIn = (bins, [lo, hi]) => bins.filter((b) => b.x2 > lo && b.x1 < hi);
+const ptsIn = (pts, [lo, hi]) => pts.filter((d) => d.x >= lo && d.x <= hi);
+
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const axisFont = mode === "slide" ? "13px" : "12px";
     let panelHeight = opts.height ?? (mode === "slide" ? 300 : 260);
     const P = data.panels;
+    // γ window shared by panels C and D (the figure directive's xmin/xmax override the data's default view).
+    const gammaDomain = (xdomain) => [
+        typeof opts.xmin === "number" ? opts.xmin : xdomain[0],
+        typeof opts.xmax === "number" ? opts.xmax : xdomain[1],
+    ];
 
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: "#1a1a1a" });
@@ -139,14 +151,17 @@ export function render(container, data, opts = {}) {
     // --- C: DFE (available filled vs fixed step) ---
     function panelDfe(width) {
         const d = P.dfe;
+        const dom = gammaDomain(d.xdomain);
         const marks = [
             ...axisFrame(),
-            Plot.rectY(d.available.bins, { x1: "x1", x2: "x2", y: "y", fill: d.available.color, fillOpacity: 0.55 }),
-            Plot.line(stepPoints(d.fixed.bins), { x: "x", y: "y", stroke: d.fixed.color, strokeWidth: 1.8, clip: true }),
+            Plot.rectY(binsIn(d.available.bins, dom), { x1: "x1", x2: "x2", y: "y", fill: d.available.color,
+                fillOpacity: 0.55, clip: true }),
+            Plot.line(stepPoints(binsIn(d.fixed.bins, dom)), { x: "x", y: "y", stroke: d.fixed.color, strokeWidth: 1.8,
+                clip: true }),
             Plot.ruleX(d.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
         ];
         const el = Plot.plot(base(width, {
-            x: ax({ label: d.xlabel, domain: d.xdomain, grid: false }),
+            x: ax({ label: d.xlabel, domain: dom, grid: false }),
             y: ax({ label: "Density", grid: true, labelAnchor: "center" }),
             marks,
         }));
@@ -166,9 +181,10 @@ export function render(container, data, opts = {}) {
         // gates it on per-bin fixed/available counts). Keep those nulls in the line's data so Plot interrupts
         // the line at sparse bins rather than bridging the noisy tails; the dots (and the log scale) take only
         // the finite, positive points.
-        const ratioPts = zip(p.g, p.ratio);
+        const dom = gammaDomain(p.xdomain);
+        const ratioPts = ptsIn(zip(p.g, p.ratio), dom);
         const ratioDots = ratioPts.filter((d) => d.y != null && d.y > 0);
-        const kim = zip(p.g, p.kimura).filter((d) => d.y != null && d.y > 0);
+        const kim = ptsIn(zip(p.g, p.kimura), dom).filter((d) => d.y != null && d.y > 0);
         const marks = [
             ...axisFrame(),
             Plot.ruleX(p.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
@@ -177,7 +193,7 @@ export function render(container, data, opts = {}) {
             Plot.dot(ratioDots, { x: "x", y: "y", fill: p.color, r: 2.3 }),
         ];
         const el = Plot.plot(base(width, {
-            x: ax({ label: p.xlabel, domain: p.xdomain, grid: false }),
+            x: ax({ label: p.xlabel, domain: dom, grid: false }),
             y: ax({ label: p.ylabel, type: "log", grid: true, labelAnchor: "center", tickFormat: "~f" }),
             marks,
         }));

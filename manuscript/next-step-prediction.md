@@ -208,21 +208,13 @@ Controls switch between the four evaluation groups.
 ### Conserved proteins and purifying selection
 
 We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
-We use a cotrain objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to the diverse corpus of the ESMC Atlas protein sequence dataset.
+We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to the diverse corpus of the ESMC Atlas protein sequence dataset.
 Masked language training with just this diverse corpus results in little update to ESMC weights.
 Here, the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
 
-We find cotraining on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9]).
-We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.53 with cotraining ([@fig:s9]A).
-We find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9]B).
-
-:::figure{#fig:s9 component=fitness-effects dataset=s9}
-**Ribosomal protein S9 substitution forecast.**
-(A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
-(B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
-(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
-(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
-:::
+We find co-training on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9-fitness-effects]).
+We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.53 with cotraining ([@fig:s9-fitness-effects]A).
+We find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
 
 :::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep}
 **S9 recipe sweep over the co-train weight and MLM rehearsal corpus.**
@@ -230,13 +222,31 @@ Each row varies one lever of the co-training recipe; within each row the four co
 The top row sweeps the co-train mixing weight $\lambda$ over 0, 0.5, 1 with the broad ESMC-Atlas rehearsal corpus (A–D); the middle row sweeps the same $\lambda$ with the narrow S9-specific rehearsal corpus over all tree nodes — reconstructed ancestors and observed tips (E–H); the bottom row compares the two rehearsal corpora directly at $\lambda = 0.5$ (I–L).
 At $\lambda = 0$ the substitution readout receives no gradient, so $\kappa$ stays at its initialization and the arm reports raw ESMC scored at $\kappa = 1$ (the lightest, nearly flat line in A–H). At $\lambda = 1$ the MLM forward is weighted to zero, so the broad and narrow arms become statistically identical (compare the $\lambda = 1$ lines in B and F).
 With the narrow corpus at $\lambda = 0.5$ the held-out information gain peaks at one epoch — the highest of any arm (F, J) — exactly where the training median $\gamma$ is balanced near zero (G, K); training further overfits the rehearsal corpus, eroding held-out information gain while the training $\gamma$ inflates past $+2$ by two epochs. The broad corpus at $\lambda = 0.5$ rises more slowly and never reaches this peak (J), its training $\gamma$ crossing zero only near two epochs (K).
-Across every arm the held-out median $\gamma$ stays negative (D, H, L) even where the training median centers, so a balanced DFE is an in-sample property. The flagship model ([@fig:s9]) is the narrow $\lambda = 0.5$ arm at one epoch — the filled dot (E–L): its held-out information-gain optimum (F, J) with a near-balanced training DFE (G, K).
+Across every arm the held-out median $\gamma$ stays negative (D, H, L) even where the training median centers, so a balanced DFE is an in-sample property. The flagship model ([@fig:s9-fitness-effects]) is the narrow $\lambda = 0.5$ arm at one epoch — the filled dot (E–L): its held-out information-gain optimum (F, J) with a near-balanced training DFE (G, K).
+:::
+
+:::figure{#fig:s9-fitness-effects component=fitness-effects dataset=s9}
+**Ribosomal protein S9 substitution forecast.**
+(A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
+(B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
+(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
 ### Fast evolving proteins and positive selection
 
 Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense
 Show that we're competitive with antiGen for this task
+
+### Rubisco
+
+:::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco xmin=-10 xmax=20}
+**Rubisco large subunit (rbcL) substitution forecast.**
+(A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
+(B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
+(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
+:::
 
 # Methods
 

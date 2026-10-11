@@ -8,9 +8,14 @@ accumulate as datasets). All binning / aggregation lives here so the figure's ``
 Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matched to it:
   A per-fixation info-gain   strat.rows[].ig (all) / .ig_ns (nonsyn pool)   hist on [-6,8]
   B capture curve            strat.rows[].rq / .rq_ns                       cap(q)=mean(rq<=q)
-  C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist on [-15,10]
-  D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  bins on [-15,10]
+  C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist over the full γ range
+  D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  same γ bins
                              (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
+
+The γ panels (C, D) are binned over the FULL data range (0.25-wide bins on a grid through the default view
+[-15, +10], which is always covered), so nothing is dropped and the densities are normalized over every
+substitution. ``xdomain`` is only the default view: a figure can widen or narrow it per use with the
+component's ``xmin=``/``xmax=`` directive options (e.g. rubisco, whose fixed γ runs well past +10).
 
     python scripts/build_fitness_effects_data.py --bundle s9/source-data/fitness-effects --dataset s9
 """
@@ -37,6 +42,19 @@ def hist_bins(x, edges):
     """Density histogram as a list of {x1, x2, y} (one per bin) for Plot.rectY."""
     y, _ = np.histogram(np.asarray(x, float), bins=edges, density=True)
     return [{"x1": float(edges[i]), "x2": float(edges[i + 1]), "y": float(y[i])} for i in range(len(y))]
+
+
+GAMMA_VIEW = (-15.0, 10.0)   # default γ view (panels C, D) and the Kimura-overlay scaling window
+GAMMA_BIN = 0.25
+
+
+def gamma_edges(*arrays):
+    """0.25-wide γ bin edges spanning all the data AND the default view, on a grid through GAMMA_VIEW[0]."""
+    vals = np.concatenate([np.asarray(a, float) for a in arrays])
+    vals = vals[np.isfinite(vals)]
+    lo = min(GAMMA_VIEW[0], np.floor(vals.min() / GAMMA_BIN) * GAMMA_BIN)
+    hi = max(GAMMA_VIEW[1], np.ceil(vals.max() / GAMMA_BIN) * GAMMA_BIN)
+    return lo + GAMMA_BIN * np.arange(int(round((hi - lo) / GAMMA_BIN)) + 1)
 
 
 def finite_or_none(a):
@@ -88,9 +106,9 @@ def build(bundle_dir, dataset, min_count=10):
     # --- C: DFE  available pool vs realized fixations on gamma = kappa*ell ---
     bg = np.asarray(dfe["background"], float)
     fg = np.asarray(dfe["foreground"], float)
-    dfe_edges = np.linspace(-15, 10, 101)                   # 0.25-wide bins, γ axis spans [-15, +10]
+    dfe_edges = gamma_edges(bg, fg)                         # full γ range; xdomain is just the default view
     dfe_panel = {
-        "xlabel": "Scaled selective coefficient γ", "xdomain": [-15, 10], "drift": [-1, 1],
+        "xlabel": "Scaled selective coefficient γ", "xdomain": list(GAMMA_VIEW), "drift": [-1, 1],
         "available": {"label": "available", "color": AVAIL,
                       "n": int(dfe.get("n_background_full", bg.size)), "median": float(np.median(bg)),
                       "bins": hist_bins(bg, dfe_edges)},
@@ -100,13 +118,16 @@ def build(bundle_dir, dataset, min_count=10):
     }
 
     # --- D: fixation propensity  (fixed density / available density) vs Kimura phi(gamma) ---
-    gedges = np.linspace(-15, 10, 101)                      # 0.25-wide bins, γ axis spans [-15, +10]
+    gedges = dfe_edges
     gctr = 0.5 * (gedges[:-1] + gedges[1:])
     hb, _ = np.histogram(bg, bins=gedges, density=True)
     hf, _ = np.histogram(fg, bins=gedges, density=True)
     ratio = hf / np.where(hb > 0, hb, np.nan)
     ph = phi(gctr)
-    kimura = ph / np.nanmean(ph) * np.nanmean(ratio)        # scale phi to overlay the empirical ratio (full range)
+    # Scale phi to overlay the empirical ratio, matching means over the default view window (the bins the
+    # figure always used), so the overlay doesn't depend on how far the data's tails happen to reach.
+    win = (gctr >= GAMMA_VIEW[0]) & (gctr <= GAMMA_VIEW[1])
+    kimura = ph / np.nanmean(ph[win]) * np.nanmean(ratio[win])
     # Gate the EMPIRICAL ratio to well-sampled bins. hf/hb is a ratio of two densities, so a bin holding only a
     # handful of substitutions (few fixed at low γ, few available at high γ) gives a wild ratio that is pure
     # small-sample noise. Keep ONE contiguous segment: find the first and last bin where BOTH the fixed and
@@ -123,7 +144,7 @@ def build(bundle_dir, dataset, min_count=10):
     else:
         ratio = np.full(ratio.shape, np.nan)
     propensity = {
-        "xlabel": "Scaled selective coefficient γ", "ylabel": "Fixed / available", "xdomain": [-15, 10], "drift": [-1, 1],
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "Fixed / available", "xdomain": list(GAMMA_VIEW), "drift": [-1, 1],
         "color": NON, "kimuraColor": KIMURA, "min_count": int(min_count),
         "g": finite_or_none(gctr), "ratio": finite_or_none(ratio), "kimura": finite_or_none(kimura),
     }
