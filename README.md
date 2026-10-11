@@ -17,7 +17,7 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 
 - [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis. Fetch the pinned S3
   inputs, then co-train and score with [`manifold`](https://github.com/pegasus-research/manifold)
-  on a CUDA / H100 host; the committed eval bundle (`s9/source-data/bundle/`) is what the manuscript
+  on a CUDA / H100 host; the committed eval bundle (`s9/source-data/fitness-effects/`) is what the manuscript
   figure is built from. `snakemake s9` validates the seam on a laptop.
 
 ## Manuscript

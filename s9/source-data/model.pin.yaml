@@ -9,5 +9,5 @@
 assets:
   s9_crossphylum:
     s3: "s3://pegasus-model-weights/next-step-prediction/s9_crossphylum/model.safetensors"
-    sha256: "3faafb69619c8c240c1a9c596bdeeb1be70794f343b20cabf4ba9182619ea260"
+    sha256: "b0325c4ac238600d032baffc27f9e2b4976f54b50d59130c3add6db43752b324"
     bytes: 2302559972

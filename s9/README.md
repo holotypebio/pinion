@@ -2,7 +2,7 @@
 
 Co-train an ESM-C substitution predictor on realized bacterial ribosomal-protein-S9 substitutions
 (bac120 / PF00380.20), **pooled across five phyla** (actino + bacillota + bacter + cyano + pseudo)
-under a single shared kappa with contextual mu, against a broad MLM rehearsal corpus, then score it
+under a single shared kappa with contextual mu, against a narrow S9-specific MLM rehearsal corpus, then score it
 with a held-out report card. This directory is the reproducible driver; the heavy co-train + scoring
 runs with [`manifold`](https://github.com/pegasus-research/manifold) on a CUDA GPU host.
 
@@ -10,8 +10,8 @@ runs with [`manifold`](https://github.com/pegasus-research/manifold) on a CUDA G
 
 ```
 configs/
-  s9.yaml                 # vendored manifold recipe, clean arm (paths adjusted to this layout)
-  s9_frozen.yaml          # vendored frozen-trunk baseline arm (defaults: [s9.yaml])
+  s9_crossphylum.yaml     # vendored manifold recipe, clean arm (paths adjusted to this layout)
+  s9_frozen.yaml          # vendored frozen-trunk baseline arm (defaults: [s9_crossphylum.yaml])
 scripts/
   verify_pin.py           # sha256-verify (or --record) an asset vs corpus.pin.yaml / model.pin.yaml
   relabel_group.py        # relabel records to one shared group (pool -> single shared kappa)
@@ -31,7 +31,7 @@ source-data/              # VERSIONED
 data/                     # GITIGNORED: fetched corpora, pooled corpus, training runs, downloaded weights
 ```
 
-The **reproducibility seam** is `source-data/bundle/`. The GPU stage can't live in a laptop DAG, so
+The **reproducibility seam** is `source-data/fitness-effects/`. The GPU stage can't live in a laptop DAG, so
 it runs out-of-band on a GPU host and only the small eval bundle is committed. Everything the
 manuscript needs is downstream of that bundle.
 
@@ -45,7 +45,7 @@ Note: the compact `substitutions` schema carries no per-candidate alignment colu
 
 ```
 pip install -r ../requirements.txt           # snakemake, pyyaml, numpy; aws CLI on PATH
-snakemake --cores 1 s9                       # asserts source-data/bundle/ is present (no GPU)
+snakemake --cores 1 s9                       # asserts source-data/fitness-effects/ is present (no GPU)
 
 # Fetch + sha256-verify the 5 pinned per-phylum corpora and pool them into one single-group corpus
 # (needs AWS credentials until the bucket is public; set aws_no_sign_request: true in ../config.yaml).
@@ -73,7 +73,7 @@ snakemake --cores 1 s9_eval_card --config retrain=false
 ```
 
 The chain:
-- `s9_train_card` (retrain=true only) → `data/runs/<run>/{checkpoint-*, card_curve.jsonl}` (3000 steps,
+- `s9_train_card` (retrain=true only) → `data/runs/<run>/{checkpoint-*, card_curve.jsonl}` (10,000 steps = 1 epoch,
   contextual mu, ESM-C 600M; `WANDB_MODE=offline`). The committed recipe is the 80GB H100 batch-16 recipe;
   on a 40GB GPU (e.g. an A100) override with `train.batch_size=8 optim.grad_accum=2` (same effective batch
   16) and set `PYTORCH_ALLOC_CONF=expandable_segments:True`. Checkpoints are multi-GB, gitignored.
@@ -85,7 +85,7 @@ The chain:
 - `s9_eval_card` → scores the weights into gitignored `data/bundle/{strat,dfe,card_curve}` (fp32; `--bs 16`
   on a 40GB GPU).
 
-Three reproducibility tiers: a **laptop** reproduces the figure from the committed `source-data/bundle/`;
+Three reproducibility tiers: a **laptop** reproduces the figure from the committed `source-data/fitness-effects/`;
 **retrain=false** regenerates the bundle from the saved weights (GPU, no training); **retrain=true** trains
 from scratch. On retrain, commit the refreshed `model.pin.yaml` alongside the bundle.
 
@@ -93,8 +93,8 @@ Promote the fresh bundle to the committed seam (the seam has no producing rule, 
 never try to regenerate it):
 
 ```
-cp s9/data/bundle/{strat.json,dfe.json,card_curve.jsonl} s9/source-data/bundle/
-git add s9/source-data/bundle s9/source-data/corpus.pin.yaml && git commit
+cp s9/data/bundle/{strat.json,dfe.json,card_curve.jsonl} s9/source-data/fitness-effects/
+git add s9/source-data/fitness-effects s9/source-data/corpus.pin.yaml && git commit
 ```
 
 ## Auspice fitness annotation
@@ -120,8 +120,8 @@ snakemake --cores 1 s9/data/auspice/actino.scoring.jsonl.zst
 snakemake --cores 1 s9_score_gamma --config retrain=false       # or retrain=true to train first
 
 # Promote the seam (no producing rule, like the eval bundle) and commit it:
-cp s9/data/bundle/branch_fitness.json s9/source-data/bundle/
-git add s9/source-data/bundle/branch_fitness.json && git commit
+cp s9/data/bundle/branch_fitness.json s9/source-data/fitness-effects/
+git add s9/source-data/fitness-effects/branch_fitness.json && git commit
 
 # Annotate the tree from the committed seam (laptop, no GPU) -> drag the output into auspice.us:
 snakemake --cores 1 s9_auspice_fitness                          # -> s9/data/auspice/actino.fitness.auspice.json
@@ -141,7 +141,7 @@ The chain:
 
 The same `branch_fitness.json` seam can annotate the other phyla's trees unchanged (`child_id` hashes are
 phylum-namespaced). Note: the uncapped scoring corpus and the committed (capped) training corpus are different
-artifacts — training/eval use the capped `source-data/bundle`, annotation uses the uncapped rebuild.
+artifacts — training/eval use the capped `source-data/fitness-effects`, annotation uses the uncapped rebuild.
 
 The frozen-trunk baseline is the same flow with `configs/s9_frozen.yaml` (run name `s9_frozen`);
 `manifold eval-card --ckpt init` gives the untrained ESM-C baseline. Once manifold ships on PyPI the
@@ -149,7 +149,7 @@ install shortens to `pip install manifold[esmc]`.
 
 ## Recipe sweep (λ × MLM-corpus)
 
-A paneled companion to the main figure: does the near-centered **training** DFE of the flagship 2-epoch run
+A paneled companion to the main figure: does the near-centered **training** DFE of the flagship one-epoch run
 survive moving each recipe lever, and does the held-out DFE ever follow? `source-data/sweep/` holds the sweep.
 
 ```
@@ -208,8 +208,8 @@ expected bands (guards against a grossly wrong curve).
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
 > its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.
 
-> **Pin note (carried from the 71831b5 caveat).** `corpus.pin.yaml` now pins all five phyla (the `s9_pool_corpus`
-> output is decompressed-byte-identical to the anchor's corpus), but `model.pin.yaml` still names the 3,000-step
-> 4-phylum weights (`3faafb…`) — which match neither the pooled corpus nor the committed 2-epoch bundle. A
-> `retrain=false` run would therefore score the 5-phylum corpus with 4-phylum weights. Making the 2-epoch run
-> fully canonical means uploading + re-pinning the `s9_pseudo5_s20k` weights; that is a separate, deliberate step.
+> **Pin note.** `corpus.pin.yaml` pins all five phyla, and `model.pin.yaml`'s `s9_crossphylum` entry names the
+> primary **one-epoch narrow** weights (`b0325c4…`) that produced the committed bundle and the Figure 9 panel,
+> uploaded to `s3://pegasus-model-weights/next-step-prediction/s9_crossphylum/`. `configs/s9_crossphylum.yaml` encodes this
+> same recipe (narrow MLM, λ=0.5, 10,000 steps = 1 epoch), so `retrain=false` reproduces the bundle from those
+> exact weights and `retrain=true` retrains the same recipe and re-pins.

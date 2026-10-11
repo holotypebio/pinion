@@ -4,7 +4,7 @@ aggregated per branch (``child_id``), for annotating an Auspice tree.
 
 Usage:
     score_gamma.py --corpus <substitutions.jsonl.zst> --ckpt <model.safetensors> \
-        [--group s9-crossphylum] [--bs 16] [--mu-head contextual] [--z-source none] \
+        [--group s9_crossphylum] [--bs 16] [--mu-head contextual] [--z-source none] \
         [--esmc-name esmc_600m] --out <branch_fitness.json>
 
 This is the DFE scoring path of ``manifold.eval.card.dfe`` (same model construction, same single
@@ -117,7 +117,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--ckpt", required=True, help="model.safetensors (or a checkpoint dir, or 'init')")
-    ap.add_argument("--group", default="s9-crossphylum")
+    ap.add_argument("--group", default="s9_crossphylum")
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--mu-head", default="contextual")
     ap.add_argument("--z-source", default="none")

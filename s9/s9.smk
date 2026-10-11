@@ -4,7 +4,7 @@
 # Laptop-runnable rules fetch the pinned per-phylum corpora + rehearsal into the gitignored `s9/data/`
 # and pool them into one single-group corpus; three GPU-host rules (train-card -> select-ckpt ->
 # eval-card) run manifold on a CUDA GPU host and
-# (re)produce the committed eval bundle in `s9/source-data/bundle/`. The GPU rules are deliberately
+# (re)produce the committed eval bundle in `s9/source-data/fitness-effects/`. The GPU rules are deliberately
 # NOT reachable from the default `rule all`: on a laptop the committed bundle is present, so
 # `snakemake s9` is a no-op; the bundle is the reproducibility seam. See s9/README.md.
 import yaml
@@ -13,25 +13,26 @@ S9 = config["s9"]
 S9_RUN = S9["run_name"]                                   # e.g. s9_bb1e-4
 S9_RUNDIR = f"s9/data/runs/{S9_RUN}"
 S9_CORPUS = "s9/data/substitutions.jsonl.zst"
-S9_REHEARSAL = "s9/data/atlas-500k.faa.zst"
-S9_CONFIG = "s9/configs/s9.yaml"                          # the clean arm (s9_frozen available by swapping)
+S9_REHEARSAL = "s9/data/atlas-500k.faa.zst"              # broad atlas MLM rehearsal (fetched from S3; used by the sweep)
+S9_NARROW_MLM = "s9/data/mlm/narrow.faa.zst"            # narrow S9-specific MLM rehearsal (built locally; the PRIMARY recipe)
+S9_CONFIG = "s9/configs/s9_crossphylum.yaml"                          # the clean arm (s9_frozen available by swapping)
 
 # The committed seam (consumed by downstream / validated by `rule s9`). It has NO producing rule,
 # so Snakemake treats it as a static input and never tries to rebuild it on a laptop.
 S9_SEAM = [
-    "s9/source-data/bundle/strat.json",
-    "s9/source-data/bundle/dfe.json",
-    "s9/source-data/bundle/card_curve.jsonl",
+    "s9/source-data/fitness-effects/strat.json",
+    "s9/source-data/fitness-effects/dfe.json",
+    "s9/source-data/fitness-effects/card_curve.jsonl",
 ]
 # What eval-card produces on the GPU host (gitignored). Promote to the seam with a manual commit.
-S9_EVAL_OUT = [p.replace("s9/source-data/bundle/", "s9/data/bundle/") for p in S9_SEAM]
+S9_EVAL_OUT = [p.replace("s9/source-data/fitness-effects/", "s9/data/bundle/") for p in S9_SEAM]
 
 # Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
 S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
 
 # --- Recipe sweep (λ × MLM-corpus) ------------------------------------------------------------
 # sweep.yaml is the single source of truth (arms + overrides); the per-arm card_curve.jsonl under curves/ is the
-# committed seam (promoted by hand like source-data/bundle/, no producing rule). The card-curve component data is
+# committed seam (promoted by hand like source-data/fitness-effects/, no producing rule). The card-curve component data is
 # distilled from them by the laptop-runnable s9_card_curve_data rule.
 S9_SWEEP_DIR = "s9/source-data/sweep"
 S9_SWEEP_YAML = f"{S9_SWEEP_DIR}/sweep.yaml"
@@ -72,7 +73,7 @@ S9_AUSPICE = "s9/data/auspice/actino.auspice.json"                 # downloaded 
 S9_AUSPICE_ANALYSIS = S9["auspice_analysis"]                       # --analysis namespace (child_id == node_id)
 S9_SCORING_CORPUS = "s9/data/auspice/actino.scoring.jsonl.zst"     # uncapped per-branch corpus, ALL branches
 S9_BRANCH_FITNESS_OUT = "s9/data/bundle/branch_fitness.json"       # score_gamma output (gitignored)
-S9_BRANCH_FITNESS = "s9/source-data/bundle/branch_fitness.json"   # committed seam (promoted by hand)
+S9_BRANCH_FITNESS = "s9/source-data/fitness-effects/branch_fitness.json"   # committed seam (promoted by hand)
 S9_AUSPICE_OUT = "s9/data/auspice/actino.fitness.auspice.json"    # annotated tree for auspice.us (gitignored)
 
 
@@ -88,8 +89,8 @@ rule s9_fitness_effects_data:
     """Distill the committed bundle into viz/fitness-effects/data/s9.json (+ root meta.json)."""
     input:
         script="scripts/build_fitness_effects_data.py",
-        dfe="s9/source-data/bundle/dfe.json",
-        strat="s9/source-data/bundle/strat.json",
+        dfe="s9/source-data/fitness-effects/dfe.json",
+        strat="s9/source-data/fitness-effects/strat.json",
     output:
         S9_FIG,
     log:
@@ -98,7 +99,7 @@ rule s9_fitness_effects_data:
         """
         set -euo pipefail
         mkdir -p logs/s9
-        python scripts/build_fitness_effects_data.py --bundle s9/source-data/bundle \
+        python scripts/build_fitness_effects_data.py --bundle s9/source-data/fitness-effects \
             --dataset s9 --label "Ribosomal protein S9 substitution forecast" \
             --out-dir viz/fitness-effects/data 2>&1 | tee {log}
         """
@@ -207,7 +208,7 @@ if RETRAIN:
         """Co-train the S9 substitution predictor (manifold train-card). GPU host only."""
         input:
             corpus=S9_CORPUS,
-            rehearsal=S9_REHEARSAL,
+            rehearsal=S9_NARROW_MLM,                      # primary recipe co-trains on the narrow MLM corpus (configs/s9_crossphylum.yaml)
             config=S9_CONFIG,
         output:
             S9_CARD_CURVE,
@@ -219,7 +220,7 @@ if RETRAIN:
             """
             set -euo pipefail
             mkdir -p logs/s9
-            ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9.yaml ) 2>&1 | tee {log}
+            ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9_crossphylum.yaml ) 2>&1 | tee {log}
             """
 
     rule s9_select_ckpt:
@@ -295,7 +296,7 @@ rule s9_eval_card:
     """Score the model weights into the eval bundle (manifold eval-card). GPU host only.
 
     Writes strat.json + dfe.json + card_curve.jsonl to the gitignored s9/data/bundle/. Promote it
-    to the committed seam (s9/source-data/bundle/) with a manual `cp` + commit — this keeps the seam
+    to the committed seam (s9/source-data/fitness-effects/) with a manual `cp` + commit — this keeps the seam
     free of a producing rule so laptop builds never try to regenerate it.
 
     Consumes the weights file (produced by s9_model_weights in either mode); manifold copies the run-dir
@@ -317,7 +318,7 @@ rule s9_eval_card:
         """
         set -euo pipefail
         mkdir -p logs/s9 s9/data/bundle
-        ( cd s9 && manifold eval-card --config configs/s9.yaml \
+        ( cd s9 && manifold eval-card --config configs/s9_crossphylum.yaml \
             --ckpt data/weights/{params.run}.safetensors \
             --out-dir data/bundle ) 2>&1 | tee {log}
         """
@@ -325,7 +326,7 @@ rule s9_eval_card:
 
 # ---- Recipe sweep training (GPU host): one card curve per lever arm. Not in `rule all`; run explicitly. ----
 #
-# Each arm trains 20,000 steps on the pooled corpus, differing from configs/s9.yaml in one lever (see sweep.yaml).
+# Each arm trains 20,000 steps on the pooled corpus, differing from configs/s9_crossphylum.yaml in one lever (see sweep.yaml).
 # The curve written to data/runs/<run>/card_curve.jsonl is promoted by hand to source-data/sweep/curves/<arm>.jsonl
 # (the committed seam, like the eval bundle). The sequential dispatcher s9/scripts/run_sweep.sh is the usual driver
 # (resumable, reads sweep.yaml); this rule is the per-arm Snakemake equivalent. Needs the DFE-capable manifold
@@ -358,7 +359,7 @@ rule s9_sweep_train:
         """
         set -euo pipefail
         mkdir -p logs/s9
-        ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9.yaml {params.overrides} ) 2>&1 | tee {log}
+        ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9_crossphylum.yaml {params.overrides} ) 2>&1 | tee {log}
         """
 
 
@@ -463,7 +464,7 @@ rule s9_score_gamma:
     Scores the UNCAPPED scoring corpus (s9_scoring_corpus) with the trained weights via the exact DFE scoring
     path of manifold.eval.card.dfe, so every tree branch (incl. the >10-sub branches absent from the training
     corpus) gets a per-branch gamma sum. Writes the gitignored s9/data/bundle/branch_fitness.json; promote it to
-    the committed seam (s9/source-data/bundle/branch_fitness.json) with a manual cp + commit — the seam has no
+    the committed seam (s9/source-data/fitness-effects/branch_fitness.json) with a manual cp + commit — the seam has no
     producing rule so laptop builds never try to regenerate it. Not in `rule all`; run explicitly on a GPU host."""
     input:
         weights=S9_WEIGHTS,

@@ -3,10 +3,6 @@
     {
       "id": "s9",
       "label": "Ribosomal protein S9 substitution forecast"
-    },
-    {
-      "id": "s9-pseudo5-e175",
-      "label": "S9 + pseudo (5-phylum), 1.75 epochs \u2014 in-sample centered"
     }
   ],
   "default": "s9"

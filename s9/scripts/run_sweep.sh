@@ -79,7 +79,7 @@ sys.exit(0 if rows and rows[-1]['step']>=$TARGET else 1)" 2>/dev/null; then
   local log="logs/s9/sweep_${id}.txt" start; start=$(date +%s)
   set +e
   ( cd s9 && CUDA_VISIBLE_DEVICES="$gpu" PYTHONPATH="$MANIFOLD_SRC" WANDB_MODE=offline TOKENIZERS_PARALLELISM=false \
-      "$MANIFOLD_BIN" train-card --config configs/s9.yaml $overrides ) > "$log" 2>&1
+      "$MANIFOLD_BIN" train-card --config configs/s9_crossphylum.yaml $overrides ) > "$log" 2>&1
   local rc=$?
   set -e
   if [[ $rc -ne 0 ]]; then echo "[$id] FAILED rc=$rc (see $log)"; return $rc; fi

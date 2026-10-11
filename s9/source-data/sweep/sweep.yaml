@@ -2,12 +2,14 @@
 #
 # Read by BOTH s9/scripts/run_sweep.sh (the GPU dispatcher) and scripts/build_card_curve_data.py (the figure
 # data build), so arm definitions live in exactly one place. Each arm trains `manifold train-card` on the
-# pooled 5-phylum S9 corpus for 20,000 steps (= 2.00 epochs; 9,976 train records/epoch at batch 16), differing
-# from the clean recipe (configs/s9.yaml) in exactly one lever. The committed per-arm card_curve.jsonl under
-# curves/ is the seam (promoted by hand like source-data/bundle/, no producing rule).
+# pooled 5-phylum S9 corpus for 20,000 steps (= 2.00 epochs; 9,976 train records/epoch at batch 16), each
+# isolating one recipe lever (co-train λ, MLM corpus) against the shared broad λ=0.5 anchor. Every arm sets its
+# levers explicitly via `overrides` + `shared_overrides` (the base config, configs/s9_crossphylum.yaml, is now
+# the narrow 1-epoch primary — not the sweep's reference point). The committed per-arm card_curve.jsonl under
+# curves/ is the seam (promoted by hand like source-data/fitness-effects/, no producing rule).
 #
-# The anchor (λ=0.5, backbone LR 1e-4, broad MLM) is the clean recipe itself — the held-fixed point shared by
-# both lever rows, so its curve appears in each (the λ=0.5 and broad-MLM arms are the same run). It is re-trained
+# The anchor (λ=0.5, backbone LR 1e-4, broad MLM, 20k steps) is the held-fixed point shared by the broad λ-sweep
+# and the MLM-corpus comparison, so its curve appears in each (the λ=0.5 and broad-MLM arms are the same run). It is re-trained
 # alongside the lever arms (run s9_sw_anchor) so every series in the figure comes from ONE hardware/software stack. All arms
 # score an IDENTICAL card-eval subsample (train IG via np.random.default_rng(0) over 2000 records, train DFE via
 # default_rng(1) over 4000 nonsyn fixations — neither depends on train.seed), so arms are directly comparable.
@@ -17,13 +19,13 @@
 # but info-gain differing ~0.1-0.4% (cross-hardware float rounding) — hence the same-hardware re-run.
 
 manifold_ref: "65c6db7"              # branch card-curve-dfe; the DFE card-curve fields exist only here (not 05f5450)
-base_config: "configs/s9.yaml"       # the clean recipe each arm overrides (relative to the s9/ run cwd)
+base_config: "configs/s9_crossphylum.yaml"       # the clean recipe each arm overrides (relative to the s9/ run cwd)
 
 corpus:
   path: "data/substitutions.jsonl.zst"                                   # canonical 5-phylum pool (s9_pool_corpus)
-  decompressed_sha256: "90b1d3eb30e7eaa0e611c35507858b56e67ca0529d114a7adbf9677e83b187da"
+  decompressed_sha256: "a63cd9e9fd795c1899116cdf1355e623369c81fb28c6e5185a5a9fde03219841"
   records: 173595                                                        # 159,620 train / 13,975 test
-  note: "5-phylum pool; decompressed-byte-identical to the anchor's ad-hoc substitutions_pooled5.jsonl.zst"
+  note: "5-phylum pool, group tag s9_crossphylum. The committed sweep curves + bundle were produced from the byte-identical-except-group s9-crossphylum pool (old sha 90b1d3eb…); the group is a single-pool label, so results are invariant to the rename."
 
 mlm_corpora:                         # the two MLM-lever rehearsal streams: broad vs S9-analysis-specific narrow
   broad:  {path: "data/atlas-500k.faa.zst", n_seq: 500000}   # pinned broad atlas rehearsal (s9_fetch_rehearsal)
@@ -44,37 +46,53 @@ shared_overrides:
 # Column definitions: title, the held-fixed caption, and the series order (legend top→bottom = low→high level).
 levers:
   - key: lambda
-    label: "co-train mix λ"
-    held: "broad MLM"
-    order: ["0", "0.5", "1"]
+    label: "Co-train mix λ with broad MLM corpus"
+    held: ""
+    order: ["λ=0", "λ=0.5", "λ=1"]
+  - key: lambda_narrow
+    label: "Co-train mix λ with narrow MLM corpus"
+    held: ""
+    order: ["λ=0", "λ=0.5", "λ=1"]
   - key: mlm
-    label: "MLM corpus"
-    held: "λ 0.5"
+    label: "MLM corpus with co-train"
+    held: ""
     order: ["broad", "narrow"]
 
 anchor: anchor                       # arm id that is the shared held-fixed recipe (reused, not re-run)
+primary: mlmnarrow                   # arm whose epoch-1 (10k) checkpoint is the fig:s9 primary model (marked by a dot)
 
 # Arms. `member_of` lists the lever column(s) the arm appears in and its legend label there (the anchor is in
 # both). `overrides` is the per-arm dotlist on top of shared_overrides. `reuse: true` => don't train;
 # its curve is already committed (copied in as curves/<id>.jsonl).
 arms:
   - id: anchor
-    run: s9_sw_anchor                        # the clean recipe itself (λ=0.5, backbone LR 1e-4, broad MLM), re-trained on Lambda
-    overrides: {}
+    run: s9_sw_anchor                        # broad λ=0.5 reference (backbone LR 1e-4, broad MLM, 20k steps), re-trained on Lambda
+    overrides: {data.mlm_data: "data/atlas-500k.faa.zst"}   # explicit broad MLM — the base config is now the narrow 1-epoch primary
     member_of:
-      - {lever: lambda, label: "0.5"}
+      - {lever: lambda, label: "λ=0.5"}
       - {lever: mlm,    label: "broad"}
 
   - id: lam0
     run: s9_sw_lam0
-    overrides: {loss.lambda_subst: 0}        # pure MLM: readout gets no gradient, so κ stays at its 1.0 init
-    member_of: [{lever: lambda, label: "0"}]
+    overrides: {loss.lambda_subst: 0, data.mlm_data: "data/atlas-500k.faa.zst"}   # pure MLM on broad: readout gets no gradient, so κ stays at its 1.0 init
+    member_of: [{lever: lambda, label: "λ=0"}]
   - id: lam1
     run: s9_sw_lam1
-    overrides: {loss.lambda_subst: 1}        # substitution-only: the broad MLM forward still runs, weighted 0
-    member_of: [{lever: lambda, label: "1"}]
+    overrides: {loss.lambda_subst: 1, data.mlm_data: "data/atlas-500k.faa.zst"}   # substitution-only on broad: the broad MLM forward still runs, weighted 0
+    member_of: [{lever: lambda, label: "λ=1"}]
 
   - id: mlmnarrow
     run: s9_sw_mlmnarrow                                      # committed curve was trained as the "all train nodes" arm (historically s9_sw_mlmall)
     overrides: {data.mlm_data: "data/mlm/narrow.faa.zst"}     # S9-analysis-specific: all train nodes (internal ∪ leaves)
-    member_of: [{lever: mlm, label: "narrow"}]
+    member_of:
+      - {lever: mlm,           label: "narrow"}               # broad-vs-narrow at λ=0.5
+      - {lever: lambda_narrow, label: "λ=0.5"}                  # also the λ=0.5 midpoint of the narrow λ-sweep
+
+  - id: nlam0
+    run: s9_sw_nlam0
+    overrides: {loss.lambda_subst: 0, data.mlm_data: "data/mlm/narrow.faa.zst"}   # pure MLM on narrow (readout gets no gradient → κ pinned at 1)
+    member_of: [{lever: lambda_narrow, label: "λ=0"}]
+  - id: nlam1
+    run: s9_sw_nlam1
+    overrides: {loss.lambda_subst: 1, data.mlm_data: "data/mlm/narrow.faa.zst"}   # substitution-only (narrow MLM forward runs, weighted 0)
+    member_of: [{lever: lambda_narrow, label: "λ=1"}]
