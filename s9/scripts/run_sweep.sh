@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dispatcher for the S9 recipe sweep (λ × backbone-LR × MLM-corpus). Reads s9/source-data/sweep/sweep.yaml (the
+# Dispatcher for the S9 recipe sweep (λ × MLM-corpus). Reads s9/source-data/sweep/sweep.yaml (the
 # single source of truth for arms + overrides) and trains each non-`reuse` arm whose card_curve.jsonl is missing
 # or incomplete. Resumable: a complete arm (curve's last step == train.steps) is skipped.
 #

@@ -117,7 +117,6 @@ def build(sweep_dir: str) -> dict:
         levers_out.append({"key": lv["key"], "label": lv["label"], "held": lv["held"], "series": series})
 
     steps_max = max(max(s["step"]) for lv in levers_out for s in lv["series"])
-    epochs = man["corpus"]["records"] and None  # placeholder; real value set below
     # 9,976 train records/epoch at batch 16 for the 159,620-train pool -> steps/epoch; epochs at steps_max.
     train_recs = 159620
     steps_per_epoch = train_recs / 16

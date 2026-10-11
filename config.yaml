@@ -30,6 +30,3 @@ s9:
   auspice_analysis: "bac120-nt-full-actino-PF00380.20"  # --analysis namespace for the scoring-corpus rebuild
                                               # (must match how the tree was labeled, so child_id == node_id)
   aws_no_sign_request: false                  # flip to true once the S3 bucket is public
-  arms:                                       # vendored manifold recipes (clean + frozen baseline)
-    s9: "s9/configs/s9_crossphylum.yaml"
-    s9_frozen: "s9/configs/s9_frozen.yaml"

@@ -4,8 +4,11 @@ These three files are **verbatim copies** from the `substitutions` data-prep rep
 (`github.com/pegasus-research/substitutions`, `scripts/`), pinned to the exact commit that produced the S3
 corpora this analysis trains on:
 
-- **source commit:** `b82d238b73be90b5188a270ed1801a3569c88460`
-  (matches `s9/source-data/corpus.pin.yaml` `data_prep_commit`)
+- **source commit:** `b82d238b73be90b5188a270ed1801a3569c88460` (the commit these files were vendored from).
+  NOTE: `s9/source-data/corpus.pin.yaml` `data_prep_commit` has since advanced to `5ecb09d…` (the 5-phylum
+  rerooted rebuild), so it no longer matches this vendored copy. Re-run the correctness gate below against the
+  current per-phylum corpora — and re-vendor at the newer commit if it fails — before trusting a fresh uncapped
+  scoring-corpus rebuild.
 - files: `build_substitutions.py`, `genetic_code.py`, `provenance.py`
 
 ## Why vendored

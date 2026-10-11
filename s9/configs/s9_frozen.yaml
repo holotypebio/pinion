@@ -1,9 +1,0 @@
-# S9 frozen-trunk arm: the frozen-readout baseline (kappa-only calibration, no trunk update).
-# Composes the clean S9 recipe (co-located) and flips only the freeze policy + run name. Data and
-# output paths are inherited from s9_crossphylum.yaml.
-#   cd s9 && manifold train-card --config configs/s9_frozen.yaml
-defaults: [s9_crossphylum.yaml]
-model:
-  freeze: all
-train:
-  run_name: s9_frozen

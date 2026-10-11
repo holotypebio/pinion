@@ -10,8 +10,7 @@ runs with [`manifold`](https://github.com/pegasus-research/manifold) on a CUDA G
 
 ```
 configs/
-  s9_crossphylum.yaml     # vendored manifold recipe, clean arm (paths adjusted to this layout)
-  s9_frozen.yaml          # vendored frozen-trunk baseline arm (defaults: [s9_crossphylum.yaml])
+  s9_crossphylum.yaml     # vendored manifold recipe (narrow MLM, λ=0.5, 1 epoch) — the primary recipe
 scripts/
   verify_pin.py           # sha256-verify (or --record) an asset vs corpus.pin.yaml / model.pin.yaml
   relabel_group.py        # relabel records to one shared group (pool -> single shared kappa)
@@ -26,7 +25,7 @@ scripts/
 source-data/              # VERSIONED
   corpus.pin.yaml         # 5 per-phylum S3 corpora + rehearsal: sha256 + data-prep commit (the pin)
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
-  bundle/                 # committed eval seam: strat.json, dfe.json, card_curve.jsonl
+  fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
   sweep/                  # committed recipe-sweep seam: sweep.yaml + curves/<arm>.jsonl (see below)
 data/                     # GITIGNORED: fetched corpora, pooled corpus, training runs, downloaded weights
 ```
@@ -143,67 +142,67 @@ The same `branch_fitness.json` seam can annotate the other phyla's trees unchang
 phylum-namespaced). Note: the uncapped scoring corpus and the committed (capped) training corpus are different
 artifacts — training/eval use the capped `source-data/fitness-effects`, annotation uses the uncapped rebuild.
 
-The frozen-trunk baseline is the same flow with `configs/s9_frozen.yaml` (run name `s9_frozen`);
-`manifold eval-card --ckpt init` gives the untrained ESM-C baseline. Once manifold ships on PyPI the
+`manifold eval-card --ckpt init` gives an untrained ESM-C baseline. Once manifold ships on PyPI the
 install shortens to `pip install manifold[esmc]`.
 
 ## Recipe sweep (λ × MLM-corpus)
 
-A paneled companion to the main figure: does the near-centered **training** DFE of the flagship one-epoch run
-survive moving each recipe lever, and does the held-out DFE ever follow? `source-data/sweep/` holds the sweep.
+A paneled companion to the main fitness-effects figure: does the one-epoch narrow recipe's held-out-IG optimum and balanced training
+DFE hold up, or shift, as the co-train levers move? `source-data/sweep/` holds the sweep.
 
 ```
 source-data/sweep/
-  sweep.yaml            # single source of truth: arms + overrides + corpus/MLM-corpus provenance
+  sweep.yaml            # single source of truth: arms + overrides + levers + corpus/MLM provenance
   curves/<arm>.jsonl    # the committed per-arm card_curve.jsonl seam (promoted by hand; no producing rule)
 ```
 
-Two levers, each a row; the clean recipe (λ=0.5, backbone LR 1e-4, broad MLM) is the shared **anchor**
-(re-trained on Lambda as `s9_sw_anchor`, so every series shares one hardware/software stack) and appears in
-both rows. Backbone LR was swept earlier but dropped: it barely moved the hill-climb, so it is not shown.
+Two co-train levers, shown as three figure rows:
 
-| lever | levels |
-|---|---|
-| co-train mix λ | 0, **0.5**, 1 |
-| MLM corpus | **broad** (atlas-500k), narrow (all train nodes: internal ∪ leaves) |
+| row | lever | arms |
+|---|---|---|
+| 1 | co-train mix λ, **broad** MLM | λ=0, λ=0.5 (anchor), λ=1 |
+| 2 | co-train mix λ, **narrow** MLM | λ=0, λ=0.5 (= the primary), λ=1 |
+| 3 | MLM corpus at λ=0.5 | broad vs. narrow |
 
-All arms train 20,000 steps (= 2.00 epochs) on the **pooled 5-phylum corpus** and score an identical card-eval
-subsample (train IG via `rng(0)`, train DFE via `rng(1)`, neither seeded by `train.seed`), so arms are directly
-comparable. The narrow (S9-analysis-specific) MLM stream is tree-sourced from the five phyla's pinned
-`auspice.json` (`s9_narrow_mlm_corpus` fetches + pins the trees, walks every train node, and verifies the build
-against the sha256 recorded in `sweep.yaml`, so it can't silently diverge from the corpus the sweep trained on):
+Six arms (the broad and narrow λ=0.5 arms are each shared between their λ-row and row 3). Every arm trains
+**20,000 steps (= 2.00 epochs)** on the pooled 5-phylum corpus — twice the primary's one epoch, so the figure
+shows the full trajectory past the epoch-1 optimum (the dot) and the subsequent over-fitting. All arms score an
+identical card-eval subsample (train IG via `rng(0)`, train DFE via `rng(1)`, neither seeded by `train.seed`),
+so arms are directly comparable. The narrow MLM stream is tree-sourced from the five phyla's pinned
+`auspice.json` (`s9_narrow_mlm_corpus`, sha-verified against `sweep.yaml` so it can't diverge from the corpus
+the sweep trained on):
 
 ```bash
-# narrow = all train nodes (reconstructed internal ancestors ∪ observed leaves), deduplicated across phyla
-snakemake --cores 1 s9/data/mlm/narrow.faa.zst
+snakemake --cores 1 s9/data/mlm/narrow.faa.zst     # narrow = all train nodes (internal ancestors ∪ leaves)
+snakemake --cores 1 s9/data/atlas-500k.faa.zst     # broad atlas rehearsal (for the broad-MLM arms)
 ```
 
-Train the arms on a CUDA host. The sweep needs the **DFE-capable manifold** — ref `65c6db7` (branch
-`card-curve-dfe`, one commit past `main`), the only tree that logs `{train,test}_dfe_*` on the card curve and
-accepts `train.card_eval_dfe_train_limit`. The dispatcher is the usual driver (sequential, resumable — it skips
-arms whose curve is already complete):
+Train the arms on a CUDA host with the **DFE-capable manifold** — ref `65c6db7` (branch `card-curve-dfe`), the
+only tree that logs `{train,test}_dfe_*` on the card curve and accepts `train.card_eval_dfe_train_limit`.
+`run_sweep.sh` is the driver (sequential or N-GPU lanes, resumable — it skips arms whose curve is already
+complete, and guards the pooled-corpus sha):
 
 ```bash
-# ~4.5 h per arm for the 5 non-anchor arms, one at a time (set MANIFOLD_SRC/MANIFOLD_BIN if your layout differs):
+# ~4.5 h per arm, one at a time (set MANIFOLD_SRC/MANIFOLD_BIN/PY if your layout differs):
 nohup bash s9/scripts/run_sweep.sh > logs/s9/sweep.out 2>&1 &
-# DRY_RUN=1 prints the per-arm commands; SMOKE=1 runs a 20-step preflight.
-# Snakemake equivalent for one arm:  snakemake --cores 1 s9/data/runs/s9_sw_lam0/card_curve.jsonl
+# GPUS=8 runs one arm per GPU; DRY_RUN=1 prints the per-arm commands; SMOKE=1 runs a 20-step preflight.
 ```
 
 Promote each finished curve to the committed seam (like the eval bundle), then rebuild the figure data (laptop):
 
 ```bash
-for a in lam0 lam1 mlmnarrow; do
+for a in anchor lam0 lam1 mlmnarrow nlam0 nlam1; do
   cp s9/data/runs/s9_sw_$a/card_curve.jsonl s9/source-data/sweep/curves/$a.jsonl
 done
 snakemake --cores 1 s9        # -> viz/card-curve/data/s9-sweep.json (rule s9_card_curve_data)
 ```
 
-The `card-curve` viz component (`viz/card-curve/`) renders the 2×4 grid (rows = the λ and MLM-corpus levers;
-columns = train/held-out nonsyn info gain, train/held-out median DFE). The anchor takes its ramp colour with a
-heavier stroke in both rows; λ uses an ordinal blue ramp, the MLM-corpus lever is categorical.
-`s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and centered train DFE land in the
-expected bands (guards against a grossly wrong curve).
+The `card-curve` viz component (`viz/card-curve/`) renders the 3×4 grid (A–L): rows are the three lever views
+above, columns are train/held-out nonsyn info gain and train/held-out median substitution γ. The broad-λ row
+uses an ordinal yellow ramp, the narrow-λ row an ordinal purple ramp, and row 3 pairs broad (yellow) vs. narrow
+(purple); a dashed guide marks one epoch (10k steps) and a filled dot marks the primary checkpoint
+(narrow λ=0.5 at one epoch). `s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and
+training DFE land in the expected bands (guards against a grossly wrong curve).
 
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
 > its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.

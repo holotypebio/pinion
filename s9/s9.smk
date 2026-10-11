@@ -1,5 +1,5 @@
 # S9 analysis: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast,
-# pooled cross-phylum (actino + bacillota + bacter + cyano) under a single shared kappa.
+# pooled across five phyla (actino + bacillota + bacter + cyano + pseudo) under a single shared kappa.
 #
 # Laptop-runnable rules fetch the pinned per-phylum corpora + rehearsal into the gitignored `s9/data/`
 # and pool them into one single-group corpus; three GPU-host rules (train-card -> select-ckpt ->
@@ -10,12 +10,12 @@
 import yaml
 
 S9 = config["s9"]
-S9_RUN = S9["run_name"]                                   # e.g. s9_bb1e-4
+S9_RUN = S9["run_name"]                                   # s9_crossphylum
 S9_RUNDIR = f"s9/data/runs/{S9_RUN}"
 S9_CORPUS = "s9/data/substitutions.jsonl.zst"
-S9_REHEARSAL = "s9/data/atlas-500k.faa.zst"              # broad atlas MLM rehearsal (fetched from S3; used by the sweep)
+S9_REHEARSAL = "s9/data/atlas-500k.faa.zst"              # broad atlas rehearsal; fetch on demand for the sweep (explicit target, not a DAG dep)
 S9_NARROW_MLM = "s9/data/mlm/narrow.faa.zst"            # narrow S9-specific MLM rehearsal (built locally; the PRIMARY recipe)
-S9_CONFIG = "s9/configs/s9_crossphylum.yaml"                          # the clean arm (s9_frozen available by swapping)
+S9_CONFIG = "s9/configs/s9_crossphylum.yaml"                          # the primary recipe (narrow MLM, λ=0.5, 1 epoch)
 
 # The committed seam (consumed by downstream / validated by `rule s9`). It has NO producing rule,
 # so Snakemake treats it as a static input and never tries to rebuild it on a laptop.
@@ -39,8 +39,7 @@ S9_SWEEP_YAML = f"{S9_SWEEP_DIR}/sweep.yaml"
 S9_CARD_CURVE_FIG = ["viz/card-curve/data/s9-sweep.json", "viz/card-curve/meta.json"]
 with open(S9_SWEEP_YAML) as _sfh:
     _SWEEP = yaml.safe_load(_sfh)
-S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # anchor + 3 lever arms
-S9_SWEEP_TRAIN_ARMS = [a["id"] for a in _SWEEP["arms"] if not a.get("reuse")]
+S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # 6 arms (anchor + 5 lever arms)
 S9_SWEEP_CURVES = [f"{S9_SWEEP_DIR}/curves/{a}.jsonl" for a in S9_SWEEP_ARMS]
 
 PHYLA = ["actino", "bacillota", "bacter", "cyano", "pseudo"]   # pooled cross-phylum S9 (PF00380.20); pseudo added for the 5-phylum sweep pool
@@ -324,50 +323,12 @@ rule s9_eval_card:
         """
 
 
-# ---- Recipe sweep training (GPU host): one card curve per lever arm. Not in `rule all`; run explicitly. ----
-#
-# Each arm trains 20,000 steps on the pooled corpus, differing from configs/s9_crossphylum.yaml in one lever (see sweep.yaml).
-# The curve written to data/runs/<run>/card_curve.jsonl is promoted by hand to source-data/sweep/curves/<arm>.jsonl
-# (the committed seam, like the eval bundle). The sequential dispatcher s9/scripts/run_sweep.sh is the usual driver
-# (resumable, reads sweep.yaml); this rule is the per-arm Snakemake equivalent. Needs the DFE-capable manifold
-# (ref 65c6db7) on PATH — see s9/README.md. The anchor arm is `reuse: true` and has no training rule.
-_SWEEP_RUN = {a["id"]: a for a in _SWEEP["arms"]}
-
-
-def _sweep_overrides(arm_id):
-    a = _SWEEP_RUN[arm_id]
-    ov = dict(_SWEEP["shared_overrides"])
-    ov.update(a.get("overrides") or {})
-    ov["train.run_name"] = a["run"]
-    return " ".join(f"{k}={v}" for k, v in ov.items())
-
-
-rule s9_sweep_train:
-    """Train one recipe-sweep arm (manifold train-card). GPU host only. See s9/scripts/run_sweep.sh for the driver."""
-    input:
-        corpus=S9_CORPUS,
-        config=S9_CONFIG,
-    output:
-        "s9/data/runs/{arm_run}/card_curve.jsonl",
-    wildcard_constraints:
-        arm_run="|".join(a["run"] for a in _SWEEP["arms"] if not a.get("reuse")),
-    params:
-        overrides=lambda w: _sweep_overrides(next(a["id"] for a in _SWEEP["arms"] if a["run"] == w.arm_run)),
-    log:
-        "logs/s9/sweep_{arm_run}.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p logs/s9
-        ( cd s9 && WANDB_MODE=offline manifold train-card --config configs/s9_crossphylum.yaml {params.overrides} ) 2>&1 | tee {log}
-        """
-
-
-rule s9_sweep:
-    """Aggregate target: every lever arm's card curve (anchor is reused, so it is excluded from training)."""
-    input:
-        expand("s9/data/runs/{run}/card_curve.jsonl",
-               run=[a["run"] for a in _SWEEP["arms"] if not a.get("reuse")]),
+# ---- Recipe sweep training ----
+# The λ × MLM-corpus sweep is trained out-of-band by s9/scripts/run_sweep.sh (sequential or N-GPU lanes,
+# resumable, reads sweep.yaml, with a corpus-sha guard). Each arm's card_curve.jsonl is promoted by hand to
+# source-data/sweep/curves/<arm>.jsonl (the committed seam); s9_card_curve_data then distills them into the
+# figure. There is deliberately no Snakemake training rule for the sweep -- it is many-armed GPU work the
+# dispatcher handles better, and the main train/eval rules above remain the Snakemake-driven path.
 
 
 # ---- Auspice fitness annotation ---------------------------------------------------------------
