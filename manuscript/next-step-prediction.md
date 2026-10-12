@@ -244,8 +244,8 @@ Show that we're competitive with antiGen for this task
 **Rubisco large subunit (rbcL) substitution forecast.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
-(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
-(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations on angiosperm branches (blue) and on branches of other green plants (green), each normalized within its group; a substitution is assigned to the clade of its branch's descendant node.
+(D) Fixation propensity (fixed/available, pooled across clades) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
 # Methods

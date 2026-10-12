@@ -15,7 +15,8 @@ configs/
 source-data/              # VERSIONED
   corpus.pin.yaml         # S3 corpus + auspice tree (sha256 from upstream meta.json) + the narrow MLM corpus sha
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
-  fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
+  fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json,
+                          #   fixed_groups.json (angiosperm vs other green-plant label per fixed γ; see below)
 data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
 ```
 
@@ -82,6 +83,8 @@ snakemake --cores 1 rubisco_publish_weights    # verify_pin --record into model.
 
 ```
 cp rubisco/data/bundle/{strat.json,dfe.json,card_curve.jsonl,branch_fitness.json} rubisco/source-data/fitness-effects/
+snakemake --cores 1 rubisco/data/bundle/fixed_groups.json   # label each fixed γ by clade (laptop; checks the alignment)
+cp rubisco/data/bundle/fixed_groups.json rubisco/source-data/fitness-effects/
 snakemake --cores 1 rubisco                   # -> viz/fitness-effects/data/rubisco.json (?dataset=rubisco)
 snakemake --cores 1 rubisco_auspice_fitness   # -> rubisco/data/auspice/rbcL.fitness.auspice.json for auspice.us
 git add rubisco/source-data && git commit
@@ -90,3 +93,9 @@ git add rubisco/source-data && git commit
 The fitness annotation works as for S9. It scores an uncapped per-branch corpus rebuilt from the tree by the
 vendored builder, so branches with more than `max_subs`=10 substitutions are scored too. It writes
 `branch_fitness` (Σγ on the incoming branch) and `cumulative_fitness` (root→node sum) on every non-root node.
+
+Panel C of the figure splits the fixed DFE into **angiosperms vs other green plants**. `dfe.json`'s `foreground`
+(fixed nonsyn γ) is written in corpus file order, so `scripts/label_fixed_groups.py` labels each one by the `clade`
+attribute of its branch's descendant node in the Auspice tree (`unassigned` taxonomy excluded, 81 records). It checks
+that alignment against `foreground_nsub` / `foreground_terminal` before writing. No GPU is involved. The available pool
+and panel D stay pooled: the saved `background` subsample has no per-record alignment.

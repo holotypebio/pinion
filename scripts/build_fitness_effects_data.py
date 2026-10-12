@@ -9,6 +9,7 @@ Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matche
   A per-fixation info-gain   strat.rows[].ig (all) / .ig_ns (nonsyn pool)   hist on [-6,8]
   B capture curve            strat.rows[].rq / .rq_ns                       cap(q)=mean(rq<=q)
   C DFE available vs fixed   dfe.background / dfe.foreground (gamma=kappa*ell)  hist over the full γ range
+                             (--fixed-groups optionally splits the fixed DFE into two labeled groups)
   D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  same γ bins
                              (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
 
@@ -30,6 +31,9 @@ import numpy as np
 # report-card role palette (from plot_dfe.py): nonsyn / selection-aware = blue, all = brown,
 # available pool = grey, Kimura = near-black.
 NON, ALLC, AVAIL, KIMURA = "#3471ae", "#9f7d4b", "#c9c9c9", "#111111"
+# Split fixed DFE (--fixed-groups): the focal group keeps the nonsyn blue; the other group is green (validated against
+# the blue it shares panel C with, and distinct from panel A's brown for full-color readers).
+FIXED_FOCAL, FIXED_OTHER = NON, "#008300"
 
 
 def phi(g):
@@ -61,7 +65,7 @@ def finite_or_none(a):
     return [None if not np.isfinite(v) else float(v) for v in a]
 
 
-def build(bundle_dir, dataset, min_count=10):
+def build(bundle_dir, dataset, min_count=10, fixed_groups=None):
     bundle = pathlib.Path(bundle_dir)
     dfe = json.loads((bundle / "dfe.json").read_text())
     strat = json.loads((bundle / "strat.json").read_text())
@@ -116,6 +120,20 @@ def build(bundle_dir, dataset, min_count=10):
                   "n": int(dfe.get("n_foreground", fg.size)), "median": float(np.median(fg)),
                   "bins": hist_bins(fg, dfe_edges)},
     }
+    # Optional split of the fixed DFE into two groups (scripts/label_fixed_groups.py: one code per foreground γ,
+    # "f" focal / "o" other / "x" excluded). Each group is density-normalized within itself so shapes compare directly.
+    if fixed_groups is not None:
+        codes = np.frombuffer(fixed_groups["codes"].encode("ascii"), dtype="S1")
+        if codes.size != fg.size:
+            raise SystemExit(f"--fixed-groups has {codes.size} codes for {fg.size} foreground γ")
+        labels = {g["key"]: g["label"] for g in fixed_groups["groups"]}
+        dfe_panel["fixed_groups"] = []
+        for key, code, color in (("focal", b"f", FIXED_FOCAL), ("other", b"o", FIXED_OTHER)):
+            x = fg[codes == code]
+            dfe_panel["fixed_groups"].append({"key": key, "label": labels[key], "color": color, "n": int(x.size),
+                                              "median": float(np.median(x)), "bins": hist_bins(x, dfe_edges)})
+        dfe_panel["fixed_groups_attr"] = fixed_groups.get("attr")
+        dfe_panel["fixed_groups_excluded"] = int(fixed_groups.get("excluded", {}).get("n", 0))
 
     # --- D: fixation propensity  (fixed density / available density) vs Kimura phi(gamma) ---
     gedges = dfe_edges
@@ -182,11 +200,15 @@ def main():
     ap.add_argument("--propensity-min-count", type=int, default=10,
                     help="panel D: draw the empirical fixed/available ratio only in bins with this many "
                          "raw fixed AND available substitutions (gates out the noisy low/high-γ tails)")
+    ap.add_argument("--fixed-groups", default=None,
+                    help="panel C: split the fixed DFE into two groups using this labels file "
+                         "(scripts/label_fixed_groups.py; one code per dfe.json foreground γ)")
     args = ap.parse_args()
 
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
-    data = build(args.bundle, args.dataset, args.propensity_min_count)
+    fixed_groups = json.loads(pathlib.Path(args.fixed_groups).read_text()) if args.fixed_groups else None
+    data = build(args.bundle, args.dataset, args.propensity_min_count, fixed_groups)
     (outdir / f"{args.dataset}.json").write_text(json.dumps(data, separators=(",", ":")))
     label = args.label or data.get("group") or args.dataset
     upsert_meta(outdir.parent / "meta.json", args.dataset, label)

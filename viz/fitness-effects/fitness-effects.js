@@ -11,7 +11,8 @@
 //   panels: {
 //     infogain:  { xlabel, xdomain:[lo,hi], zero, series:[{key,label,color,n,mean,bins:[{x1,x2,y}]}] },
 //     capture:   { xlabel, ylabel, mark, q:[...], series:[{key,label,color,n,y:[...]}] },
-//     dfe:       { xlabel, xdomain, drift:[-1,1], available:{label,color,n,bins}, fixed:{label,color,n,bins} },
+//     dfe:       { xlabel, xdomain, drift:[-1,1], available:{label,color,n,bins}, fixed:{label,color,n,bins},
+//                  fixed_groups?:[{key,label,color,n,median,bins}] },   // if present, drawn instead of pooled fixed
 //     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, g:[...], ratio:[...], kimura:[...] },
 //   }
 // }
@@ -152,12 +153,15 @@ export function render(container, data, opts = {}) {
     function panelDfe(width) {
         const d = P.dfe;
         const dom = gammaDomain(d.xdomain);
+        // Split fixed DFE (e.g. angiosperms vs other green plants), each density-normalized within its group;
+        // otherwise the single pooled fixed line.
+        const fixedSeries = d.fixed_groups?.length ? d.fixed_groups : [{ key: "fixed", ...d.fixed }];
         const marks = [
             ...axisFrame(),
             Plot.rectY(binsIn(d.available.bins, dom), { x1: "x1", x2: "x2", y: "y", fill: d.available.color,
                 fillOpacity: 0.55, clip: true }),
-            Plot.line(stepPoints(binsIn(d.fixed.bins, dom)), { x: "x", y: "y", stroke: d.fixed.color, strokeWidth: 1.8,
-                clip: true }),
+            ...fixedSeries.map((f) => Plot.line(stepPoints(binsIn(f.bins, dom)), { x: "x", y: "y", stroke: f.color,
+                strokeWidth: 1.8, clip: true })),
             Plot.ruleX(d.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
         ];
         const el = Plot.plot(base(width, {
@@ -166,8 +170,8 @@ export function render(container, data, opts = {}) {
             marks,
         }));
         const legSeries = [
-            { key: "fixed", color: d.fixed.color,
-              label: `fixed${d.fixed.median != null ? ` (median ${d.fixed.median.toFixed(2)})` : ""}` },
+            ...fixedSeries.map((f) => ({ key: f.key, color: f.color,
+              label: `${f.label}${f.median != null ? ` (median ${f.median.toFixed(2)})` : ""}` })),
             { key: "available", color: d.available.color,
               label: `available${d.available.median != null ? ` (median ${d.available.median.toFixed(2)})` : ""}` },
         ];

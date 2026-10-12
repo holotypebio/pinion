@@ -33,6 +33,11 @@ RUBISCO_EVAL_OUT = [p.replace("rubisco/source-data/fitness-effects/", "rubisco/d
 # and is upserted by build_fitness_effects_data.py, so no rule declares it (S9 stays the default).
 RUBISCO_FIG = "viz/fitness-effects/data/rubisco.json"
 
+# Per-substitution clade labels for the fixed DFE (angiosperms vs other green plants), aligned to dfe.json's
+# foreground. Built on the laptop from the fetched corpus + tree, then promoted by hand into the seam.
+RUBISCO_FIXED_GROUPS_OUT = "rubisco/data/bundle/fixed_groups.json"
+RUBISCO_FIXED_GROUPS = "rubisco/source-data/fitness-effects/fixed_groups.json"
+
 with open(RUBISCO["corpus_pin"]) as _rubisco_fh:
     _RUBISCO_PIN = yaml.safe_load(_rubisco_fh)
 RUBISCO_AWS_FLAG = "--no-sign-request" if RUBISCO.get("aws_no_sign_request") else ""
@@ -67,6 +72,7 @@ rule rubisco_fitness_effects_data:
         script="scripts/build_fitness_effects_data.py",
         dfe="rubisco/source-data/fitness-effects/dfe.json",
         strat="rubisco/source-data/fitness-effects/strat.json",
+        fixed_groups=RUBISCO_FIXED_GROUPS,
     output:
         RUBISCO_FIG,
     log:
@@ -77,7 +83,31 @@ rule rubisco_fitness_effects_data:
         mkdir -p logs/rubisco
         python scripts/build_fitness_effects_data.py --bundle rubisco/source-data/fitness-effects \
             --dataset rubisco --label "Rubisco large subunit (rbcL) substitution forecast" \
+            --fixed-groups {input.fixed_groups} \
             --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+        """
+
+
+rule rubisco_fixed_groups:
+    """Label each fixed (observed nonsyn) substitution in the committed dfe.json by the clade of its branch's
+    descendant node: angiosperms vs other green plants (`unassigned` taxonomy excluded). Laptop-runnable; checks that
+    the corpus's nonsynonymous records align with dfe.json's foreground. Promote the output to the seam by hand."""
+    input:
+        script="scripts/label_fixed_groups.py",
+        corpus=RUBISCO_CORPUS,
+        auspice=RUBISCO_AUSPICE,
+        dfe="rubisco/source-data/fitness-effects/dfe.json",
+    output:
+        RUBISCO_FIXED_GROUPS_OUT,
+    log:
+        "logs/rubisco/fixed_groups.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/bundle
+        python scripts/label_fixed_groups.py --corpus {input.corpus} --auspice {input.auspice} --dfe {input.dfe} \
+            --attr clade --focal angiosperms --focal-label angiosperms --other-label "other green plants" \
+            --exclude unassigned --out {output} 2>&1 | tee {log}
         """
 
 
