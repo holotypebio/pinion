@@ -27,8 +27,11 @@ S9_SEAM = [
 # What eval-card produces on the GPU host (gitignored). Promote to the seam with a manual commit.
 S9_EVAL_OUT = [p.replace("s9/source-data/fitness-effects/", "s9/data/bundle/") for p in S9_SEAM]
 
-# Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold).
-S9_FIG = ["viz/fitness-effects/data/s9.json", "viz/fitness-effects/meta.json"]
+# Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold). Only the dataset
+# file is declared: viz/fitness-effects/meta.json is shared with other analyses (rubisco) and is upserted by
+# build_fitness_effects_data.py. Declaring it would let Snakemake delete it before the job runs, dropping the other
+# analyses' entries.
+S9_FIG = ["viz/fitness-effects/data/s9.json"]
 
 # --- Recipe sweep (λ × MLM-corpus) ------------------------------------------------------------
 # sweep.yaml is the single source of truth (arms + overrides); the per-arm card_curve.jsonl under curves/ is the

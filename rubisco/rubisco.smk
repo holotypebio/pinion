@@ -29,8 +29,8 @@ RUBISCO_SEAM = [
 ]
 RUBISCO_EVAL_OUT = [p.replace("rubisco/source-data/fitness-effects/", "rubisco/data/bundle/") for p in RUBISCO_SEAM]
 
-# Render-ready figure data. Only the dataset file is declared: viz/fitness-effects/meta.json is s9's declared
-# output, and build_fitness_effects_data.py upserts this dataset into it (S9 stays the default).
+# Render-ready figure data. Only the dataset file is declared: viz/fitness-effects/meta.json is shared across analyses
+# and is upserted by build_fitness_effects_data.py, so no rule declares it (S9 stays the default).
 RUBISCO_FIG = "viz/fitness-effects/data/rubisco.json"
 
 with open(RUBISCO["corpus_pin"]) as _rubisco_fh:
