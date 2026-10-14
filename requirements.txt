@@ -11,3 +11,5 @@ numpy
 # read/write the .zst corpus. Only this rule needs them; the rest of the laptop flow does not.
 biopython
 zstandard
+# rubisco/scripts/selection_shift.py (mutation-selection fits: L-BFGS-B, binomial tests).
+scipy

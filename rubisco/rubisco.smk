@@ -53,6 +53,26 @@ RUBISCO_BRANCH_FITNESS_OUT = "rubisco/data/bundle/branch_fitness.json"
 RUBISCO_BRANCH_FITNESS = "rubisco/source-data/fitness-effects/branch_fitness.json"
 RUBISCO_AUSPICE_OUT = "rubisco/data/auspice/rbcL.fitness.auspice.json"
 
+# Pathway-transition analysis (C3->C4 / C3->CAM / C3->C3-C4 origins). score_gamma also writes per-record gamma and
+# a per-parent candidate dump; both are promoted by hand like the eval bundle (the dump stays gitignored; only
+# priming.json, extracted from it on the laptop, is committed).
+RUBISCO_GAMMA_RECORDS_OUT = "rubisco/data/bundle/substitution_gamma.json"
+RUBISCO_CANDIDATES = "rubisco/data/bundle/candidates.npz"
+RUBISCO_PRIMING_OUT = "rubisco/data/bundle/priming.json"
+RUBISCO_GAMMA_RECORDS = "rubisco/source-data/fitness-effects/substitution_gamma.json"
+RUBISCO_PRIMING = "rubisco/source-data/fitness-effects/priming.json"
+# Mutation-selection follow-up (selection_shift.py): the model's own per-parent mu (MuHead) and the fitted
+# departures from the C3 landscape; selection.json is promoted by hand to the committed seam like priming.json.
+RUBISCO_MU = "rubisco/data/bundle/mu.json"
+RUBISCO_SELECTION_OUT = "rubisco/data/bundle/selection.json"
+RUBISCO_SELECTION = "rubisco/source-data/fitness-effects/selection.json"
+RUBISCO_TRANSITIONS = {"c4": "C4", "cam": "CAM", "c2": "C3-C4"}   # dataset tag -> pathway target
+RUBISCO_TRANSITION_LABELS = {
+    "c4": "rbcL fitness effects around C3→C4 origins",
+    "cam": "rbcL fitness effects around C3→CAM origins",
+    "c2": "rbcL fitness effects around C3→C3-C4 (C2) origins",
+}
+
 
 rule all_rubisco:
     """Laptop seam: build the rubisco figure data from the committed eval bundle (no GPU work)."""
@@ -319,13 +339,17 @@ rule rubisco_eval_card:
 
 rule rubisco_score_gamma:
     """Score every substitution of the uncapped scoring corpus (gamma = kappa*ell) and sum per branch ->
-    branch_fitness.json. GPU host only; promote to the committed seam by hand like the eval bundle."""
+    branch_fitness.json; also write per-record gamma (+ candidate percentile) and the per-parent candidate dump for
+    the pathway-transition analysis. GPU host only; promote branch_fitness.json and substitution_gamma.json to the
+    committed seam by hand like the eval bundle (candidates.npz stays gitignored)."""
     input:
         weights=RUBISCO_WEIGHTS,
         corpus=RUBISCO_SCORING_CORPUS,
         script="scripts/score_gamma.py",
     output:
-        RUBISCO_BRANCH_FITNESS_OUT,
+        fitness=RUBISCO_BRANCH_FITNESS_OUT,
+        records=RUBISCO_GAMMA_RECORDS_OUT,
+        candidates=RUBISCO_CANDIDATES,
     params:
         group=RUBISCO_GROUP,
     log:
@@ -338,7 +362,8 @@ rule rubisco_score_gamma:
             --corpus {input.corpus} \
             --ckpt {input.weights} \
             --group {params.group} \
-            --out {output} 2>&1 | tee {log}
+            --out {output.fitness} --records-out {output.records} \
+            --candidates-out {output.candidates} 2>&1 | tee {log}
         """
 
 
@@ -366,3 +391,114 @@ rule rubisco_auspice_fitness:
     """Convenience target: the annotated rbcL tree (fetch + annotate; scoring/seam done out of band)."""
     input:
         RUBISCO_AUSPICE_OUT,
+
+
+# ---- Pathway transitions: fitness effects around C3->C4 / C3->CAM / C3->C3-C4 origins ---------------------
+
+rule rubisco_extract_priming:
+    """Read the model gamma of each convergent / literature state at the origin and placebo pre-path ancestors out
+    of the candidate dump -> priming.json. CPU-only, but part of the GPU-host chain (run it right after
+    rubisco_score_gamma, from the bundle): targeting it on the laptop would pull in the GPU rule whenever
+    scripts/score_gamma.py is newer than the bundle. Promote the output to the committed seam by hand."""
+    input:
+        script="rubisco/scripts/pathway_transition.py",
+        auspice=RUBISCO_AUSPICE,
+        corpus=RUBISCO_SCORING_CORPUS,
+        gamma=RUBISCO_GAMMA_RECORDS_OUT,
+        candidates=RUBISCO_CANDIDATES,
+    output:
+        RUBISCO_PRIMING_OUT,
+    log:
+        "logs/rubisco/extract_priming.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/pathway_transition.py extract-priming --auspice {input.auspice} \
+            --corpus {input.corpus} --gamma {input.gamma} --candidates {input.candidates} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_dump_mu:
+    """The model's per-parent mutation spectrum (contextual MuHead, exp(u - mean u) over MUT_ORDER) for every unique
+    parent ORF of the scoring corpus -> mu.json, the mu the landscape was trained against. GPU host (manifold env);
+    stays gitignored."""
+    input:
+        weights=RUBISCO_WEIGHTS,
+        corpus=RUBISCO_SCORING_CORPUS,
+        script="scripts/dump_mu.py",
+    output:
+        RUBISCO_MU,
+    log:
+        "logs/rubisco/dump_mu.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/bundle
+        python scripts/dump_mu.py --corpus {input.corpus} --ckpt {input.weights} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_selection_shift:
+    """Adaptation vs relaxed constraint after C4 / CAM origins, and in the heterotroph control: shape (k, eps per
+    site class), rate (A) and gamma-free convergent-state gain/loss rates against matched placebos, plus the power
+    simulation -> selection.json. CPU-only (~1 h), but it reads the candidate dump and mu, so it belongs to the
+    GPU-host chain like rubisco_extract_priming. Promote the output to the committed seam by hand."""
+    input:
+        script="rubisco/scripts/selection_shift.py",
+        lib="rubisco/scripts/pathway_transition.py",
+        auspice=RUBISCO_AUSPICE,
+        corpus=RUBISCO_SCORING_CORPUS,
+        gamma=RUBISCO_GAMMA_RECORDS_OUT,
+        candidates=RUBISCO_CANDIDATES,
+        mu=RUBISCO_MU,
+    output:
+        RUBISCO_SELECTION_OUT,
+    log:
+        "logs/rubisco/selection_shift.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/selection_shift.py run --auspice {input.auspice} --corpus {input.corpus} \
+            --gamma {input.gamma} --candidates {input.candidates} --mu {input.mu} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_pathway_transition_data:
+    """Fitness effects of rbcL substitutions around every origin of one pathway (x_-k / x_0 / x_+k), with matched
+    placebo and sister baselines and the model-free convergence / timing tests ->
+    viz/pathway-transition/data/rubisco-<tag>.json (+ upsert the root meta.json) and a per-origin table."""
+    input:
+        script="rubisco/scripts/pathway_transition.py",
+        auspice=RUBISCO_AUSPICE,
+        corpus=RUBISCO_SCORING_CORPUS,
+        gamma=RUBISCO_GAMMA_RECORDS,
+        priming=RUBISCO_PRIMING,
+        selection=RUBISCO_SELECTION,
+    output:
+        fig="viz/pathway-transition/data/rubisco-{tag}.json",
+        origins="rubisco/data/transitions/{tag}_origins.tsv",
+    wildcard_constraints:
+        tag="|".join(RUBISCO_TRANSITIONS),
+    params:
+        target=lambda wc: RUBISCO_TRANSITIONS[wc.tag],
+        label=lambda wc: RUBISCO_TRANSITION_LABELS[wc.tag],
+    log:
+        "logs/rubisco/pathway_transition_{tag}.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/pathway_transition.py build --target {params.target} \
+            --auspice {input.auspice} --corpus {input.corpus} --gamma {input.gamma} --priming {input.priming} \
+            --selection {input.selection} --dataset rubisco-{wildcards.tag} --label "{params.label}" \
+            --out-dir viz/pathway-transition/data --origins-tsv {output.origins} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_pathway_transition:
+    """Convenience target: all three pathway-transition datasets."""
+    input:
+        expand("viz/pathway-transition/data/rubisco-{tag}.json", tag=list(RUBISCO_TRANSITIONS)),

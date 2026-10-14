@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Pathway transition</title>
+<style>
+    html, body { margin: 0; background: #fff; }
+    #fig { width: 100vw; min-height: 100vh; padding: 12px; box-sizing: border-box; }
+</style>
+<div id="fig"></div>
+<script type="module">
+    import { render } from "./pathway-transition.js";
+    const slot = document.getElementById("fig");
+    const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dataset") ?? meta?.default ?? "rubisco-c4";
+    const data = await fetch(`./data/${id}.json`).then((r) => r.json());
+    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? "main" });
+    new ResizeObserver(() => fig.resize()).observe(slot);
+</script>

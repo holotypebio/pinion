@@ -15,7 +15,12 @@ configs/
 source-data/              # VERSIONED
   corpus.pin.yaml         # S3 corpus + auspice tree (sha256 from upstream meta.json) + the narrow MLM corpus sha
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
-  fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
+  fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json,
+                          #   substitution_gamma.json (per-record γ), priming.json (pathway-transition priming),
+                          #   selection.json (mutation-selection departures after C4 / CAM origins)
+scripts/
+  pathway_transition.py   # fitness effects around C3→C4 / C3→CAM / C3→C3-C4 origins (see below)
+  selection_shift.py      # adaptation vs relaxed constraint: shape / rate / convergent-state tests (see below)
 data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
 ```
 
@@ -92,3 +97,127 @@ git add rubisco/source-data && git commit
 The fitness annotation works as for S9. It scores an uncapped per-branch corpus rebuilt from the tree by the
 vendored builder, so branches with more than `max_subs`=10 substitutions are scored too. It writes
 `branch_fitness` (Σγ on the incoming branch) and `cumulative_fitness` (root→node sum) on every non-root node.
+
+## Pathway transitions: does Rubisco adaptation precede or follow C4?
+
+`scripts/pathway_transition.py` asks how the fitness effects of fixed rbcL substitutions change around every
+independent origin of a CO2-concentrating pathway. An origin is a node in the target state whose parent is in a
+source state: C3→C4, C3→CAM or C3→C3-C4. The analysis uses the `pathway` label that the curated tree carries on
+every node.
+
+**Ranks.** Ranks are over nonsynonymous substitutions:
+- x_0 is the transition branch.
+- x_-k counts substitutions rootward from it.
+- x_+k counts down each path from the first target node to each target tip. The paths stay in the target
+  state, so they stop at reversions.
+
+Within-branch order is unknown. A branch with n substitutions therefore spans n ranks, and each of its
+substitutions gets weight 1/n at each rank. Each origin carries total weight 1 per rank.
+
+**Primary analysis.** It uses internal branches only, because terminal branches score about 5 γ lower than
+internal ones and make up half of the post side.
+- **Statistics:** three pre-specified bins (x_-5…-1, x_0, x_+1…+5). Each is the origin-weighted median γ minus a
+  matched placebo.
+- **Placebo:** pure-C3 internal nodes, matched on family → order → clade, tip count, divergence,
+  transition-branch length and substitution count, and terminal fraction. Matched nodes may not be nested in
+  one another.
+- **Inference:** CIs and p-values come from a hierarchical bootstrap that resamples families, then origins.
+- **Sister contrast:** each target subtree against its C3 sister clade.
+- **Sensitivity checks:**
+  - all branches;
+  - C3-adjusted γ, candidate percentile and log recurrence in place of γ;
+  - the pivot moved one branch up or down;
+  - unique pre-paths;
+  - all origins;
+  - event weighting;
+  - a placebo self-test.
+
+**Model-free checks.** The model is pathway-blind and C3-calibrated, so γ alone cannot separate adaptation from
+relaxed constraint. These checks don't use the model:
+- **Nonsyn/syn ratio** per window. The windows are defined by branches, not by substitution counts.
+- **Convergence.** These are (site, derived aa) states gained in independent origins more often than in matched
+  placebos. They are defined leave-one-origin-out, from the tree's codon-level amino-acid mutations. Alignment
+  columns equal spinach numbering through column 468.
+- **Timing test.** For each origin and convergent or literature state (101I, 143A, 281S, 309I, 328S), it finds
+  where the state first appears: pre, x_0, post, ancestral or never. It then compares the counts with the
+  matched placebos. It also reports how often each state occurs in the target tips and in the C3 sister tips.
+- **Priming.** This reads the model's γ for the convergent states at the ancestors above each pivot. It needs the
+  per-parent candidate dump.
+
+```
+# GPU host (with the pinned weights): per-record gamma + candidate percentile + per-parent candidate dump, then
+# priming from the dump (CPU). Keep both on the GPU-side chain: a laptop target that depends on the bundle pulls in
+# the GPU rule whenever scripts/score_gamma.py is newer than the bundle (and deletes its outputs first).
+snakemake --cores 1 rubisco_score_gamma rubisco_extract_priming --config retrain=false
+# laptop, after syncing data/bundle/ back: promote both seam files
+cp rubisco/data/bundle/{substitution_gamma.json,priming.json} rubisco/source-data/fitness-effects/
+# figure data for the three transitions -> viz/pathway-transition/data/rubisco-{c4,cam,c2}.json
+snakemake --cores 1 rubisco_pathway_transition
+```
+
+`substitution_gamma.json` holds γ for every record of the uncapped scoring corpus, in file order, and is joined to
+the corpus by line index. Its `_meta.corpus_sha256` identifies the corpus. View the figure at
+`viz/pathway-transition/index.html?dataset=rubisco-c4`; add `&panels=supp` for the supplementary panels (timing
+table, nonsyn/syn, priming).
+
+## Adaptation or relaxed constraint after a C4 origin?
+
+γ only says *which* substitution fixes, given that one fixes, so a flat γ around the pivot cannot separate
+adaptation from relaxed constraint. The model is unconditioned: its γ depends on the parent sequence alone, and just
+after an origin rbcL still has a C3 sequence. So γ cannot register the new selective environment.
+`scripts/selection_shift.py` instead treats the model's landscape as the C3 null. The model's training objective is
+a mutation-selection softmax over every single-nt candidate, with logit log μ + log φ(κℓ), and synonymous
+candidates anchor the neutral rate. The script asks how C4 lineages depart from that null, against matched C3
+placebos.
+
+Codons hit twice on a branch are dropped, and terminal branches have their end codons masked. μ is the model's own
+MuHead spectrum (`scripts/dump_mu.py`).
+
+Branch length matters for which parts use which branches:
+- **Shape** uses only branches with ≤10 substitutions (the training cap), where the parent's landscape can be held
+  fixed.
+- **Rate and the convergent-state tests** also keep the long branches. Much of the early post-origin change sits on
+  long branches: Poaceae C4 internal branches with >10 substitutions have nonsyn/syn 0.91, against 0.41 for C3.
+- **Short branches run the other way:** on them, C4 and CAM lineages have *lower* nonsyn/syn than their C3
+  relatives in the same family.
+
+Every rate is therefore reported on short branches and on all branches. It is also reported against two controls:
+the matched placebo pool, and the C3 internal branches of each origin's own family. The family control matters
+because the largest C4 grass clades have no C3 node of matching size in their family.
+
+1. **Shape (the Kimura-curve comparison).** Conditional on each branch's nonsynonymous count, a nonsynonymous
+   candidate c fixes with probability ∝ μ_c·g(γ_c), where g = (1−ε)·φ(kγ) + ε.
+   - The fit is per site class: (i) active site (residues within 10 Å of CABP in 8RUC, loop 6 and the C-terminal
+     tail) and (ii) the rest. A rate r_site for class (i) is also fitted.
+   - k < 1 flattens the curve (weaker purifying selection), and ε is a flat floor.
+   - Lower Ne or linked selection would flatten both classes. Losing a specificity function would hit class (i).
+2. **Rate.** Under the reference landscape (fitted to C3 internal branches), the nonsynonymous/synonymous split of
+   each branch gives A: observed over expected nonsynonymous fixations, an ω\*. It is reported per window (pre,
+   x₀, post) and by synonymous time since the origin.
+3. **Convergent states, γ-free.** These states are taken out of parts 1–2. For each state, gains and losses are
+   counted per unit of neutral opportunity, Σ n_syn·μ(moves)/Σ μ(syn), so 1 = neutral.
+   - Adaptation predicts ω_gain > 1 and ω_loss < 1. Relaxed constraint predicts both near 1.
+   - Comparisons with placebos are state-standardized: observed events against the target's opportunity times
+     each state's placebo rate. Placebos rarely carry the convergent states, so a pooled ω_loss would compare
+     different state mixes.
+   - State sets are leave-one-origin-out and leave-one-family-out, plus the literature states on families they
+     were not derived from.
+   - A single-state MK-style split asks whether losses concentrate on terminal branches.
+
+Further checks:
+- an α decomposition (S vs non-S candidates);
+- a hitchhiking check (left-tail excess on branches that carry gains);
+- a heterotroph positive control (*Cuscuta*, holoparasitic Orobanchaceae, *Corallorhiza*, *Neottia nidus-avis*,
+  *Aneura mirabilis*);
+- per-family estimates and the spread across C3 families;
+- a placebo self-test;
+- a power simulation on the real C4 branches.
+
+Inference is C4 minus placebo, with the hierarchical bootstrap.
+
+```
+# where the candidate dump is (GPU host, or a laptop holding a synced data/bundle/), ~1 h CPU:
+snakemake --cores 1 rubisco_dump_mu rubisco_selection_shift --config retrain=false   # GPU-side chain
+cp rubisco/data/bundle/selection.json rubisco/source-data/fitness-effects/
+snakemake --cores 1 rubisco_pathway_transition        # embeds it; view with &panels=selection
+```

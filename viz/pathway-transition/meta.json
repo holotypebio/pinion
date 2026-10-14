@@ -1,0 +1,17 @@
+{
+  "datasets": [
+    {
+      "id": "rubisco-c2",
+      "label": "rbcL fitness effects around C3\u2192C3-C4 (C2) origins"
+    },
+    {
+      "id": "rubisco-c4",
+      "label": "rbcL fitness effects around C3\u2192C4 origins"
+    },
+    {
+      "id": "rubisco-cam",
+      "label": "rbcL fitness effects around C3\u2192CAM origins"
+    }
+  ],
+  "default": "rubisco-c4"
+}

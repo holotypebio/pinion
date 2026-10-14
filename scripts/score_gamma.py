@@ -24,10 +24,21 @@ Output ``branch_fitness.json``:
     {"<child_id>": {"branch_fitness": <sum gamma>, "n_subs": <records summed>}, ...}
 plus a ``_meta`` entry (kappa, totals, and the DFE calibration sanity numbers). Runs on a CUDA GPU host in
 the manifold env (imports manifold + torch); not laptop-runnable.
+
+Optional per-substitution outputs (off by default; used by the rubisco pathway-transition analysis):
+  * ``--records-out <substitution_gamma.json>``: ``{"_meta": {...}, "gamma": [...], "percentile": [...]}``, one
+    entry per corpus record in file order (join by line index; ``_meta.corpus_sha256`` is the sha256 of the
+    decompressed corpus). ``gamma`` is the observed candidate's gamma (0 for synonymous/nonsense records).
+    ``percentile`` is that gamma's mid-rank percentile among the parent's available nonsynonymous candidates
+    (null for synonymous/nonsense records), which removes background-specific shifts in the candidate DFE.
+  * ``--candidates-out <candidates.npz>``: every unique parent ORF's nonsynonymous candidate gammas (float16),
+    their 0-based residue index (int16) and variant amino acid (ASCII uint8), concatenated with ``offsets``;
+    ``pid``/``row`` map every corpus parent_id to its row. Large (a few hundred MB); keep it out of git.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 
@@ -40,19 +51,25 @@ from manifold.eval.card import group_map, load_model
 from manifold.losses.substitution import substitution_log_odds
 
 
-def _child_ids(corpus: str) -> list[str]:
-    """Read the per-record ``child_id`` in file order (the join key to Auspice ``node_id``)."""
-    out = []
+def _record_keys(corpus: str) -> tuple[list[str], list[str], str]:
+    """Read the per-record ``child_id`` and ``parent_id`` in file order (``child_id`` is the join key to Auspice
+    ``node_id``), plus the sha256 of the decompressed corpus lines."""
+    child, parent = [], []
+    h = hashlib.sha256()
     with open_text(corpus) as fh:
         for line in fh:
+            h.update(line.encode())
             line = line.strip()
             if line:
-                out.append(json.loads(line)["child_id"])
-    return out
+                rec = json.loads(line)
+                child.append(rec["child_id"])
+                parent.append(rec["parent_id"])
+    return child, parent, h.hexdigest()
 
 
 @torch.no_grad()
-def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source: str, esmc_name: str):
+def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source: str, esmc_name: str,
+          detail: bool = False):
     dev = "cuda" if torch.cuda.is_available() else "cpu"
 
     gm = group_map(corpus, group)
@@ -66,8 +83,9 @@ def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source
     kdfe = float(kappa_arr[gm[kgroup]])
     print(f"group_map={gm} n_groups={n_groups} kappa_group={kgroup} kappa={kdfe:.4f}", flush=True)
 
-    items = SubstitutionDataset(corpus, model.trunk, group_map=gm, split=None).items
-    child_ids = _child_ids(corpus)
+    ds = SubstitutionDataset(corpus, model.trunk, group_map=gm, split=None)
+    items = ds.items
+    child_ids, parent_ids, corpus_sha = _record_keys(corpus)
     if len(items) != len(child_ids):
         sys.exit(f"score_gamma: item/record count mismatch ({len(items)} items vs {len(child_ids)} records) "
                  f"- SubstitutionDataset is not 1:1 with the corpus; cannot join child_id by order.")
@@ -92,14 +110,28 @@ def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source
     # Aggregate observed-candidate gamma per branch (child_id).
     agg: dict[str, dict] = {}
     obs_nonsyn = []                                                # for the DFE calibration sanity check
+    rec_gamma, rec_pct = [], []                                    # per-record detail (detail=True only)
+    sorted_nonsyn: dict[str, np.ndarray] = {}                      # parent ORF -> sorted nonsyn candidate gammas
     for it, cid in zip(items, child_ids):
         o = int(it.observed)
-        g = float(gamma_by_parent[it.orf_dna][o])
+        gv = gamma_by_parent[it.orf_dna]
+        g = float(gv[o])
         e = agg.setdefault(cid, {"branch_fitness": 0.0, "n_subs": 0})
         e["branch_fitness"] += g
         e["n_subs"] += 1
-        if int(it.role[o]) == 0:
+        nonsyn = int(it.role[o]) == 0
+        if nonsyn:
             obs_nonsyn.append(g)
+        if detail:
+            pct = None
+            if nonsyn:
+                s = sorted_nonsyn.get(it.orf_dna)
+                if s is None:
+                    s = sorted_nonsyn[it.orf_dna] = np.sort(gv[np.asarray(it.role) == 0])
+                lo, hi = np.searchsorted(s, gv[o], "left"), np.searchsorted(s, gv[o], "right")
+                pct = round(float((lo + hi) / 2 / s.size), 5)              # mid-rank percentile
+            rec_gamma.append(round(g, 4) if nonsyn else 0)
+            rec_pct.append(pct)
 
     obs_nonsyn = np.asarray(obs_nonsyn)
     meta = {
@@ -110,7 +142,33 @@ def score(corpus: str, ckpt: str, *, group: str, bs: int, mu_head: str, z_source
         "observed_nonsyn_frac_pos": float((obs_nonsyn > 0).mean()) if obs_nonsyn.size else None,
     }
     print("calibration:", json.dumps(meta), flush=True)
-    return agg, meta
+    if not detail:
+        return agg, meta
+
+    records = {"_meta": {**meta, "corpus_sha256": corpus_sha}, "gamma": rec_gamma, "percentile": rec_pct}
+    # Per-parent nonsynonymous candidate gammas, one row per unique parent ORF; every parent_id maps to a row.
+    aa_lut = np.zeros(max(ds.aa_to_id.values()) + 1, dtype=np.uint8)   # token id -> ASCII amino-acid letter
+    for aa, tid in ds.aa_to_id.items():
+        if len(aa) == 1:
+            aa_lut[tid] = ord(aa)
+    row_of, offsets, cg, cp, cv = {}, [0], [], [], []
+    for it in uniq:
+        m = np.asarray(it.role) == 0
+        row_of[it.orf_dna] = len(row_of)
+        cg.append(gamma_by_parent[it.orf_dna][m].astype(np.float16))
+        cp.append(np.asarray(it.pos)[m].astype(np.int16))
+        cv.append(aa_lut[np.asarray(it.var_id)[m]])
+        offsets.append(offsets[-1] + int(m.sum()))
+    pid_row = {}
+    for it, pid in zip(items, parent_ids):
+        pid_row.setdefault(pid, row_of[it.orf_dna])
+    candidates = {
+        "offsets": np.asarray(offsets, dtype=np.int64), "gamma": np.concatenate(cg),
+        "pos": np.concatenate(cp), "var": np.concatenate(cv),
+        "pid": np.asarray(list(pid_row), dtype="U32"), "row": np.asarray(list(pid_row.values()), dtype=np.int32),
+        "kappa": np.float64(kdfe), "corpus_sha256": np.asarray(corpus_sha),
+    }
+    return agg, meta, records, candidates
 
 
 def main(argv: list[str]) -> int:
@@ -123,14 +181,28 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--z-source", default="none")
     ap.add_argument("--esmc-name", default="esmc_600m")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--records-out", help="per-record gamma + candidate percentile, corpus file order (JSON)")
+    ap.add_argument("--candidates-out", help="per-parent nonsyn candidate gammas (npz); requires --records-out")
     args = ap.parse_args(argv)
+    if args.candidates_out and not args.records_out:
+        ap.error("--candidates-out requires --records-out")
 
-    agg, meta = score(args.corpus, args.ckpt, group=args.group, bs=args.bs,
-                      mu_head=args.mu_head, z_source=args.z_source, esmc_name=args.esmc_name)
+    res = score(args.corpus, args.ckpt, group=args.group, bs=args.bs, mu_head=args.mu_head,
+                z_source=args.z_source, esmc_name=args.esmc_name, detail=bool(args.records_out))
+    agg, meta = res[0], res[1]
     out = {"_meta": meta, **agg}
     with open(args.out, "w") as fh:
         json.dump(out, fh)
     print(f"WROTE {args.out} ({len(agg)} branches)", flush=True)
+    if args.records_out:
+        records, candidates = res[2], res[3]
+        with open(args.records_out, "w") as fh:
+            json.dump(records, fh, separators=(",", ":"))
+        print(f"WROTE {args.records_out} ({len(records['gamma'])} records)", flush=True)
+        if args.candidates_out:
+            np.savez_compressed(args.candidates_out, **candidates)
+            print(f"WROTE {args.candidates_out} ({candidates['offsets'].size - 1} parents, "
+                  f"{candidates['gamma'].size} candidates)", flush=True)
     return 0
 
 
