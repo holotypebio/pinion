@@ -47,11 +47,47 @@ function zip(xs, ys) {
 const binsIn = (bins, [lo, hi]) => bins.filter((b) => b.x2 > lo && b.x1 < hi);
 const ptsIn = (pts, [lo, hi]) => pts.filter((d) => d.x >= lo && d.x <= hi);
 
+// Model-toggle transition: both variants are binned on an identical x-grid (build_fitness_effects_data.py
+// uses one shared γ grid), so toggling just slides every mark vertically to its new y. These tween only
+// the y values and hold x. Null-safe: a vertex null in the target ends null; one null in the source pops
+// straight to the target. A length mismatch (defensive — e.g. an old bundle) means no tween: snap to target.
+const TWEEN_MS = 340;
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+function lerpArr(A, B, t) {
+    if (!A || !B || A.length !== B.length) return B;
+    return B.map((w, i) => (w == null ? null : A[i] == null ? w : A[i] + (w - A[i]) * t));
+}
+function lerpBins(A, B, t) {
+    if (!A || !B || A.length !== B.length) return B;
+    return B.map((b, i) => ({ x1: b.x1, x2: b.x2, y: A[i].y + (b.y - A[i].y) * t }));
+}
+function lerpPanels(from, to, t) {
+    return {
+        infogain: { ...to.infogain,
+            series: to.infogain.series.map((s, i) => ({ ...s, bins: lerpBins(from.infogain.series[i]?.bins, s.bins, t) })) },
+        capture: { ...to.capture,
+            series: to.capture.series.map((s, i) => ({ ...s, y: lerpArr(from.capture.series[i]?.y, s.y, t) })) },
+        dfe: { ...to.dfe,
+            available: { ...to.dfe.available, bins: lerpBins(from.dfe.available.bins, to.dfe.available.bins, t) },
+            fixed: { ...to.dfe.fixed, bins: lerpBins(from.dfe.fixed.bins, to.dfe.fixed.bins, t) } },
+        propensity: { ...to.propensity,
+            ratio: lerpArr(from.propensity.ratio, to.propensity.ratio, t),
+            kimura: lerpArr(from.propensity.kimura, to.propensity.kimura, t) },
+    };
+}
+
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const axisFont = mode === "slide" ? "13px" : "12px";
     let panelHeight = opts.height ?? (mode === "slide" ? 300 : 260);
-    const P = data.panels;
+
+    // Model variants the figure can toggle between: the full contextual model (default) and, when present,
+    // the context-free site-specific additive baseline (rubisco/scripts/context_gain.py). Only `full` exists
+    // for datasets without a `contextFree` block (e.g. s9), so no toggle is shown there.
+    const VARIANTS = [{ key: "full", label: "context-dependent", panels: data.panels }];
+    if (data.contextFree) VARIANTS.push({ key: "contextFree", label: "context-free", panels: data.contextFree.panels });
+    let current = VARIANTS.some((v) => v.key === opts.model) ? opts.model : "full";
+    let P = VARIANTS.find((v) => v.key === current).panels;
     // γ window shared by panels C and D (the figure directive's xmin/xmax override the data's default view).
     const gammaDomain = (xdomain) => [
         typeof opts.xmin === "number" ? opts.xmin : xdomain[0],
@@ -80,10 +116,11 @@ export function render(container, data, opts = {}) {
     // (fig:s9-sweep) panels. Drawn first so the data marks sit on top.
     const axisFrame = () => [Plot.frame({ anchor: "left", stroke: INK }), Plot.frame({ anchor: "bottom", stroke: INK })];
 
-    // A panel cell: the panel letter at the left with the legend swatches right-aligned inline. The
-    // legend fills the remaining header width (flex: 1 1 0%), a definite size, so its swatches wrap
-    // right-aligned instead of overflowing on narrow widths. No panel title.
-    function cell(letter, legendEl, plotEl) {
+    // A panel cell: the panel letter at the left with the legend swatches right-aligned inline. `slot`
+    // holds the Plot SVG and is swapped in place — during the toggle transition the head/legend/axes stay
+    // put and only `slot` re-renders each frame. The legend fills the remaining header width (flex: 1 1 0%),
+    // a definite size, so its swatches wrap right-aligned instead of overflowing on narrow widths.
+    function cell(letter, legendEl) {
         const c = document.createElement("div");
         Object.assign(c.style, { minWidth: 0 });
         const head = document.createElement("div");
@@ -93,13 +130,21 @@ export function render(container, data, opts = {}) {
         lab.textContent = letter;
         Object.assign(lab.style, { fontWeight: "700", fontSize: "14px", color: INK, flex: "0 0 auto" });
         head.append(lab);
+        const slot = document.createElement("div");
+        slot.style.overflow = "visible";
+        c.append(head, slot);
+        setLegend(head, legendEl);
+        return { el: c, head, slot };
+    }
+
+    // Replace a head's legend (keeping the panel letter, its first child). Used when a toggle flips the
+    // legend to the target variant's means/medians at the start of the transition.
+    function setLegend(head, legendEl) {
+        while (head.children.length > 1) head.removeChild(head.lastChild);
         if (legendEl) {
             Object.assign(legendEl.style, { flex: "1 1 0%", minWidth: "0", justifyContent: "flex-end" });
             head.append(legendEl);
         }
-        plotEl.style.overflow = "visible";
-        c.append(head, plotEl);
-        return c;
     }
 
     function legend(series) {
@@ -109,27 +154,65 @@ export function render(container, data, opts = {}) {
         return buildLegend(scale, { orientation: "horizontal", fontSize: "11.5px", swatch: 10 });
     }
 
+    // A segmented control, pulled to the right above the panels, that tweens the model variant
+    // (context-dependent <-> context-free). Clicking animates every panel's marks vertically to the
+    // target; the button state and legends flip immediately (see animateTo).
+    const toggleBtns = [];
+    function styleToggle() {
+        for (const { key, btn } of toggleBtns) {
+            const on = key === current;
+            Object.assign(btn.style, { border: `1px solid ${on ? INK : "#cdd0d6"}`,
+                background: on ? INK : "#fff", color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
+        }
+    }
+    function modelToggle() {
+        toggleBtns.length = 0;
+        const bar = document.createElement("div");
+        Object.assign(bar.style, { display: "flex", alignItems: "center", justifyContent: "flex-end",
+            gap: "8px", margin: "0 2px 10px 2px", font: "inherit", fontSize: "12px" });
+        const lab = document.createElement("span");
+        lab.textContent = "Model:";
+        Object.assign(lab.style, { color: INK, fontWeight: "600" });
+        bar.append(lab);
+        for (const v of VARIANTS) {
+            const b = document.createElement("button");
+            b.textContent = v.label;
+            Object.assign(b.style, { font: "inherit", fontSize: "12px", padding: "3px 10px", cursor: "pointer",
+                borderRadius: "5px" });
+            b.onclick = () => animateTo(v.key);
+            toggleBtns.push({ key: v.key, btn: b });
+            bar.append(b);
+        }
+        styleToggle();
+        return bar;
+    }
+
+    // Each panel is split into a pure plot builder `plot(width, pan, ydom)` (reads only geometry, so it
+    // can be re-rendered every transition frame from an interpolated `pan`) and a `legend(pan)` builder
+    // (the mean/median labels, redrawn only when the variant changes). `ydom` is the shared y-domain
+    // (see unionYDomains) or undefined for Plot's auto scale.
+
     // --- A: per-fixation info-gain (step histograms) ---
-    function panelInfogain(width) {
-        const g = P.infogain;
+    function plotInfogain(width, pan, ydom) {
+        const g = pan.infogain;
         const marks = [...axisFrame(), Plot.ruleX([g.zero ?? 0], { stroke: INK, strokeWidth: 1.2 })];
         for (const s of g.series) {
-            marks.push(Plot.line(stepPoints(s.bins), { x: "x", y: "y", stroke: s.color, strokeWidth: 1.8,
-                clip: true }));
+            marks.push(Plot.line(stepPoints(s.bins), { x: "x", y: "y", stroke: s.color, strokeWidth: 1.8, clip: true }));
         }
-        const el = Plot.plot(base(width, {
+        return Plot.plot(base(width, {
             x: ax({ label: g.xlabel, domain: g.xdomain, grid: false }),
-            y: ax({ label: "Density", grid: true, labelAnchor: "center" }),
+            y: ax({ label: "Density", grid: true, labelAnchor: "center", ...(ydom ? { domain: ydom } : {}) }),
             marks,
         }));
-        const legSeries = g.series.map((s) => ({ ...s,
-            label: `${s.label}${s.mean != null ? ` (mean ${s.mean >= 0 ? "" : ""}${s.mean.toFixed(2)})` : ""}` }));
-        return cell("A", legend(legSeries), el);
+    }
+    function legendInfogain(pan) {
+        return legend(pan.infogain.series.map((s) => ({ ...s,
+            label: `${s.label}${s.mean != null ? ` (mean ${s.mean.toFixed(2)})` : ""}` })));
     }
 
     // --- B: capture curve ---
-    function panelCapture(width) {
-        const c = P.capture;
+    function plotCapture(width, pan) {
+        const c = pan.capture;
         const marks = [
             ...axisFrame(),
             Plot.line([{ x: 0, y: 0 }, { x: 1, y: 1 }], { x: "x", y: "y", stroke: MUTED, strokeDasharray: "2,3" }),
@@ -138,19 +221,21 @@ export function render(container, data, opts = {}) {
         for (const s of c.series) {
             marks.push(Plot.line(zip(c.q, s.y), { x: "x", y: "y", stroke: s.color, strokeWidth: 2.1 }));
         }
-        const el = Plot.plot(base(width, {
+        return Plot.plot(base(width, {
             x: ax({ label: c.xlabel, domain: [0, 1], grid: false }),
             y: ax({ label: c.ylabel, domain: [0, 1], grid: true, labelAnchor: "center" }),
             marks,
         }));
-        const legSeries = c.series.map((s) => ({ ...s,
-            label: `${s.label}${s.mark_capture != null ? ` (${Math.round(s.mark_capture * 100)}% @ ${Math.round(c.mark * 100)}%)` : ""}` }));
-        return cell("B", legend(legSeries), el);
+    }
+    function legendCapture(pan) {
+        const c = pan.capture;
+        return legend(c.series.map((s) => ({ ...s,
+            label: `${s.label}${s.mark_capture != null ? ` (${Math.round(s.mark_capture * 100)}% @ ${Math.round(c.mark * 100)}%)` : ""}` })));
     }
 
     // --- C: DFE (available filled vs fixed step) ---
-    function panelDfe(width) {
-        const d = P.dfe;
+    function plotDfe(width, pan, ydom) {
+        const d = pan.dfe;
         const dom = gammaDomain(d.xdomain);
         const marks = [
             ...axisFrame(),
@@ -160,23 +245,25 @@ export function render(container, data, opts = {}) {
                 clip: true }),
             Plot.ruleX(d.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
         ];
-        const el = Plot.plot(base(width, {
+        return Plot.plot(base(width, {
             x: ax({ label: d.xlabel, domain: dom, grid: false }),
-            y: ax({ label: "Density", grid: true, labelAnchor: "center" }),
+            y: ax({ label: "Density", grid: true, labelAnchor: "center", ...(ydom ? { domain: ydom } : {}) }),
             marks,
         }));
-        const legSeries = [
+    }
+    function legendDfe(pan) {
+        const d = pan.dfe;
+        return legend([
             { key: "fixed", color: d.fixed.color,
               label: `fixed${d.fixed.median != null ? ` (median ${d.fixed.median.toFixed(2)})` : ""}` },
             { key: "available", color: d.available.color,
               label: `available${d.available.median != null ? ` (median ${d.available.median.toFixed(2)})` : ""}` },
-        ];
-        return cell("C", legend(legSeries), el);
+        ]);
     }
 
     // --- D: fixation propensity vs Kimura (log y) ---
-    function panelPropensity(width) {
-        const p = P.propensity;
+    function plotPropensity(width, pan, ydom) {
+        const p = pan.propensity;
         // The empirical ratio is already null in bins without enough raw data (build_fitness_effects_data.py
         // gates it on per-bin fixed/available counts). Keep those nulls in the line's data so Plot interrupts
         // the line at sparse bins rather than bridging the noisy tails; the dots (and the log scale) take only
@@ -192,34 +279,102 @@ export function render(container, data, opts = {}) {
             Plot.line(ratioPts, { x: "x", y: "y", stroke: p.color, strokeWidth: 1.6 }),
             Plot.dot(ratioDots, { x: "x", y: "y", fill: p.color, r: 2.3 }),
         ];
-        const el = Plot.plot(base(width, {
+        return Plot.plot(base(width, {
             x: ax({ label: p.xlabel, domain: dom, grid: false }),
-            y: ax({ label: p.ylabel, type: "log", grid: true, labelAnchor: "center", tickFormat: "~f" }),
+            y: ax({ label: p.ylabel, type: "log", grid: true, labelAnchor: "center", tickFormat: "~f",
+                ...(ydom ? { domain: ydom } : {}) }),
             marks,
         }));
-        const legSeries = [
-            { key: "ratio", color: p.color, label: "fixed / available" },
-            { key: "kimura", color: p.kimuraColor, label: "Kimura φ(γ)" },
-        ];
-        return cell("D", legend(legSeries), el);
     }
+    function legendPropensity(pan) {
+        return legend([
+            { key: "ratio", color: pan.propensity.color, label: "fixed / available" },
+            { key: "kimura", color: pan.propensity.kimuraColor, label: "Kimura φ(γ)" },
+        ]);
+    }
+
+    const PANELS = [
+        { key: "infogain", letter: "A", plot: plotInfogain, legend: legendInfogain },
+        { key: "capture", letter: "B", plot: plotCapture, legend: legendCapture },
+        { key: "dfe", letter: "C", plot: plotDfe, legend: legendDfe },
+        { key: "propensity", letter: "D", plot: plotPropensity, legend: legendPropensity },
+    ];
+
+    // Fixed per-panel y-domains spanning BOTH variants, so a toggle slides the marks against a stable
+    // axis (pure vertical motion) rather than rescaling mid-transition. Only when there is something to
+    // toggle between; single-variant datasets (e.g. s9) keep Plot's auto y-scale, unchanged. Capture is
+    // always [0, 1]. Extents are taken over the in-window bins (the γ panels honour xmin/xmax).
+    function unionYDomains() {
+        if (VARIANTS.length < 2) return {};
+        const vp = VARIANTS.map((v) => v.panels);
+        let igMax = 0;
+        for (const pp of vp) for (const s of pp.infogain.series) for (const b of s.bins) if (b.y > igMax) igMax = b.y;
+        const ddom = gammaDomain(vp[0].dfe.xdomain);
+        let dMax = 0;
+        for (const pp of vp) {
+            for (const b of binsIn(pp.dfe.available.bins, ddom)) if (b.y > dMax) dMax = b.y;
+            for (const b of binsIn(pp.dfe.fixed.bins, ddom)) if (b.y > dMax) dMax = b.y;
+        }
+        const pdom = gammaDomain(vp[0].propensity.xdomain);
+        let pLo = Infinity, pHi = 0;
+        for (const pp of vp) {
+            const pts = [...ptsIn(zip(pp.propensity.g, pp.propensity.ratio), pdom),
+                         ...ptsIn(zip(pp.propensity.g, pp.propensity.kimura), pdom)];
+            for (const d of pts) if (d.y != null && d.y > 0) { if (d.y < pLo) pLo = d.y; if (d.y > pHi) pHi = d.y; }
+        }
+        return {
+            infogain: [0, igMax * 1.04 || 1],
+            dfe: [0, dMax * 1.04 || 1],
+            propensity: isFinite(pLo) && pHi > 0 ? [pLo / 1.6, pHi * 1.6] : undefined,
+        };
+    }
+    const YDOM = unionYDomains();
+
+    let slots = [];
+    let animToken = 0;
 
     function draw(totalWidth) {
         lastWidth = totalWidth;
+        animToken++;               // cancel any in-flight transition; a redraw settles on the current variant
         root.replaceChildren();
+        if (VARIANTS.length > 1) root.appendChild(modelToggle());
         const twoCol = totalWidth >= 2 * MIN_PANEL + GAP;
         const panelWidth = twoCol ? Math.floor((totalWidth - GAP) / 2) : Math.max(MIN_PANEL, Math.floor(totalWidth));
 
         const grid = document.createElement("div");
         Object.assign(grid.style, { display: "grid", gap: `${GAP}px`,
             gridTemplateColumns: twoCol ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", alignItems: "start" });
-        grid.append(
-            panelInfogain(panelWidth),
-            panelCapture(panelWidth),
-            panelDfe(panelWidth),
-            panelPropensity(panelWidth),
-        );
+
+        slots = PANELS.map((d) => {
+            const { el, head, slot } = cell(d.letter, d.legend(P));
+            slot.appendChild(d.plot(panelWidth, P, YDOM[d.key]));
+            grid.append(el);
+            return { d, head, slot, width: panelWidth };
+        });
         root.appendChild(grid);
+    }
+
+    // Tween every panel from the current variant to `toKey` by re-rendering the (small) Plot SVGs each
+    // frame with vertex-interpolated y against the shared y-axis. The chrome (toggle, legends, axes)
+    // stays put; the button state and legends flip immediately to the target.
+    function animateTo(toKey) {
+        if (toKey === current || !VARIANTS.some((v) => v.key === toKey)) return;
+        const from = P;
+        const to = VARIANTS.find((v) => v.key === toKey).panels;
+        current = toKey;
+        P = to;
+        styleToggle();
+        for (const sl of slots) setLegend(sl.head, sl.d.legend(to));
+        const token = ++animToken;
+        const t0 = performance.now();
+        const step = (now) => {
+            if (token !== animToken) return;        // superseded by another toggle or a redraw
+            const t = Math.min(1, (now - t0) / TWEEN_MS);
+            const fp = t >= 1 ? to : lerpPanels(from, to, easeInOut(t));
+            for (const sl of slots) sl.slot.replaceChildren(sl.d.plot(sl.width, fp, YDOM[sl.d.key]));
+            if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
     }
 
     draw(measureWidth());

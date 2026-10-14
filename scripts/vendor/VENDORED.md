@@ -1,5 +1,28 @@
 # Vendored reconstruction scripts
 
+Two upstreams are vendored here. The reconstruction scripts come from the `substitutions` data-prep repo; the
+scoring primitives (`candidates.py`, `mu_head.py`) come from `manifold`. Keep them straight when re-vendoring.
+
+## From `manifold` (the scoring tool)
+
+**Verbatim copies** from `github.com/pegasus-research/manifold` at the ref pinned in `../../config.yaml`
+(`manifold.ref`, currently `65c6db7`), used by the laptop-side context-dependence analysis
+(`rubisco/scripts/context_gain.py`) so it reproduces the frozen model's candidate pools and mutation supply
+WITHOUT importing manifold or loading the ESM-C trunk:
+
+- **`candidates.py`** = `src/manifold/data/genetic_code.py` — `enumerate_nt_candidates` (the 3L single-nt moves
+  off a parent ORF, with `role` and `mu_type`), the standard code, and `MUT_ORDER`. Must stay byte-identical to
+  manifold's copy so the laptop candidate pools, observed index, role and mu_type match training exactly
+  (verified against the published corpus: observed index + role reproduce on every record).
+- **`mu_head.py`** = `src/manifold/models/mu_head.py` — the DNA-only `MuHead` (no ESM-C). Loaded with the
+  `mu_head.*` tensors from the trained checkpoint, its CPU forward reproduces the contextual mutation supply μ
+  = `exp(u − mean(u))` (validated to ~1e-4 against the GPU `dump_mu.py` output).
+
+If `manifold.ref` is bumped, re-check `git diff <old> <new> -- src/manifold/data/genetic_code.py
+src/manifold/models/mu_head.py` is empty before trusting these, and re-run `context_gain.py self-test`.
+
+## From the `substitutions` data-prep repo
+
 These three files are **verbatim copies** from the `substitutions` data-prep repo
 (`github.com/pegasus-research/substitutions`, `scripts/`), shared by every analysis here:
 

@@ -33,6 +33,22 @@ RUBISCO_EVAL_OUT = [p.replace("rubisco/source-data/fitness-effects/", "rubisco/d
 # and is upserted by build_fitness_effects_data.py, so no rule declares it (S9 stays the default).
 RUBISCO_FIG = "viz/fitness-effects/data/rubisco.json"
 
+# Context-dependence (Analysis 1): the site-specific additive baseline. context_gain.py writes the committed
+# analysis result (source-data/context/context_gain.json) and the figure's context-free variant bundle
+# (strat.additive.json + dfe.additive.json, alongside the frozen bundle in source-data/fitness-effects/). Like the
+# eval bundle these are a committed seam with no producing rule reading them; rubisco_context_gain writes the
+# gitignored data/context/ copies, promoted by hand. See rubisco/README.md.
+RUBISCO_CONTEXT = "rubisco/source-data/context/context_gain.json"
+RUBISCO_ADDITIVE_BUNDLE = [
+    "rubisco/source-data/fitness-effects/strat.additive.json",
+    "rubisco/source-data/fitness-effects/dfe.additive.json",
+]
+RUBISCO_CONTEXT_OUT = [
+    "rubisco/data/context/context_gain.json",
+    "rubisco/data/context/strat.additive.json",
+    "rubisco/data/context/dfe.additive.json",
+]
+
 with open(RUBISCO["corpus_pin"]) as _rubisco_fh:
     _RUBISCO_PIN = yaml.safe_load(_rubisco_fh)
 RUBISCO_AWS_FLAG = "--no-sign-request" if RUBISCO.get("aws_no_sign_request") else ""
@@ -58,15 +74,21 @@ rule all_rubisco:
     """Laptop seam: build the rubisco figure data from the committed eval bundle (no GPU work)."""
     input:
         RUBISCO_SEAM,
+        RUBISCO_ADDITIVE_BUNDLE,
+        RUBISCO_CONTEXT,
         RUBISCO_FIG,
 
 
 rule rubisco_fitness_effects_data:
-    """Distill the committed bundle into viz/fitness-effects/data/rubisco.json (+ upsert the root meta.json)."""
+    """Distill the committed bundle into viz/fitness-effects/data/rubisco.json (+ upsert the root meta.json).
+
+    Passes the context-free additive baseline (strat.additive.json + dfe.additive.json) as a `contextFree`
+    variant, so the figure can toggle context-dependent <-> context-free (rubisco/scripts/context_gain.py)."""
     input:
         script="scripts/build_fitness_effects_data.py",
         dfe="rubisco/source-data/fitness-effects/dfe.json",
         strat="rubisco/source-data/fitness-effects/strat.json",
+        additive=RUBISCO_ADDITIVE_BUNDLE,
     output:
         RUBISCO_FIG,
     log:
@@ -76,8 +98,39 @@ rule rubisco_fitness_effects_data:
         set -euo pipefail
         mkdir -p logs/rubisco
         python scripts/build_fitness_effects_data.py --bundle rubisco/source-data/fitness-effects \
+            --additive-bundle rubisco/source-data/fitness-effects \
             --dataset rubisco --label "Rubisco large subunit (rbcL) substitution forecast" \
             --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+        """
+
+
+rule rubisco_context_gain:
+    """Fit the context-free site-specific additive baseline and compare its held-out prediction to the frozen
+    contextual model and a mutation-only (gamma=0) null (Analysis 1 of the context-dependence spec).
+
+    Laptop CPU, no GPU: the only model-derived input is the contextual mutation supply mu, computed from the
+    frozen model's DNA-only MuHead (vendored, no ESM-C trunk); the frozen model's held-out numbers are read from
+    the committed bundle (strat.json). Writes context_gain.json + strat.additive.json + dfe.additive.json to the
+    gitignored rubisco/data/context/; promote to the committed seam by hand (cp -> source-data/context/ and
+    source-data/fitness-effects/, then commit), exactly as the eval bundle is promoted."""
+    input:
+        script="rubisco/scripts/context_gain.py",
+        corpus=RUBISCO_CORPUS,
+        auspice=RUBISCO_AUSPICE,
+        weights=RUBISCO_WEIGHTS,
+        strat="rubisco/source-data/fitness-effects/strat.json",
+    output:
+        RUBISCO_CONTEXT_OUT,
+    log:
+        "logs/rubisco/context_gain.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/context_gain.py run \
+            --corpus {input.corpus} --auspice {input.auspice} --weights {input.weights} \
+            --full-bundle rubisco/source-data/fitness-effects \
+            --out-context rubisco/data/context --out-bundle rubisco/data/context 2>&1 | tee {log}
         """
 
 

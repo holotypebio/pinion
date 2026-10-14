@@ -16,6 +16,8 @@ source-data/              # VERSIONED
   corpus.pin.yaml         # S3 corpus + auspice tree (sha256 from upstream meta.json) + the narrow MLM corpus sha
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
+                          #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
+  context/                # committed context-dependence seam: context_gain.json (Analysis 1)
 data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
 ```
 
@@ -92,3 +94,35 @@ git add rubisco/source-data && git commit
 The fitness annotation works as for S9. It scores an uncapped per-branch corpus rebuilt from the tree by the
 vendored builder, so branches with more than `max_subs`=10 substitutions are scored too. It writes
 `branch_fitness` (Σγ on the incoming branch) and `cumulative_fitness` (root→node sum) on every non-root node.
+
+## Context dependence (Analysis 1)
+
+How much of the held-out next-substitution prediction comes from the sequence *background* rather than from
+fixed per-site preferences and the raw mutation supply? `scripts/context_gain.py` fits a context-free
+**site-specific additive baseline** `F_add(x)=Σ_i β_i(x_i)`, `γ_add(i:r→v)=β_i(v)−β_i(r)`, over the identical
+candidate pools with the identical contextual μ and Kimura φ as the frozen model, and reports the paired
+information gain `ΔI = I_full − I_add` (plus a shared mutation-only γ=0 null), with clade-bootstrap CIs and
+candidate-capture curves. See `../notes/2026-10-14-rubisco-context-dependence-spec.md`.
+
+This runs **on the laptop, no GPU**. The only model-derived input is the contextual mutation supply μ, computed
+from the frozen model's DNA-only `MuHead` (vendored at `scripts/vendor/mu_head.py`, no ESM-C trunk — validated
+to ~1e-4 against the GPU dump); the candidate enumeration is `scripts/vendor/candidates.py` and the per-parent
+residue→alignment-column map is rebuilt from the tree via the vendored `parent_orf_and_map`. The frozen
+contextual model's held-out numbers (the +2.40-nat anchor) are read straight from the committed
+`source-data/fitness-effects/strat.json`.
+
+```
+# fit + compare + emit the figure's context-free variant (writes to gitignored data/context/)
+snakemake --cores 1 rubisco_context_gain
+
+# promote the committed seam, then rebuild the figure (now toggles context-dependent <-> context-free)
+cp rubisco/data/context/context_gain.json rubisco/source-data/context/
+cp rubisco/data/context/{strat,dfe}.additive.json rubisco/source-data/fitness-effects/
+snakemake --cores 1 rubisco                   # -> viz/fitness-effects/data/rubisco.json with a `contextFree` variant
+git add rubisco/source-data && git commit
+```
+
+The figure gains a **Model** toggle (context-dependent ⟷ context-free); `context_gain.json` holds the fitted
+β, the chosen regularization (tuned on a clade-held-out validation split carved from train), the baseline
+table (mutation-only / additive / full nonsyn IG + capture@10%), ΔI with its CI, and per-pathway / per-clade
+strata.

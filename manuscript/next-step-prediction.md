@@ -240,12 +240,17 @@ Show that we're competitive with antiGen for this task
 
 ### Rubisco
 
+We repeat the analysis on the Rubisco large subunit (rbcL), co-training on realized substitutions across a Viridiplantae-wide rbcL phylogeny ([@fig:rubisco-fitness-effects]). The co-trained model recovers 2.40 nats of held-out nonsynonymous information gain and nominates the realized substitution within its top 10% of candidates for 83% of held-out nonsynonymous fixations ([@fig:rubisco-fitness-effects]A, B).
+
+We then ask how much of this prediction comes from the sequence *background* rather than from fixed per-site preferences and the raw mutation supply. We fit a context-free site-specific additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, with $\gamma_\mathrm{add}(i\!:\!r\!\to\!v) = \beta_i(v) - \beta_i(r)$, over the identical candidate pools, contextual mutation supply $\mu$ and Kimura fixation law as the frozen model, and compare the two through the figure's **Model** toggle. Fixed per-site preferences alone already carry most of the signal (1.72 nats; top-10% capture 79%), but removing context costs a paired $\Delta I = I_\mathrm{full} - I_\mathrm{add} = 0.68$ nats (95% CI $[0.40, 0.82]$ by clade bootstrap; $e^{\Delta I} \approx 2.0\times$): conditioning on the sequence background roughly doubles the per-event odds assigned to the realized nonsynonymous substitution. This gain is positive across photosynthetic pathways (C3, C4, CAM) and across the green-plant tree (mosses, ferns, lycophytes, gymnosperms and angiosperms). Context is most visible in the distribution of fitness effects: the median scaled coefficient $\gamma$ of realized fixations is $+4.6$ under the full model but collapses to $\approx 0$ under the additive baseline ([@fig:rubisco-fitness-effects]C), because without context the baseline cannot distinguish which of the available mutations were the ones actually favored.
+
 :::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco xmin=-10 xmax=20}
 **Rubisco large subunit (rbcL) substitution forecast.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
 (C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
 (D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
+A **Model** toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, which keeps per-site residue preferences and the identical mutation supply and fixation law but cannot let the sequence background reshape a site's score. The gap between the two is the extra predictive information context buys ($\Delta I = 0.68$ nats).
 :::
 
 # Methods

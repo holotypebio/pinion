@@ -61,10 +61,11 @@ def finite_or_none(a):
     return [None if not np.isfinite(v) else float(v) for v in a]
 
 
-def build(bundle_dir, dataset, min_count=10):
-    bundle = pathlib.Path(bundle_dir)
-    dfe = json.loads((bundle / "dfe.json").read_text())
-    strat = json.loads((bundle / "strat.json").read_text())
+def _panels(dfe, strat, min_count=10, shared_gamma_edges=None):
+    """Build the four figure panels from a (dfe, strat) pair — shared by the full contextual model and
+    the context-free additive baseline, so both variants are binned identically. When
+    ``shared_gamma_edges`` is given it is used for panels C/D instead of this pair's own range, so the
+    two variants land on one γ grid (identical x-structure, for the figure's toggle transition)."""
     rows = strat["rows"]
     kappa = dfe.get("kappa")
     group = strat.get("group") or dfe.get("kappa_group")
@@ -106,7 +107,7 @@ def build(bundle_dir, dataset, min_count=10):
     # --- C: DFE  available pool vs realized fixations on gamma = kappa*ell ---
     bg = np.asarray(dfe["background"], float)
     fg = np.asarray(dfe["foreground"], float)
-    dfe_edges = gamma_edges(bg, fg)                         # full γ range; xdomain is just the default view
+    dfe_edges = shared_gamma_edges if shared_gamma_edges is not None else gamma_edges(bg, fg)
     dfe_panel = {
         "xlabel": "Scaled selective coefficient γ", "xdomain": list(GAMMA_VIEW), "drift": [-1, 1],
         "available": {"label": "available", "color": AVAIL,
@@ -149,11 +150,32 @@ def build(bundle_dir, dataset, min_count=10):
         "g": finite_or_none(gctr), "ratio": finite_or_none(ratio), "kimura": finite_or_none(kimura),
     }
 
-    return {
-        "dataset": dataset, "group": group,
-        "kappa": (float(kappa) if kappa is not None else None),
-        "panels": {"infogain": infogain, "capture": capture, "dfe": dfe_panel, "propensity": propensity},
-    }
+    return ({"infogain": infogain, "capture": capture, "dfe": dfe_panel, "propensity": propensity},
+            (float(kappa) if kappa is not None else None), group)
+
+
+def build(bundle_dir, dataset, min_count=10, additive_dir=None):
+    bundle = pathlib.Path(bundle_dir)
+    dfe = json.loads((bundle / "dfe.json").read_text())
+    strat = json.loads((bundle / "strat.json").read_text())
+
+    # Optional context-free variant (the site-specific additive baseline): same panels, same binning, so
+    # the figure can toggle context-dependent <-> context-free. See rubisco/scripts/context_gain.py.
+    a_dfe = a_strat = shared = None
+    if additive_dir:
+        adir = pathlib.Path(additive_dir)
+        a_dfe = json.loads((adir / "dfe.additive.json").read_text())
+        a_strat = json.loads((adir / "strat.additive.json").read_text())
+        # Bin the γ panels (C, D) on ONE grid spanning BOTH variants, so the full and context-free marks
+        # share x-structure in every panel and the figure can morph them vertex-for-vertex on toggle.
+        shared = gamma_edges(dfe["background"], dfe["foreground"], a_dfe["background"], a_dfe["foreground"])
+
+    panels, kappa, group = _panels(dfe, strat, min_count, shared)
+    out = {"dataset": dataset, "group": group, "kappa": kappa, "panels": panels}
+    if additive_dir:
+        a_panels, a_kappa, _ = _panels(a_dfe, a_strat, min_count, shared)
+        out["contextFree"] = {"kappa": a_kappa, "panels": a_panels}
+    return out
 
 
 def upsert_meta(meta_path, dataset, label):
@@ -179,6 +201,9 @@ def main():
     ap.add_argument("--dataset", default="s9", help="output id (data/<dataset>.json) and meta entry")
     ap.add_argument("--label", default=None, help="human label for the meta dataset entry")
     ap.add_argument("--out-dir", default="viz/fitness-effects/data")
+    ap.add_argument("--additive-bundle", default=None,
+                    help="optional dir with strat.additive.json + dfe.additive.json (the context-free "
+                         "additive baseline); adds a `contextFree` variant the figure can toggle to")
     ap.add_argument("--propensity-min-count", type=int, default=10,
                     help="panel D: draw the empirical fixed/available ratio only in bins with this many "
                          "raw fixed AND available substitutions (gates out the noisy low/high-γ tails)")
@@ -186,14 +211,19 @@ def main():
 
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
-    data = build(args.bundle, args.dataset, args.propensity_min_count)
+    data = build(args.bundle, args.dataset, args.propensity_min_count, args.additive_bundle)
     (outdir / f"{args.dataset}.json").write_text(json.dumps(data, separators=(",", ":")))
     label = args.label or data.get("group") or args.dataset
     upsert_meta(outdir.parent / "meta.json", args.dataset, label)
 
     ig = data["panels"]["infogain"]["series"]
-    print(f"wrote {outdir}/{args.dataset}.json  kappa={data['kappa']:.3f} "
-          f"ig_all(n={ig[0]['n']},μ={ig[0]['mean']:+.2f}) ig_ns(n={ig[1]['n']},μ={ig[1]['mean']:+.2f})")
+    kappa_s = f"{data['kappa']:.3f}" if data.get("kappa") is not None else "n/a"
+    print(f"wrote {outdir}/{args.dataset}.json  kappa={kappa_s} "
+          f"full ig_all(n={ig[0]['n']},μ={ig[0]['mean']:+.2f}) ig_ns(n={ig[1]['n']},μ={ig[1]['mean']:+.2f})")
+    if "contextFree" in data:
+        cig = data["contextFree"]["panels"]["infogain"]["series"]
+        print(f"  +contextFree ig_all(μ={cig[0]['mean']:+.2f}) ig_ns(μ={cig[1]['mean']:+.2f})"
+              f"  ->  ΔI_ns={ig[1]['mean'] - cig[1]['mean']:+.2f} nats")
     print(f"upserted {outdir.parent}/meta.json  label={label!r}")
 
 
