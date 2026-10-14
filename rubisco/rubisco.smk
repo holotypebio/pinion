@@ -69,6 +69,16 @@ RUBISCO_BRANCH_FITNESS_OUT = "rubisco/data/bundle/branch_fitness.json"
 RUBISCO_BRANCH_FITNESS = "rubisco/source-data/fitness-effects/branch_fitness.json"
 RUBISCO_AUSPICE_OUT = "rubisco/data/auspice/rbcL.fitness.auspice.json"
 
+# Preference-profile embedding (Analysis 2): a GPU dump of every node's per-site 20-AA log-probs (logp.npz,
+# gitignored, ~1.8 GB) -> laptop PCA/UMAP of the within-site-centered preference profiles + accessible
+# positive-selection counts -> preference_embedding.json -> pushed onto the fitness tree as PC1/PC2/UMAP/count
+# node attrs (Auspice scatterplot). preference_embedding.json is the committed seam (promoted by hand from
+# rubisco/data/context/, like the eval bundle); logp.npz and the annotated tree stay gitignored in data/.
+RUBISCO_LOGP = "rubisco/data/bundle/logp.npz"
+RUBISCO_EMBEDDING = "rubisco/source-data/context/preference_embedding.json"
+RUBISCO_EMBEDDING_OUT = "rubisco/data/context/preference_embedding.json"
+RUBISCO_EMBED_AUSPICE_OUT = "rubisco/data/auspice/rbcL.embedding.auspice.json"
+
 
 rule all_rubisco:
     """Laptop seam: build the rubisco figure data from the committed eval bundle (no GPU work)."""
@@ -419,3 +429,82 @@ rule rubisco_auspice_fitness:
     """Convenience target: the annotated rbcL tree (fetch + annotate; scoring/seam done out of band)."""
     input:
         RUBISCO_AUSPICE_OUT,
+
+
+# ---- Preference-profile embedding (Analysis 2) ------------------------------------------------
+
+rule rubisco_dump_logp:
+    """GPU host only: forward the frozen model over EVERY tree node and dump its per-site 20-AA log-probs ->
+    logp.npz (~1.8 GB, gitignored). The raw material for the preference-profile embedding. Deduped forward by
+    ORF-aa string; alignment columns kept per node. Runs in the manifold env (imports manifold + torch)."""
+    input:
+        weights=RUBISCO_WEIGHTS,
+        auspice=RUBISCO_AUSPICE,
+        corpus=RUBISCO_CORPUS,
+        script="scripts/dump_logp.py",
+    output:
+        RUBISCO_LOGP,
+    params:
+        group=RUBISCO_GROUP,
+    log:
+        "logs/rubisco/dump_logp.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/bundle
+        python scripts/dump_logp.py \
+            --auspice {input.auspice} --ckpt {input.weights} --corpus {input.corpus} \
+            --group {params.group} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_preference_profiles:
+    """Embed each node's mutational-preference profile (PCA then UMAP of the within-site-centered 20-AA effects
+    over confident sites) and count its nucleotide-accessible positively-selected swaps (full model vs the
+    additive baseline). Laptop/CPU: reads the GPU logp.npz dump + the committed additive beta/kappa
+    (context_gain.json) + the tree (clade for lineage-balanced PCA sampling). Writes preference_embedding.json to
+    gitignored rubisco/data/context/; promote to the committed seam by hand (cp -> source-data/context/)."""
+    input:
+        script="rubisco/scripts/preference_profiles.py",
+        dump=RUBISCO_LOGP,
+        context_gain=RUBISCO_CONTEXT,
+        auspice=RUBISCO_AUSPICE,
+    output:
+        RUBISCO_EMBEDDING_OUT,
+    log:
+        "logs/rubisco/preference_profiles.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/preference_profiles.py run \
+            --dump {input.dump} --context-gain {input.context_gain} --auspice {input.auspice} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_annotate_auspice_embedding:
+    """Push PC1/PC2/UMAP + the accessible positive-selection counts onto the fitness-annotated rbcL tree (flat
+    per-node join on node_id), so Auspice's scatterplot layout can embed the tree in preference space (x=PC1,
+    y=PC2). Reads the committed embedding seam; chained after rubisco_annotate_auspice. Laptop-runnable."""
+    input:
+        script="scripts/annotate_auspice_embedding.py",
+        auspice=RUBISCO_AUSPICE_OUT,
+        embedding=RUBISCO_EMBEDDING,
+    output:
+        RUBISCO_EMBED_AUSPICE_OUT,
+    log:
+        "logs/rubisco/annotate_auspice_embedding.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/auspice
+        python scripts/annotate_auspice_embedding.py \
+            --auspice {input.auspice} --embedding {input.embedding} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_auspice_embedding:
+    """Convenience target: the rbcL tree annotated with both cumulative fitness and the preference embedding."""
+    input:
+        RUBISCO_EMBED_AUSPICE_OUT,

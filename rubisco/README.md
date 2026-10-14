@@ -17,7 +17,8 @@ source-data/              # VERSIONED
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
-  context/                # committed context-dependence seam: context_gain.json (Analysis 1)
+  context/                # committed context-dependence seam: context_gain.json (Analysis 1) +
+                          #   preference_embedding.json (Analysis 2: per-node PCA/UMAP + positive-selection counts)
 data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
 ```
 
@@ -126,3 +127,38 @@ The figure gains a **Model** toggle (context-dependent ⟷ context-free); `conte
 β, the chosen regularization (tuned on a clade-held-out validation split carved from train), the baseline
 table (mutation-only / additive / full nonsyn IG + capture@10%), ΔI with its CI, and per-pathway / per-clade
 strata.
+
+## Preference-profile embedding (Analysis 2)
+
+How do the model's mutational preferences shift across the phylogeny? For **every** tree node (reconstructed
+ancestors AND tips) we score the frozen model's full per-site 20-amino-acid landscape, embed those per-node
+preference profiles with PCA → UMAP, and push the coordinates onto the fitness-annotated Auspice tree so it can
+be viewed **embedded in preference space** (Auspice scatterplot, x=PC1 y=PC2, colored by pathway/clade). While
+scoring, we also count each node's nucleotide-accessible **positively-selected** swaps (γ>0, and γ>1 beyond the
+drift band) for the full model vs the context-free additive baseline — the "variable set" vs "fixed set".
+
+The per-node feature is the within-site-centered scaled effect γ̃_{i,v} = κ(logp_i(v) − mean_a logp_i(a)) over
+the confidently-aligned sites × 20 AA (mean-centered across nodes, no variance scaling). PCA (loadings +
+explained variance) is fit on a lineage-balanced subsample and all nodes are projected; UMAP runs on the
+retained PCs. See `../notes/2026-10-14-rubisco-context-dependence-spec.md` §2.
+
+This needs **one GPU pass** (the per-node forward); everything after is laptop/CPU.
+
+```
+# GPU host (manifold env): forward every node -> per-site 20-AA log-probs (logp.npz, ~1.8 GB, gitignored)
+snakemake --cores 1 rubisco_dump_logp          # or run scripts/dump_logp.py directly
+
+# laptop: sync logp.npz back to rubisco/data/bundle/, then embed (PCA/UMAP) + positive-selection counts
+snakemake --cores 1 rubisco_preference_profiles   # -> gitignored rubisco/data/context/preference_embedding.json
+
+# promote the committed seam, then push PC1/PC2/UMAP/counts onto the fitness Auspice tree
+cp rubisco/data/context/preference_embedding.json rubisco/source-data/context/
+snakemake --cores 1 rubisco_auspice_embedding     # -> rubisco/data/auspice/rbcL.embedding.auspice.json
+git add rubisco/source-data && git commit
+```
+
+Load `rbcL.embedding.auspice.json` in auspice.us, choose the **scatter** layout, set x=PC1 / y=PC2, and color by
+`pathway` or `clade`; the tree's branches draw ancestor→descendant trajectories through preference space. The
+committed seam `preference_embedding.json` holds each node's PC1/PC2/UMAP coordinates, the accessible
+positive-selection counts, and the PCA explained-variance / confident-site / sampling / seed metadata. The raw
+`logp.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`.

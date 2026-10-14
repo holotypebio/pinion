@@ -11,3 +11,8 @@ numpy
 # read/write the .zst corpus. Only this rule needs them; the rest of the laptop flow does not.
 biopython
 zstandard
+# For the rubisco preference-profile embedding (rubisco/scripts/preference_profiles.py, Analysis 2):
+# scikit-learn = randomized PCA (loadings + explained variance) over the ~475×20 per-node feature; umap-learn
+# = UMAP on the retained PCs. Only that rule needs them; it consumes the GPU logp.npz dump.
+scikit-learn
+umap-learn
