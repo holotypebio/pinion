@@ -35,7 +35,7 @@ train:
   out_dir: data/runs                        # train outputs stay in the gitignored data/ tree
   batch_size: 16
 
-  steps: 10000                              # ~1 epoch: 155,656 train / batch 16 = 9,729 steps/epoch -> 1.03 epochs.
+  steps: 10000                              # ~1 epoch: 155,173 train / batch 16 = 9,698 steps/epoch -> 1.03 epochs.
                                             # Kept at S9's 10,000 so the cosine schedule and the 500-step card-eval
                                             # cadence match (card evals fire only on multiples of card_eval_steps,
                                             # and select_ckpt needs one at the saved step).

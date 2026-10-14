@@ -29,15 +29,17 @@ alignment columns.
 
 - **One analysis, no pooling.** The fetched corpus is used as-is. Its records already carry the single group
   `rubisco-nt-full-rbcL` (one κ), so there is no pool/relabel step and no broad atlas rehearsal.
-- **Inputs:** 166,091 records (155,656 train / 10,435 test; 63,789 nonsynonymous) from a 54,220-tip tree
-  (62,318 before `max_per_parent=4` tip dereplication; 90,698 nodes). The tree is rooted upstream
+- **Inputs:** 166,006 records (155,173 train / 10,833 test; 63,693 nonsynonymous) from a 53,934-tip tree
+  (61,193 before `max_per_parent=4` tip dereplication; 91,638 nodes). The tree is rooted upstream
   (Chlorophyta/Streptophyta), so there is no reroot or outlier pruning.
-- **Steps:** one epoch is 9,729 steps at batch 16. The recipe keeps S9's 10,000 (= 1.03 epochs), so the cosine
+- **Steps:** one epoch is 9,698 steps at batch 16. The recipe keeps S9's 10,000 (= 1.03 epochs), so the cosine
   schedule and the 500-step card-eval cadence match. Card evals fire only on multiples of `card_eval_steps`, and
   `select_ckpt` needs one at the saved step.
 - **Sequence length:** rbcL is ~475 aa vs S9's ~130, so training costs several times more per step.
-- **Upstream build:** data-prep commit `ecc1dc0` was **dirty** (`defaults/rubisco.yaml` was uncommitted
-  upstream when the S3 data was built; see `corpus.pin.yaml`).
+- **Upstream build:** the tree comes from the curated build in the `rubisco` repo (reviewed exclusions, IQ-TREE
+  inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The corpus is
+  substitutions commit `3f153eb` (clean). This is pin tag `-v2`; v1 (commit `ecc1dc0`, built dirty, tree of
+  2026-10-11) is superseded and remains in the S3 version history.
 - **Weights publishing:** under `retrain=true`, `rubisco_model_weights` only exports the selected checkpoint's
   `model.safetensors` locally. Recording its sha256 in `model.pin.yaml` and uploading it to
   `s3://pegasus-model-weights/next-step-prediction/rubisco/` is a separate rule, `rubisco_publish_weights`, run

@@ -10,5 +10,5 @@
 assets:
   rubisco:
     s3: "s3://pegasus-model-weights/next-step-prediction/rubisco/model.safetensors"
-    sha256: "7e52de355510c14a8f726765a901d590fdb1859bba858e3327587c6b00240faf"
+    sha256: "8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63"
     bytes: 2302559972
