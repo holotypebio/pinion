@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="925" viewBox="0 0 1800 925">
+<style>
+  /* --- swap these two stacks to match the manuscript's figure fonts --- */
+  .mono { font-family: "IBM Plex Mono","Roboto Mono","SF Mono",ui-monospace,"DejaVu Sans Mono",monospace; }
+  .sans { font-family: "Inter","Source Sans 3","Helvetica Neue",Helvetica,Arial,sans-serif; }
+</style>
+<defs>
+<marker id="agray" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse"><path d="M0.6,0.9 L9,5 L0.6,9.1 Z" fill="#898781"/></marker>
+<marker id="ablue" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse"><path d="M0.6,0.9 L9,5 L0.6,9.1 Z" fill="#3471ae"/></marker>
+<marker id="afaint" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse"><path d="M0.6,0.9 L9,5 L0.6,9.1 Z" fill="#b4b2ac"/></marker>
+</defs>
+<rect width="1800" height="925" fill="#ffffff"/>
+<text x="56.0" y="46.0" class="sans" font-size="19" fill="#0b0b0b" font-weight="700">A</text>
+<text x="82.0" y="46.0" class="sans" font-size="16" fill="#52514e" font-weight="500">The task — which single-nucleotide change fixes next?</text>
+<line x1="56.0" y1="192.5" x2="56.0" y2="264.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="56.0" y1="192.5" x2="80.0" y2="192.5" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="56.0" y1="264.0" x2="234.0" y2="264.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="80.0" y1="159.5" x2="80.0" y2="225.5" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="80.0" y1="159.5" x2="140.0" y2="159.5" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="80.0" y1="225.5" x2="108.0" y2="225.5" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="140.0" y1="143.0" x2="140.0" y2="176.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="140.0" y1="176.0" x2="236.0" y2="176.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="132.0" x2="170.0" y2="154.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="132.0" x2="226.0" y2="132.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="154.0" x2="206.0" y2="154.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="108.0" y1="209.0" x2="108.0" y2="242.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="108.0" y1="242.0" x2="200.0" y2="242.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="198.0" x2="170.0" y2="220.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="198.0" x2="218.0" y2="198.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<line x1="170.0" y1="220.0" x2="232.0" y2="220.0" stroke="#bfbdb8" stroke-width="1.5" stroke-linecap="butt"/>
+<circle cx="226.0" cy="132.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="206.0" cy="154.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="236.0" cy="176.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="218.0" cy="198.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="232.0" cy="220.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="200.0" cy="242.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<circle cx="234.0" cy="264.0" r="2.6" fill="#bfbdb8" stroke="#bfbdb8" stroke-width="0"/>
+<line x1="108.0" y1="209.0" x2="170.0" y2="209.0" stroke="#dc2100" stroke-width="2.8" stroke-linecap="butt"/>
+<text x="139.0" y="199.0" class="mono" font-size="13" fill="#dc2100" text-anchor="middle"><tspan font-style="italic">m</tspan></text>
+<circle cx="108.0" cy="209.0" r="4.8" fill="#3471ae" stroke="#3471ae" stroke-width="1.4"/>
+<circle cx="170.0" cy="209.0" r="4.8" fill="#fff" stroke="#dc2100" stroke-width="1.9"/>
+<text x="98.0" y="214.0" class="mono" font-size="15" fill="#3471ae" text-anchor="end"><tspan font-style="italic">x</tspan></text>
+<text x="56.0" y="322.0" class="mono" font-size="12" fill="#52514e">an observed parent → child transition,</text>
+<text x="56.0" y="340.0" class="mono" font-size="12" fill="#52514e">from a reconstructed phylogeny or a</text>
+<text x="56.0" y="358.0" class="mono" font-size="12" fill="#52514e">simulated trajectory</text>
+<path d="M276.0,206.0 L348.0,206.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<rect x="392.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="409.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">A</text>
+<rect x="432.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="449.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">K</text>
+<rect x="472.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="489.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">L</text>
+<rect x="512.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#e1eaf3" stroke="#3471ae" stroke-width="1.6"/>
+<text x="529.0" y="183.0" class="mono" font-size="16" fill="#3471ae" text-anchor="middle" font-weight="600">Y</text>
+<rect x="552.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="569.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">G</text>
+<rect x="592.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="609.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">T</text>
+<rect x="632.0" y="160.0" width="34.0" height="34.0" rx="5" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="649.0" y="183.0" class="mono" font-size="16" fill="#0b0b0b" text-anchor="middle" font-weight="600">D</text>
+<text x="376.0" y="183.0" class="mono" font-size="16" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="682.0" y="183.0" class="mono" font-size="16" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<rect x="392.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="403.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="415.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="432.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="443.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="455.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="472.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="483.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="495.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="512.0" y="212.0" width="34.0" height="30.0" rx="4" fill="#f2f6fb" stroke="#3471ae" stroke-width="1.5"/>
+<text x="519.0" y="232.0" class="mono" font-size="12.5" fill="#3471ae" text-anchor="middle" font-weight="600">T</text>
+<text x="529.0" y="232.0" class="mono" font-size="12.5" fill="#3471ae" text-anchor="middle" font-weight="600">A</text>
+<text x="539.0" y="232.0" class="mono" font-size="12.5" fill="#3471ae" text-anchor="middle" font-weight="600">T</text>
+<rect x="552.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="563.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="575.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="592.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="603.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="615.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="632.0" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="643.8" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<rect x="655.6" y="212.0" width="10.2" height="30.0" rx="2.5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.9"/>
+<text x="376.0" y="232.0" class="mono" font-size="16" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="682.0" y="232.0" class="mono" font-size="16" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<line x1="529.0" y1="194.0" x2="529.0" y2="212.0" stroke="#99b7d6" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="529.0" y="260.0" class="mono" font-size="12" fill="#3471ae" text-anchor="middle">site <tspan font-style="italic">i</tspan></text>
+<text x="529.0" y="322.0" class="mono" font-size="12" fill="#52514e" text-anchor="middle">parent  <tspan font-style="italic">x</tspan>  — the protein and the</text>
+<text x="529.0" y="340.0" class="mono" font-size="12" fill="#52514e" text-anchor="middle">coding sequence it is read from</text>
+<path d="M547.0,212.0 L852.0,129.0 L852.0,283.0 L547.0,242.0 Z" fill="#f2f6fb" stroke="none" opacity="0.8"/>
+<line x1="547.0" y1="212.0" x2="852.0" y2="129.0" stroke="#99b7d6" stroke-width="0.9" stroke-linecap="round" opacity="0.65"/>
+<line x1="547.0" y1="242.0" x2="852.0" y2="283.0" stroke="#99b7d6" stroke-width="0.9" stroke-linecap="round" opacity="0.65"/>
+<text x="840.0" y="158.0" class="mono" font-size="11" fill="#a9a7a1" text-anchor="end">nt 1</text>
+<rect x="852.0" y="129.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="865.0" y="158.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">A</text>
+<text x="875.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">A</text>
+<text x="885.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="902.0" y="158.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="920.0" y="158.0" class="mono" font-size="13.5" fill="#0b0b0b" font-weight="600">N</text>
+<rect x="964.0" y="129.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="977.0" y="158.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">C</text>
+<text x="987.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">A</text>
+<text x="997.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="1014.0" y="158.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1032.0" y="158.0" class="mono" font-size="13.5" fill="#0b0b0b" font-weight="600">H</text>
+<rect x="1076.0" y="129.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="1089.0" y="158.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">G</text>
+<text x="1099.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">A</text>
+<text x="1109.0" y="158.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="1126.0" y="158.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1144.0" y="158.0" class="mono" font-size="13.5" fill="#0b0b0b" font-weight="600">D</text>
+<text x="840.0" y="212.0" class="mono" font-size="11" fill="#a9a7a1" text-anchor="end">nt 2</text>
+<rect x="852.0" y="183.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="865.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="875.0" y="212.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">C</text>
+<text x="885.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="902.0" y="212.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="920.0" y="212.0" class="mono" font-size="13.5" fill="#0b0b0b" font-weight="600">S</text>
+<rect x="964.0" y="183.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="977.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="987.0" y="212.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">G</text>
+<text x="997.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="1014.0" y="212.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1032.0" y="212.0" class="mono" font-size="13.5" fill="#0b0b0b" font-weight="600">C</text>
+<rect x="1076.0" y="183.0" width="104.0" height="46.0" rx="5" fill="#faded9" stroke="#dc2100" stroke-width="1.8"/>
+<text x="1089.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="1099.0" y="212.0" class="mono" font-size="13.5" fill="#dc2100" font-weight="600">T</text>
+<text x="1109.0" y="212.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="1126.0" y="212.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1144.0" y="212.0" class="mono" font-size="13.5" fill="#dc2100" font-weight="600">F</text>
+<text x="840.0" y="266.0" class="mono" font-size="11" fill="#a9a7a1" text-anchor="end">nt 3</text>
+<rect x="852.0" y="237.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#d7d5d0" stroke-width="1.0" stroke-dasharray="3 3"/>
+<text x="865.0" y="266.0" class="mono" font-size="13.5" fill="#a9a7a1" font-weight="400">T</text>
+<text x="875.0" y="266.0" class="mono" font-size="13.5" fill="#a9a7a1" font-weight="400">A</text>
+<text x="885.0" y="266.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">A</text>
+<text x="902.0" y="266.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="920.0" y="266.0" class="mono" font-size="11.5" fill="#a9a7a1" font-weight="500">stop</text>
+<rect x="964.0" y="237.0" width="104.0" height="46.0" rx="5" fill="#f1efe8" stroke="#ddd9ce" stroke-width="1.1"/>
+<text x="977.0" y="266.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">T</text>
+<text x="987.0" y="266.0" class="mono" font-size="13.5" fill="#52514e" font-weight="400">A</text>
+<text x="997.0" y="266.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">C</text>
+<text x="1014.0" y="266.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1032.0" y="266.0" class="mono" font-size="13.5" fill="#52514e" font-weight="500">Y</text>
+<rect x="1076.0" y="237.0" width="104.0" height="46.0" rx="5" fill="#fff" stroke="#d7d5d0" stroke-width="1.0" stroke-dasharray="3 3"/>
+<text x="1089.0" y="266.0" class="mono" font-size="13.5" fill="#a9a7a1" font-weight="400">T</text>
+<text x="1099.0" y="266.0" class="mono" font-size="13.5" fill="#a9a7a1" font-weight="400">A</text>
+<text x="1109.0" y="266.0" class="mono" font-size="13.5" fill="#3471ae" font-weight="600">G</text>
+<text x="1126.0" y="266.0" class="mono" font-size="12" fill="#a9a7a1">→</text>
+<text x="1144.0" y="266.0" class="mono" font-size="11.5" fill="#a9a7a1" font-weight="500">stop</text>
+<text x="852.0" y="113.0" class="mono" font-size="12" fill="#52514e">all nine single-nucleotide neighbors of that codon</text>
+<path d="M1200.0,206.0 L1234.0,206.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<text x="1264.0" y="158.0" class="mono" font-size="21" fill="#3471ae" font-weight="600">3 × L candidates</text>
+<text x="1264.0" y="182.0" class="mono" font-size="12" fill="#52514e">three alternatives at each of the L nucleotide sites</text>
+<rect x="1264.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1273.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1282.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1291.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1300.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1309.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1318.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1327.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1336.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1345.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1354.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1363.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1372.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1381.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1390.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1399.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1408.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1417.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1426.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1435.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1444.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1453.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1462.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1471.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1480.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1489.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1498.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1507.0" y="198.0" width="4" height="26" rx="1.6" fill="#dc2100" stroke="#dc2100" stroke-width="1.2"/>
+<rect x="1516.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1525.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1534.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1543.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1552.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1561.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1570.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1579.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1588.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1597.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1606.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1615.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1624.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1633.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1642.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<rect x="1651.0" y="201.0" width="4" height="20" rx="1.6" fill="#f1efe8" stroke="#ddd9ce" stroke-width="0.8"/>
+<text x="1666.0" y="216.0" class="mono" font-size="15" fill="#a9a7a1">⋯</text>
+<line x1="1509.0" y1="228.0" x2="1509.0" y2="238.0" stroke="#dc2100" stroke-width="1.2" stroke-linecap="round"/>
+<text x="1509.0" y="254.0" class="mono" font-size="12" fill="#dc2100" text-anchor="middle"><tspan font-style="italic">m</tspan>* — the substitution that actually occurred</text>
+<text x="1264.0" y="322.0" class="mono" font-size="12" fill="#52514e">The model places a probability distribution P(<tspan font-style="italic">m</tspan>) over every</text>
+<text x="1264.0" y="340.0" class="mono" font-size="12" fill="#52514e">candidate, and is scored by the probability it gives to <tspan fill="#dc2100"><tspan font-style="italic">m</tspan>*</tspan>.</text>
+<rect x="852.0" y="368.0" width="13.0" height="13.0" rx="3" fill="#fff" stroke="#cfd8e2" stroke-width="1.1"/>
+<text x="872.0" y="378.0" class="mono" font-size="11.5" fill="#898781">nonsynonymous — scored by the model</text>
+<rect x="1143.5" y="368.0" width="13.0" height="13.0" rx="3" fill="#f1efe8" stroke="#ddd9ce" stroke-width="1.1"/>
+<text x="1163.5" y="378.0" class="mono" font-size="11.5" fill="#898781">synonymous — effect fixed at γ = 0</text>
+<rect x="1428.1" y="368.0" width="13.0" height="13.0" rx="3" fill="#fff" stroke="#d7d5d0" stroke-width="1.0" stroke-dasharray="2.5 2.5"/>
+<text x="1448.1" y="378.0" class="mono" font-size="11.5" fill="#898781">stop codon</text>
+<rect x="1547.1" y="368.0" width="13.0" height="13.0" rx="3" fill="#faded9" stroke="#dc2100" stroke-width="1.6"/>
+<text x="1567.1" y="378.0" class="mono" font-size="11.5" fill="#898781">realized substitution m*</text>
+<line x1="56.0" y1="404.0" x2="1744.0" y2="404.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round"/>
+<text x="56.0" y="446.0" class="sans" font-size="19" fill="#0b0b0b" font-weight="700">B</text>
+<text x="82.0" y="446.0" class="sans" font-size="16" fill="#52514e" font-weight="500">The model — one encoder, two objectives</text>
+<text x="92.0" y="494.0" class="mono" font-size="12.5" fill="#52514e" font-weight="600">sequence corpus</text>
+<text x="92.0" y="512.0" class="mono" font-size="11.5" fill="#898781">ESMC Atlas, or sequences from the protein itself</text>
+<rect x="102.0" y="524.0" width="390.0" height="52.0" rx="7" fill="#fcfcfb" stroke="#dedcd8" stroke-width="0.9"/>
+<rect x="97.0" y="529.0" width="390.0" height="52.0" rx="7" fill="#fcfcfb" stroke="#dedcd8" stroke-width="0.9"/>
+<rect x="92.0" y="534.0" width="390.0" height="52.0" rx="7" fill="#fff" stroke="#d7d5d0" stroke-width="1.1"/>
+<rect x="164.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="180.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">A</text>
+<rect x="201.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="217.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">K</text>
+<rect x="238.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="254.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">L</text>
+<rect x="275.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#f1efe8" stroke="#b9b3a2" stroke-width="1.5"/>
+<text x="291.0" y="567.0" class="mono" font-size="15" fill="#6b6454" text-anchor="middle" font-weight="600">?</text>
+<rect x="312.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="328.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">G</text>
+<rect x="349.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="365.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">T</text>
+<rect x="386.0" y="544.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="402.0" y="567.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">D</text>
+<text x="150.0" y="567.0" class="mono" font-size="15" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="431.0" y="567.0" class="mono" font-size="15" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="104.0" y="567.0" class="mono" font-size="16" fill="#52514e"><tspan font-style="italic">ã</tspan></text>
+<text x="92.0" y="610.0" class="mono" font-size="12" fill="#52514e">one site masked, reconstructed from its background</text>
+<text x="92.0" y="734.0" class="mono" font-size="12.5" fill="#3471ae" font-weight="600">observed transitions</text>
+<text x="92.0" y="752.0" class="mono" font-size="11.5" fill="#898781">each parent and the substitution it took   (from A)</text>
+<rect x="92.0" y="774.0" width="390.0" height="52.0" rx="7" fill="#fff" stroke="#3471ae" stroke-width="1.4"/>
+<rect x="164.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="180.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">A</text>
+<rect x="201.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="217.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">K</text>
+<rect x="238.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="254.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">L</text>
+<rect x="275.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#e1eaf3" stroke="#3471ae" stroke-width="1.5"/>
+<text x="291.0" y="807.0" class="mono" font-size="15" fill="#3471ae" text-anchor="middle" font-weight="600">Y</text>
+<rect x="312.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="328.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">G</text>
+<rect x="349.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="365.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">T</text>
+<rect x="386.0" y="784.0" width="32.0" height="32.0" rx="4" fill="#fcfcfb" stroke="#d7d5d0" stroke-width="1.0"/>
+<text x="402.0" y="807.0" class="mono" font-size="15" fill="#0b0b0b" text-anchor="middle" font-weight="600">D</text>
+<text x="150.0" y="807.0" class="mono" font-size="15" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="431.0" y="807.0" class="mono" font-size="15" fill="#a9a7a1" text-anchor="middle">⋯</text>
+<text x="104.0" y="807.0" class="mono" font-size="16" fill="#3471ae"><tspan font-style="italic">x</tspan></text>
+<text x="92.0" y="850.0" class="mono" font-size="12" fill="#52514e">nothing masked — the whole parent stays visible</text>
+<rect x="532.0" y="508.0" width="200.0" height="344.0" rx="10" fill="#fcfcfb" stroke="#c9c7c2" stroke-width="1.3"/>
+<line x1="550.0" y1="534.0" x2="714.0" y2="534.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="584.0" x2="714.0" y2="584.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="634.0" x2="714.0" y2="634.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="684.0" x2="714.0" y2="684.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="734.0" x2="714.0" y2="734.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="784.0" x2="714.0" y2="784.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<line x1="550.0" y1="834.0" x2="714.0" y2="834.0" stroke="#dedcd8" stroke-width="1.0" stroke-linecap="round" opacity="0.8"/>
+<rect x="545" y="630" width="174" height="100" rx="7" fill="#fff"/>
+<text x="632.0" y="658.0" class="mono" font-size="15" fill="#52514e" text-anchor="middle" font-weight="600">protein</text>
+<text x="632.0" y="680.0" class="mono" font-size="15" fill="#52514e" text-anchor="middle" font-weight="600">language model</text>
+<text x="632.0" y="704.0" class="mono" font-size="13" fill="#898781" text-anchor="middle">e.g. ESMC 600M  ·  θ</text>
+<text x="632.0" y="874.0" class="mono" font-size="12" fill="#898781" text-anchor="middle">shared weights</text>
+<path d="M496.0,560.0 L524.0,560.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<path d="M496.0,800.0 L524.0,800.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+<path d="M740.0,560.0 L776.0,560.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<text x="796.0" y="537.0" class="mono" font-size="14" fill="#0b0b0b" font-weight="600">Y</text>
+<rect x="816.0" y="522.0" width="118.0" height="20.0" rx="4" fill="#e1eaf3" stroke="#3471ae" stroke-width="1.1"/>
+<text x="796.0" y="565.0" class="mono" font-size="14" fill="#0b0b0b" font-weight="600">I</text>
+<rect x="816.0" y="550.0" width="61.4" height="20.0" rx="4" fill="#e1eaf3" stroke="#3471ae" stroke-width="1.1"/>
+<text x="796.0" y="593.0" class="mono" font-size="14" fill="#0b0b0b" font-weight="600">D</text>
+<rect x="816.0" y="578.0" width="27.1" height="20.0" rx="4" fill="#e1eaf3" stroke="#3471ae" stroke-width="1.1"/>
+<text x="790.0" y="608.0" class="mono" font-size="12.5" fill="#52514e">p(<tspan font-style="italic">a</tspan><tspan baseline-shift="sub" font-size="0.68em">i</tspan> | <tspan font-style="italic">ã</tspan>)   masked conditionals</text>
+<path d="M740.0,800.0 L776.0,800.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+<text x="790.0" y="684.0" class="mono" font-size="12.5" fill="#52514e">one unmasked pass scores every site</text>
+<text x="790.0" y="702.0" class="mono" font-size="12" fill="#52514e">ℓ(<tspan font-style="italic">m</tspan>) = log p<tspan baseline-shift="sub" font-size="0.68em">θ</tspan>(<tspan font-style="italic">v</tspan> | <tspan font-style="italic">x</tspan>) − log p<tspan baseline-shift="sub" font-size="0.68em">θ</tspan>(<tspan font-style="italic">r</tspan> | <tspan font-style="italic">x</tspan>)</text>
+<text x="790.0" y="720.0" class="mono" font-size="11.5" fill="#898781">wildtype-marginal log-odds</text>
+<line x1="916.0" y1="726.5" x2="916.0" y2="869.5" stroke="#d7d5d0" stroke-width="1.0" stroke-linecap="round"/>
+<text x="846.0" y="747.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">Y</text>
+<circle cx="916.0" cy="742.5" r="3.4" fill="#3471ae" stroke="#3471ae" stroke-width="1"/>
+<text x="926.0" y="746.5" class="mono" font-size="11" fill="#898781">reference <tspan font-style="italic">r</tspan></text>
+<text x="846.0" y="766.5" class="mono" font-size="13" fill="#dc2100" text-anchor="end" font-weight="600">F</text>
+<rect x="916.0" y="755.5" width="26.3" height="13.0" rx="3" fill="#faded9" stroke="#dc2100" stroke-width="1.3"/>
+<text x="950.3" y="765.5" class="mono" font-size="11" fill="#dc2100"><tspan font-style="italic">m</tspan>*</text>
+<text x="846.0" y="785.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">C</text>
+<rect x="916.0" y="774.5" width="6.8" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="846.0" y="804.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">S</text>
+<rect x="911.9" y="793.5" width="4.1" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="846.0" y="823.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">N</text>
+<rect x="899.4" y="812.5" width="16.6" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="846.0" y="842.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">H</text>
+<rect x="882.7" y="831.5" width="33.3" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="846.0" y="861.5" class="mono" font-size="13" fill="#0b0b0b" text-anchor="end" font-weight="600">D</text>
+<rect x="866.1" y="850.5" width="49.9" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="916.0" y="888.0" class="mono" font-size="11" fill="#898781" text-anchor="middle">0</text>
+<text x="962.0" y="888.0" class="mono" font-size="13" fill="#52514e" text-anchor="middle">ℓ</text>
+<path d="M1016.0,800.0 L1068.0,800.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+<line x1="1084.0" y1="870.0" x2="1263.0" y2="870.0" stroke="#d7d5d0" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="1084.0" y1="874.0" x2="1084.0" y2="722.0" stroke="#d7d5d0" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="1084.0" y1="838.2" x2="1263.0" y2="838.2" stroke="#c8c6c1" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="4 3"/>
+<text x="1092.0" y="831.2" class="mono" font-size="10.5" fill="#898781">neutral φ = 1</text>
+<path d="M1090.0,868.9 L1091.8,868.8 L1093.7,868.7 L1095.5,868.6 L1097.3,868.5 L1099.2,868.4 L1101.0,868.3 L1102.8,868.1 L1104.7,868.0 L1106.5,867.8 L1108.3,867.6 L1110.2,867.4 L1112.0,867.2 L1113.8,867.0 L1115.7,866.8 L1117.5,866.5 L1119.3,866.3 L1121.2,866.0 L1123.0,865.7 L1124.8,865.3 L1126.7,865.0 L1128.5,864.6 L1130.3,864.2 L1132.2,863.8 L1134.0,863.4 L1135.8,862.9 L1137.7,862.4 L1139.5,861.8 L1141.3,861.3 L1143.2,860.7 L1145.0,860.0 L1146.8,859.4 L1148.7,858.7 L1150.5,857.9 L1152.3,857.1 L1154.2,856.3 L1156.0,855.4 L1157.8,854.5 L1159.7,853.5 L1161.5,852.5 L1163.3,851.5 L1165.2,850.4 L1167.0,849.2 L1168.8,848.0 L1170.7,846.8 L1172.5,845.5 L1174.3,844.1 L1176.2,842.7 L1178.0,841.3 L1179.8,839.7 L1181.7,838.2 L1183.5,836.6 L1185.3,834.9 L1187.2,833.2 L1189.0,831.4 L1190.8,829.6 L1192.7,827.7 L1194.5,825.8 L1196.3,823.8 L1198.2,821.7 L1200.0,819.7 L1201.8,817.5 L1203.7,815.4 L1205.5,813.1 L1207.3,810.9 L1209.2,808.6 L1211.0,806.2 L1212.8,803.8 L1214.7,801.4 L1216.5,798.9 L1218.3,796.4 L1220.2,793.9 L1222.0,791.3 L1223.8,788.7 L1225.7,786.0 L1227.5,783.3 L1229.3,780.6 L1231.2,777.9 L1233.0,775.1 L1234.8,772.4 L1236.7,769.5 L1238.5,766.7 L1240.3,763.9 L1242.2,761.0 L1244.0,758.1 L1245.8,755.2 L1247.7,752.2 L1249.5,749.3 L1251.3,746.3 L1253.2,743.3 L1255.0,740.4" fill="none" stroke="#3471ae" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1216.5" cy="798.9" r="4.3" fill="#dc2100" stroke="#dc2100" stroke-width="1.4"/>
+<circle cx="1190.8" cy="829.6" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<circle cx="1181.7" cy="838.2" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<circle cx="1176.2" cy="842.7" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<circle cx="1159.7" cy="853.5" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<circle cx="1137.7" cy="862.4" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<circle cx="1115.7" cy="866.8" r="3.3" fill="#f1efe8" stroke="#3471ae" stroke-width="1.3"/>
+<text x="1084.0" y="716.0" class="mono" font-size="12" fill="#52514e">Kimura fixation weight φ</text>
+<text x="1094.0" y="746.0" class="mono" font-size="11" fill="#898781">φ(γ) = γ / (1 − e<tspan baseline-shift="super" font-size="0.68em">−γ</tspan>)</text>
+<text x="1172.5" y="888.0" class="mono" font-size="13" fill="#52514e" text-anchor="middle">γ = κ ℓ</text>
+<path d="M1285.0,800.0 L1333.0,800.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+<text x="1309.0" y="788.0" class="mono" font-size="11.5" fill="#52514e" text-anchor="middle">normalize</text>
+<rect x="1353.0" y="736.5" width="95.0" height="13.0" rx="3" fill="#faded9" stroke="#dc2100" stroke-width="1.4"/>
+<text x="1456.0" y="747.5" class="mono" font-size="11.5" fill="#dc2100" font-weight="600"><tspan font-style="italic">m</tspan>*</text>
+<rect x="1353.0" y="755.5" width="54.0" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<rect x="1353.0" y="774.5" width="42.5" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="1415.0" y="785.5" class="mono" font-size="10" fill="#898781">synonymous</text>
+<rect x="1353.0" y="793.5" width="36.5" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<rect x="1353.0" y="812.5" width="22.0" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<rect x="1353.0" y="831.5" width="10.2" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<rect x="1353.0" y="850.5" width="4.3" height="13.0" rx="3" fill="#eef1f4" stroke="#c2cad3" stroke-width="1.0"/>
+<text x="1353.0" y="888.0" class="mono" font-size="13" fill="#52514e">P(<tspan font-style="italic">m</tspan>)</text>
+<rect x="1300.0" y="493.0" width="444.0" height="134.0" rx="10" fill="#f2f6fb" stroke="#cddbea" stroke-width="1.2"/>
+<text x="1322.0" y="521.0" class="mono" font-size="12.5" fill="#3471ae" font-weight="600">co-training objective</text>
+<text x="1322.0" y="557.0" class="mono" font-size="17.5" fill="#0b0b0b">L = (1 − λ) L<tspan baseline-shift="sub" font-size="0.68em">MLM</tspan> + λ L<tspan baseline-shift="sub" font-size="0.68em">subst</tspan></text>
+<text x="1322.0" y="587.0" class="mono" font-size="11.5" fill="#52514e">λ = 0   pure masked language modeling</text>
+<text x="1322.0" y="605.0" class="mono" font-size="11.5" fill="#52514e">λ = 1   pure substitution training</text>
+<text x="1060.0" y="565.0" class="mono" font-size="13.5" fill="#52514e">L<tspan baseline-shift="sub" font-size="0.68em">MLM</tspan> = − log p<tspan baseline-shift="sub" font-size="0.68em">θ</tspan>(<tspan font-style="italic">a</tspan><tspan baseline-shift="sub" font-size="0.68em">i</tspan> | <tspan font-style="italic">ã</tspan>)</text>
+<path d="M1016.0,560.0 L1050.0,560.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<path d="M1250.0,560.0 L1292.0,560.0" fill="none" stroke="#898781" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#agray)"/>
+<text x="1540.0" y="805.0" class="mono" font-size="13.5" fill="#3471ae">L<tspan baseline-shift="sub" font-size="0.68em">subst</tspan> = − log P<tspan baseline-shift="sub" font-size="0.68em">θ,κ</tspan>(<tspan font-style="italic">m</tspan> | <tspan font-style="italic">x</tspan>)</text>
+<path d="M1496.0,800.0 L1530.0,800.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+<path d="M1628.0,784.0 L1628.0,637.0" fill="none" stroke="#3471ae" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ablue)"/>
+</svg>

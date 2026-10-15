@@ -235,8 +235,8 @@ Across every arm the held-out median $\gamma$ stays negative (D, H, L) even wher
 
 ### Fast evolving proteins and positive selection
 
-Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense
-Show that we're competitive with antiGen for this task
+_Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
+_Show that we're competitive with antiGen for this task._
 
 ### Rubisco
 
