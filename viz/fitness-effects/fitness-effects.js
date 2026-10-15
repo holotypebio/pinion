@@ -195,11 +195,14 @@ export function render(container, data, opts = {}) {
 
     // A segmented control, pulled to the right above the panels, that tweens the model variant
     // (context-dependent <-> context-free). Clicking animates every panel's marks vertically to the
-    // target; the button state and legends flip immediately (see animateTo).
+    // target; the button state and legends flip immediately (see animateTo). `role=radiogroup` on the bar
+    // (cf. metrics.js) is correct a11y and the hook press uses to strip the whole bar, label included,
+    // from the static (PDF/LaTeX) export.
     const toggleBtns = [];
     function styleToggle() {
         for (const { key, btn } of toggleBtns) {
             const on = key === current;
+            btn.setAttribute("aria-checked", on ? "true" : "false");
             Object.assign(btn.style, { border: `1px solid ${on ? INK : "#cdd0d6"}`,
                 background: on ? INK : "#fff", color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
         }
@@ -207,6 +210,8 @@ export function render(container, data, opts = {}) {
     function modelToggle() {
         toggleBtns.length = 0;
         const bar = document.createElement("div");
+        bar.setAttribute("role", "radiogroup");
+        bar.setAttribute("aria-label", "Model");
         Object.assign(bar.style, { display: "flex", alignItems: "center", justifyContent: "flex-end",
             gap: "8px", margin: "0 2px 10px 2px", font: "inherit", fontSize: "12px" });
         const lab = document.createElement("span");
@@ -215,6 +220,8 @@ export function render(container, data, opts = {}) {
         bar.append(lab);
         for (const v of VARIANTS) {
             const b = document.createElement("button");
+            b.type = "button";
+            b.setAttribute("role", "radio");
             b.textContent = v.label;
             Object.assign(b.style, { font: "inherit", fontSize: "12px", padding: "3px 10px", cursor: "pointer",
                 borderRadius: "5px" });
