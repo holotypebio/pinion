@@ -94,7 +94,7 @@ def _f(x, nd=6):
 
 
 # ----------------------------------------------------------------------------------------------------
-# the contextual mutation supply mu: the frozen model's DNA-only MuHead, on CPU
+# the contextual mutation supply mu: the frozen model's DNA-only MuHead, on the laptop (MPS, else CPU)
 # ----------------------------------------------------------------------------------------------------
 
 def load_mu_head(weights_path: str):
@@ -117,13 +117,31 @@ def load_mu_head(weights_path: str):
     return head, kappa
 
 
-def compute_mu(head, orfs: dict[str, str], bs: int = 256) -> dict[str, np.ndarray]:
+def torch_device():
+    """Device for the MuHead forward: CUDA if present, else the Apple-silicon GPU (MPS), else CPU."""
+    import torch
+
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    elif torch.backends.mps.is_available():
+        return torch.device("mps")
+    else:
+        return torch.device("cpu")
+
+
+def compute_mu(head, orfs: dict[str, str], bs: int = 16, device=None) -> dict[str, np.ndarray]:
     """Per-parent mutation spectrum w = exp(u - mean(u)) (12-vector, MUT_ORDER), keyed by parent id.
 
     ``orfs`` maps parent id -> ungapped ORF nucleotides. Matches KappaReadout.mu_from_spectrum; a candidate's
-    mu is then ``w[mu_type]``."""
+    mu is then ``w[mu_type]``. Runs on ``device`` (default ``torch_device()``); results come back on the CPU.
+
+    Keep ``bs`` small: the attention scores are materialized (bs x heads x L^2 at L ~1,425 nt), so memory is
+    linear in bs (~2.6 GB CPU / ~4 GB MPS at 16, ~9 / ~13 GB at 64); bs=256 swapped a 32 GB laptop to a halt.
+    16 is also the fastest on MPS (~100 ORF/s vs ~34 CPU; agreement ~1e-6 relative)."""
     import torch
 
+    dev = device if device is not None else torch_device()
+    head = head.to(dev)
     pids = list(orfs)
     out: dict[str, np.ndarray] = {}
     with torch.no_grad():
@@ -136,7 +154,7 @@ def compute_mu(head, orfs: dict[str, str], bs: int = 256) -> dict[str, np.ndarra
                 x = torch.tensor([DNA_MAP.get(c, DNA_PAD) for c in orfs[p]], dtype=torch.long)
                 ids[b, :x.numel()] = x
                 mask[b, :x.numel()] = x != DNA_PAD
-            u = head(ids, mask).float()
+            u = head(ids.to(dev), mask.to(dev)).float().cpu()
             w = (u - u.mean(-1, keepdim=True)).exp().numpy()
             for p, row in zip(chunk, w):
                 out[p] = row.astype(np.float64)
@@ -512,7 +530,7 @@ def run(args):
     res2col, child_meta = walk_tree(auspice)
     print(f"  parents with maps={len(res2col)}  children with metadata={len(child_meta)}", flush=True)
 
-    print("computing contextual mu (MuHead, CPU) ...", flush=True)
+    print(f"computing contextual mu (MuHead, {torch_device().type}) ...", flush=True)
     import io, zstandard
     orfs = {}
     dctx = zstandard.ZstdDecompressor()

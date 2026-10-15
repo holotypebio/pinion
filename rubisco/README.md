@@ -18,7 +18,9 @@ source-data/              # VERSIONED
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
   context/                # committed context-dependence seam: context_gain.json (Analysis 1) +
-                          #   preference_embedding.json (Analysis 2: per-node PCA/UMAP + positive-selection counts)
+                          #   preference_embedding.json (Analysis 2: per-node PCA/UMAP + positive-selection counts) +
+                          #   c4_convergence.json (C3->C4 landscape convergence) +
+                          #   effect_shifts.json, effect_shifts.branches.tsv (Analysis 3: branch effect shifts)
 data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
 ```
 
@@ -162,3 +164,85 @@ Load `rbcL.embedding.auspice.json` in auspice.us, choose the **scatter** layout,
 committed seam `preference_embedding.json` holds each node's PC1/PC2/UMAP coordinates, the accessible
 positive-selection counts, and the PCA explained-variance / confident-site / sampling / seed metadata. The raw
 `logp.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`.
+
+## Substitutions that reshape other sites' effects (Analysis 3)
+
+Which substitutions reshape *other* sites' effects, and do those reshapings predict later evolution? An additive
+landscape predicts that a substitution at site j leaves every other site's effects unchanged. For each branch p→c,
+`scripts/effect_shifts.py` measures the shift Δγ = γ_c − γ_p at the confident columns whose residue did not change
+(the same 475 as Analysis 2). See `../notes/2026-10-14-rubisco-context-dependence-spec.md` §3.
+
+- **A: branch effect shifts.**
+  - The RMS shift and the count of reshaped sites (max |Δγ| > 1) on every branch, as an endpoint comparison.
+  - Single-amino-acid branches add accessible-candidate RMS, sign flips beyond the drift band, rank change,
+    reconstruction-confidence flags (tip concordance at j, branch support) and the share of the shift at
+    sequence-local and 3D-contact sites.
+  - 3D distances are minimum heavy-atom distances in spinach Rubisco **8RUC** (L8S8), indexed by alignment column.
+  - Two nulls: a permuted-substitution null, and, for recurrent identities, distance-matched pairs.
+- **B: frozen vs updated backgrounds.** Each of Analysis 1's held-out nonsynonymous events is rescored on its own
+  candidate pool. The descendant's preferences at the unchanged sites are swapped for an ancestor's, k AA
+  substitutions up. The loss ΔI_bg(k) comes with these controls:
+  - a nested event set;
+  - a curve restricted to held-out-clade ancestors;
+  - a temperature recalibration fit on train events;
+  - the spec-literal all-frozen contrast;
+  - proximity strata.
+- **C: later evolution.** Every later AA change in a single-AA branch's subtree is scored under the child's
+  (updated) vs the parent's (frozen) preferences.
+- **D: cases.** Prespecified heatmap cases, never selected on outcomes.
+
+Everything runs **on the laptop, no GPU**: the logp dump from Analysis 2 already scores every node, and μ comes
+from the vendored MuHead as in Analysis 1. 8RUC is fetched once from RCSB and pinned in `corpus.pin.yaml`
+(`structure_8ruc`, trust-on-first-use). `structure_distances.py` fails unless the structure matches the spinach
+tip's residues.
+
+```
+# 8RUC fetch + distances, then the analysis (writes gitignored rubisco/data/context/effect_shifts.*)
+snakemake --cores 1 rubisco_effect_shifts
+
+# promote the committed seam, then rebuild the context figure and the annotated tree
+cp rubisco/data/context/effect_shifts.{json,branches.tsv} rubisco/source-data/context/
+snakemake --cores 1 rubisco                       # -> viz/context-dependence/data/rubisco.json (+ fitness-effects)
+snakemake --cores 1 rubisco_auspice_embedding     # adds shift_rms / n_reshaped colorings to the embedding tree
+git add rubisco/source-data && git commit
+```
+
+`effect_shifts.branches.tsv` is the single-AA branch table. `effect_shifts.json` holds:
+- the distribution summaries;
+- the distance decay;
+- the recurrent identities;
+- the lag curve;
+- later evolution;
+- the cases;
+- each branch's shift (`nodes`), for the Auspice annotation.
+
+### C3→C4 landscape convergence
+
+Do independent C3→C4 origins converge in their fitness landscapes? `scripts/c4_convergence.py` takes each node's
+full selective-effect profile (the 475 confident sites × 20 AA, all sites; convergent substitutions count) and, per
+origin, its shift from the last non-C4 ancestor to the origin's internal C4 nodes. Origins follow the pathway-transition
+rules (parent C3 or C3–C4, pathway confidence ≥ 0.9 at both, ≥ 2 C4 tips). Each origin's shift is compared with the
+mean shift of the *other* families' origins (cosine), against matched non-nested pure-C3 placebo branches, with a
+hierarchical (family → origin) bootstrap. Also reported: cross-family pairwise cosines, node-to-node landscape
+distances (descendants vs ancestors), the same alignment at unchanged sites only, and the sites carrying the shared
+shift. Laptop/CPU, about a minute:
+
+```
+snakemake --cores 4 rubisco_c4_convergence
+cp rubisco/data/context/c4_convergence.json rubisco/source-data/context/
+```
+
+### The context figure
+
+`viz/context-dependence/` is the paper's figure (`rubisco/scripts/build_context_figure.py` builds its data from the
+committed context seams plus the tree):
+- **Row 1, the landscape across the tree:** (A) preference space over the connecting phylogeny, colored by clade or
+  pathway; (B) C3→C4 convergence: each origin's alignment with the other families' landscape shift, by family, over
+  placebo bands; (C) the sites carrying the shared shift.
+- **Row 2, single substitutions reshape their 3D neighbourhood:** (D) example heatmaps of single substitutions'
+  shifts; (E) shift at all unchanged sites vs 8RUC distance.
+
+Analysis 1 stays on the fitness-effects figure through its Model toggle. The beneficial-set counts (Analysis 2), the
+frozen-ancestor loss curve and later evolution (Analysis 3 stages B and C) stay in the committed seams and the
+annotated tree, not the figure.
+

@@ -253,6 +253,15 @@ We then ask how much of this prediction comes from the sequence *background* rat
 A **Model** toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, which keeps per-site residue preferences and the identical mutation supply and fixation law but cannot let the sequence background reshape a site's score. The gap between the two is the extra predictive information context buys ($\Delta I = 0.68$ nats).
 :::
 
+:::figure{#fig:rubisco-context-dependence component=context-dependence dataset=rubisco}
+**Context dependence of the Rubisco fitness landscape.**
+(A) Fitness landscapes across the tree: the first two principal components of each node's within-site-centered selective-effect profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_{i}})$ over 475 confident sites $\times$ 20 amino acids, for a clade- and pathway-balanced sample of nodes. PC1 runs vertically and both axes share one scale, so each axis's spread reflects its component's variance. Branches join each node to its nearest drawn ancestor in the phylogeny. Points and branches are colored by clade or by photosynthetic pathway; in the pathway view, the C3→C4 transitions show as changes in branch color.
+(B) Convergence of C3→C4 landscapes. For each of 36 independent origins in 10 families, the cosine between its landscape shift (from the last non-C4 ancestor to its internal C4 nodes, over all sites) and the mean shift of origins in the other families; grey bands show matched pure-C3 placebo branches (light, 5–95%; dark, 25–75%). The top row gives the mean over origins ($+0.57$, 95% CI $[0.35, 0.70]$ by family bootstrap) against the placebo sets ($+0.09$); restricted to sites that kept their ancestral residue, the mean is $+0.54$. C4 landscapes from different families also end 2% closer together, whereas placebo branches drift 3% apart.
+(C) The sites carrying the shared shift (the norm of the family-balanced mean shift), with ticks at the placebo 95th percentile; the known C4 substitutions A281S and A328S are in red.
+(D) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (E). Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage. A selector steps through six prespecified cases.
+(E) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null. Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
+:::
+
 # Methods
 
 TODO

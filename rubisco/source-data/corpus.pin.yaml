@@ -32,3 +32,9 @@ assets:
     path: "rubisco/data/mlm/narrow.faa.zst"
     sha256: "e930c1837af2243f646f929ea3105bd5925a54b036923ec97cc2d9b4162721e1"
     bytes: 296679
+  # Spinach Rubisco 8RUC (activated, + CABP), RCSB biological assembly 1 (L8S8): the residue-pair 3D distances of
+  # the context-dependence Analysis 3 (rubisco/scripts/structure_distances.py). Trust-on-first-use like mlm_narrow.
+  structure_8ruc:
+    url: "https://files.rcsb.org/download/8RUC-assembly1.cif"
+    sha256: "d90731b837a2b7290d9796601c83cd3a6f48d869f7864170cb820fd5e721bfd6"
+    bytes: 4614547

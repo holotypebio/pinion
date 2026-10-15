@@ -79,14 +79,29 @@ RUBISCO_EMBEDDING = "rubisco/source-data/context/preference_embedding.json"
 RUBISCO_EMBEDDING_OUT = "rubisco/data/context/preference_embedding.json"
 RUBISCO_EMBED_AUSPICE_OUT = "rubisco/data/auspice/rbcL.embedding.auspice.json"
 
+# Effect shifts (Analysis 3): which substitutions reshape other sites' effects, and do the reshapings predict later
+# evolution? Laptop/CPU from the same logp.npz dump + the pinned 8RUC structure (residue-pair 3D distances).
+# effect_shifts.{json,branches.tsv} is the committed seam (promoted by hand from rubisco/data/context/). The paper's
+# context figure (viz/context-dependence) combines it with the Analysis 2 embedding seam.
+RUBISCO_STRUCT_CIF = "rubisco/data/structure/8RUC-assembly1.cif"
+RUBISCO_STRUCT_DIST = "rubisco/data/structure/8ruc_min_dist.npz"
+RUBISCO_SHIFTS = "rubisco/source-data/context/effect_shifts.json"
+RUBISCO_SHIFTS_OUT = ["rubisco/data/context/effect_shifts.json", "rubisco/data/context/effect_shifts.branches.tsv"]
+RUBISCO_CONTEXT_FIG = "viz/context-dependence/data/rubisco.json"
+# C3->C4 landscape convergence: do independent origins shift the full selective-effect profile the same way?
+# Laptop/CPU from the same logp.npz dump + the tree; c4_convergence.json is the committed seam (promoted by hand).
+RUBISCO_CONVERGENCE = "rubisco/source-data/context/c4_convergence.json"
+RUBISCO_CONVERGENCE_OUT = "rubisco/data/context/c4_convergence.json"
+
 
 rule all_rubisco:
-    """Laptop seam: build the rubisco figure data from the committed eval bundle (no GPU work)."""
+    """Laptop seam: build the rubisco figure data from the committed eval bundle and context seams (no GPU work)."""
     input:
         RUBISCO_SEAM,
         RUBISCO_ADDITIVE_BUNDLE,
         RUBISCO_CONTEXT,
         RUBISCO_FIG,
+        RUBISCO_CONTEXT_FIG,
 
 
 rule rubisco_fitness_effects_data:
@@ -466,7 +481,9 @@ rule rubisco_preference_profiles:
     gitignored rubisco/data/context/; promote to the committed seam by hand (cp -> source-data/context/)."""
     input:
         script="rubisco/scripts/preference_profiles.py",
-        dump=RUBISCO_LOGP,
+        # ancient(): a GPU-rule output. A newer script mtime must never schedule rubisco_dump_logp here, which
+        # deletes the ~1 GB dump before failing on a laptop (no manifold).
+        dump=ancient(RUBISCO_LOGP),
         context_gain=RUBISCO_CONTEXT,
         auspice=RUBISCO_AUSPICE,
     output:
@@ -484,13 +501,15 @@ rule rubisco_preference_profiles:
 
 
 rule rubisco_annotate_auspice_embedding:
-    """Push PC1/PC2/UMAP + the accessible positive-selection counts onto the fitness-annotated rbcL tree (flat
-    per-node join on node_id), so Auspice's scatterplot layout can embed the tree in preference space (x=PC1,
-    y=PC2). Reads the committed embedding seam; chained after rubisco_annotate_auspice. Laptop-runnable."""
+    """Push PC1/PC2/UMAP + the accessible positive-selection counts (Analysis 2) and each branch's background shift
+    at unchanged sites (Analysis 3: shift_rms, n_reshaped) onto the fitness-annotated rbcL tree (flat per-node
+    join on node_id), so Auspice's scatterplot layout can embed the tree in preference space (x=PC1, y=PC2).
+    Reads the committed context seams; chained after rubisco_annotate_auspice. Laptop-runnable."""
     input:
         script="scripts/annotate_auspice_embedding.py",
         auspice=RUBISCO_AUSPICE_OUT,
         embedding=RUBISCO_EMBEDDING,
+        shifts=RUBISCO_SHIFTS,
     output:
         RUBISCO_EMBED_AUSPICE_OUT,
     log:
@@ -500,7 +519,7 @@ rule rubisco_annotate_auspice_embedding:
         set -euo pipefail
         mkdir -p logs/rubisco rubisco/data/auspice
         python scripts/annotate_auspice_embedding.py \
-            --auspice {input.auspice} --embedding {input.embedding} --out {output} 2>&1 | tee {log}
+            --auspice {input.auspice} --embedding {input.embedding} {input.shifts} --out {output} 2>&1 | tee {log}
         """
 
 
@@ -508,3 +527,128 @@ rule rubisco_auspice_embedding:
     """Convenience target: the rbcL tree annotated with both cumulative fitness and the preference embedding."""
     input:
         RUBISCO_EMBED_AUSPICE_OUT,
+
+
+# ---- Effect shifts (Analysis 3) + the paper's context figure ------------------------------------
+
+rule rubisco_fetch_structure:
+    """Fetch spinach Rubisco 8RUC (RCSB biological assembly 1, L8S8) and verify it against the pin
+    (structure_8ruc; trust-on-first-use, like mlm_narrow)."""
+    output:
+        RUBISCO_STRUCT_CIF,
+    params:
+        url=_RUBISCO_PIN["assets"]["structure_8ruc"]["url"],
+        pin=RUBISCO["corpus_pin"],
+    log:
+        "logs/rubisco/fetch_structure.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/structure
+        (
+          curl -sSfL -o {output} {params.url}
+          python scripts/verify_pin.py {params.pin} structure_8ruc {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule rubisco_structure_distances:
+    """Residue-pair minimum heavy-atom distances in the 8RUC L8S8 assembly (min over large-subunit chain pairs),
+    indexed by alignment column through the spinach tip's column map; fails unless 8RUC matches the spinach
+    tip's residues. Laptop; gitignored output (derivable from the pin)."""
+    input:
+        script="rubisco/scripts/structure_distances.py",
+        cif=RUBISCO_STRUCT_CIF,
+        dump=ancient(RUBISCO_LOGP),
+    output:
+        RUBISCO_STRUCT_DIST,
+    log:
+        "logs/rubisco/structure_distances.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/structure_distances.py --cif {input.cif} --dump {input.dump} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_effect_shifts:
+    """Analysis 3 (spec section 3): per-branch effect shifts at unchanged sites, frozen-vs-updated backgrounds on the
+    held-out events, later evolution under updated vs frozen preferences, and prespecified heatmap cases.
+    Laptop/CPU: the logp dump, the tree, the capped corpus + strat.json (the +2.40 anchor), the MuHead (mu) and
+    the 8RUC distances. Writes to gitignored rubisco/data/context/; promote to the committed seam by hand."""
+    input:
+        script="rubisco/scripts/effect_shifts.py",
+        lib=["rubisco/scripts/context_gain.py", "rubisco/scripts/preference_profiles.py"],
+        dump=ancient(RUBISCO_LOGP),
+        weights=ancient(RUBISCO_WEIGHTS),
+        auspice=RUBISCO_AUSPICE,
+        corpus=RUBISCO_CORPUS,
+        strat="rubisco/source-data/fitness-effects/strat.json",
+        structure=RUBISCO_STRUCT_DIST,
+    output:
+        RUBISCO_SHIFTS_OUT,
+    threads: 8                                    # torch (the CPU MuHead) honors OMP_NUM_THREADS, which Snakemake sets
+    log:
+        "logs/rubisco/effect_shifts.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/effect_shifts.py run \
+            --dump {input.dump} --auspice {input.auspice} --corpus {input.corpus} --weights {input.weights} \
+            --strat {input.strat} --structure {input.structure} --out-dir rubisco/data/context 2>&1 | tee {log}
+        """
+
+
+rule rubisco_c4_convergence:
+    """C3->C4 landscape convergence: per origin (pathway_transition.py's rules), the shift in the full centered
+    selective-effect profile from the last non-C4 ancestor to its internal C4 nodes, aligned against the other
+    families' shifts, vs matched non-nested pure-C3 placebo branches; hierarchical (family -> origin) bootstrap.
+    Laptop/CPU; writes to gitignored rubisco/data/context/, promote to the committed seam by hand."""
+    input:
+        script="rubisco/scripts/c4_convergence.py",
+        lib=["rubisco/scripts/effect_shifts.py", "rubisco/scripts/preference_profiles.py"],
+        dump=ancient(RUBISCO_LOGP),
+        auspice=RUBISCO_AUSPICE,
+    output:
+        RUBISCO_CONVERGENCE_OUT,
+    log:
+        "logs/rubisco/c4_convergence.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/c4_convergence.py run --dump {input.dump} --auspice {input.auspice} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_context_fig:
+    """The paper's context figure data (viz/context-dependence/data/rubisco.json + upsert of its meta.json) from the
+    committed context seams (the Analysis 2 embedding, the C3->C4 convergence and the Analysis 3 effect shifts),
+    plus the pinned tree (clade / pathway / parents for the preference-space panel)."""
+    input:
+        script="rubisco/scripts/build_context_figure.py",
+        embedding=RUBISCO_EMBEDDING,
+        convergence=RUBISCO_CONVERGENCE,
+        shifts=RUBISCO_SHIFTS,
+        auspice=RUBISCO_AUSPICE,
+    output:
+        RUBISCO_CONTEXT_FIG,
+    params:
+        # panel C opens on a case whose strongest reshaping is a 3D contact (I225 at 3.3 A), matching panel D
+        default_case="A228S",
+    log:
+        "logs/rubisco/context_fig.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/build_context_figure.py --embedding {input.embedding} \
+            --convergence {input.convergence} --shifts {input.shifts} \
+            --auspice {input.auspice} --dataset rubisco --label "Rubisco large subunit (rbcL) context dependence" \
+            --default-case {params.default_case} \
+            --out-dir viz/context-dependence/data 2>&1 | tee {log}
+        """
