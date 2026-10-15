@@ -92,6 +92,13 @@ RUBISCO_CONTEXT_FIG = "viz/context-dependence/data/rubisco.json"
 # Laptop/CPU from the same logp.npz dump + the tree; c4_convergence.json is the committed seam (promoted by hand).
 RUBISCO_CONVERGENCE = "rubisco/source-data/context/c4_convergence.json"
 RUBISCO_CONVERGENCE_OUT = "rubisco/data/context/c4_convergence.json"
+# The synonymous yardstick: each node's DFE implies an exact dN/dS (omega = sum mu*phi(gamma) / sum mu over its
+# nonsynonymous moves); compared per gamma class and over disjoint tree tiles against the synonymous clock, for the
+# full and the additive model. Laptop (MuHead on MPS, else CPU) from the logp dump + the uncapped scoring corpus.
+# dnds.json is the committed seam (promoted by hand into source-data/fitness-effects/, beside the eval bundle);
+# it feeds panels D (per gamma class) and E (tree tiles) of the fitness-effects figure.
+RUBISCO_DNDS = "rubisco/source-data/fitness-effects/dnds.json"
+RUBISCO_DNDS_OUT = "rubisco/data/context/dnds.json"
 
 
 rule all_rubisco:
@@ -100,6 +107,7 @@ rule all_rubisco:
         RUBISCO_SEAM,
         RUBISCO_ADDITIVE_BUNDLE,
         RUBISCO_CONTEXT,
+        RUBISCO_DNDS,
         RUBISCO_FIG,
         RUBISCO_CONTEXT_FIG,
 
@@ -108,12 +116,14 @@ rule rubisco_fitness_effects_data:
     """Distill the committed bundle into viz/fitness-effects/data/rubisco.json (+ upsert the root meta.json).
 
     Passes the context-free additive baseline (strat.additive.json + dfe.additive.json) as a `contextFree`
-    variant, so the figure can toggle context-dependent <-> context-free (rubisco/scripts/context_gain.py)."""
+    variant, so the figure can toggle context-dependent <-> context-free (rubisco/scripts/context_gain.py), and
+    the synonymous-yardstick seam (dnds.json), which re-anchors panel D on synonymous changes and adds panel E."""
     input:
         script="scripts/build_fitness_effects_data.py",
         dfe="rubisco/source-data/fitness-effects/dfe.json",
         strat="rubisco/source-data/fitness-effects/strat.json",
         additive=RUBISCO_ADDITIVE_BUNDLE,
+        dnds=RUBISCO_DNDS,
     output:
         RUBISCO_FIG,
     log:
@@ -123,7 +133,7 @@ rule rubisco_fitness_effects_data:
         set -euo pipefail
         mkdir -p logs/rubisco
         python scripts/build_fitness_effects_data.py --bundle rubisco/source-data/fitness-effects \
-            --additive-bundle rubisco/source-data/fitness-effects \
+            --additive-bundle rubisco/source-data/fitness-effects --dnds {input.dnds} \
             --dataset rubisco --label "Rubisco large subunit (rbcL) substitution forecast" \
             --out-dir viz/fitness-effects/data 2>&1 | tee {log}
         """
@@ -621,6 +631,39 @@ rule rubisco_c4_convergence:
         set -euo pipefail
         mkdir -p logs/rubisco rubisco/data/context
         python rubisco/scripts/c4_convergence.py run --dump {input.dump} --auspice {input.auspice} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_dnds:
+    """The synonymous yardstick: dN/dS per gamma class (observed nonsynonymous fixations over their neutral
+    expectation from each branch's synonymous clock, against phi) and over disjoint tree tiles (empirical vs the
+    model's exact expectation from each parent's DFE), for the full and the additive model. Laptop: the logp dump,
+    the tree, the uncapped scoring corpus, the MuHead (mu) and the additive beta; the committed dfe.json /
+    dfe.additive.json are the anchors. Writes to gitignored rubisco/data/context/; promote to
+    source-data/fitness-effects/ by hand."""
+    input:
+        script="rubisco/scripts/dnds_calibration.py",
+        lib=["rubisco/scripts/effect_shifts.py", "rubisco/scripts/preference_profiles.py",
+             "rubisco/scripts/context_gain.py", "rubisco/scripts/build_context_figure.py"],
+        dump=ancient(RUBISCO_LOGP),
+        weights=ancient(RUBISCO_WEIGHTS),
+        auspice=RUBISCO_AUSPICE,
+        corpus=ancient(RUBISCO_SCORING_CORPUS),
+        context=RUBISCO_CONTEXT,
+        anchors=["rubisco/source-data/fitness-effects/dfe.json", "rubisco/source-data/fitness-effects/dfe.additive.json"],
+    output:
+        RUBISCO_DNDS_OUT,
+    threads: 8                                    # torch (the CPU MuHead) honors OMP_NUM_THREADS, which Snakemake sets
+    log:
+        "logs/rubisco/dnds.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/dnds_calibration.py run \
+            --dump {input.dump} --auspice {input.auspice} --corpus {input.corpus} --weights {input.weights} \
+            --context-gain {input.context} --full-bundle rubisco/source-data/fitness-effects \
             --out {output} 2>&1 | tee {log}
         """
 

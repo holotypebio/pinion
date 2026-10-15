@@ -115,9 +115,9 @@ A masked model reconstructs a masked residue from its background, estimating the
 :::
 
 The language model supplies the scaled selection coefficient and the Kimura fixation law turns it into a probability distribution over which mutation fixes next ([@fig:kappa_calibration_kimura_readout]).
-We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates.
-Each candidate is then weighted by its fixation probability, and these weights are normalized over the potential mutations,
-$$\gamma(m) = \kappa\,\ell(m) \qquad \phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
+We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates $\gamma(m) = \kappa\,\ell(m)$.
+Each candidate is then weighted by its fixation probability and these weights are normalized over the potential mutations,
+$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
 Beneficial mutations receive weights greater than 1, deleterious mutations receive weights less than 1, and synonymous changes have $\gamma = 0$ and $\phi = 1$.
 Within this approximation, $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
 
@@ -205,7 +205,7 @@ Controls switch between the four evaluation groups.
 
 ## Empirical analyses
 
-### Conserved proteins and purifying selection
+### Purifying selection and nearly neutral substitutions in ribosomal protein S9
 
 We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
 We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to the diverse corpus of the ESMC Atlas protein sequence dataset.
@@ -233,24 +233,32 @@ Across every arm the held-out median $\gamma$ stays negative (D, H, L) even wher
 (D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
-### Fast evolving proteins and positive selection
-
-_Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
-_Show that we're competitive with antiGen for this task._
-
-### Rubisco
+### Context-dependent adaptive evolution in Rubisco
 
 We repeat the analysis on the Rubisco large subunit (rbcL), co-training on realized substitutions across a Viridiplantae-wide rbcL phylogeny ([@fig:rubisco-fitness-effects]). The co-trained model recovers 2.40 nats of held-out nonsynonymous information gain and nominates the realized substitution within its top 10% of candidates for 83% of held-out nonsynonymous fixations ([@fig:rubisco-fitness-effects]A, B).
 
 We then ask how much of this prediction comes from the sequence *background* rather than from fixed per-site preferences and the raw mutation supply. We fit a context-free site-specific additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, with $\gamma_\mathrm{add}(i\!:\!r\!\to\!v) = \beta_i(v) - \beta_i(r)$, over the identical candidate pools, contextual mutation supply $\mu$ and Kimura fixation law as the frozen model, and compare the two through the figure's **Model** toggle. Fixed per-site preferences alone already carry most of the signal (1.72 nats; top-10% capture 79%), but removing context costs a paired $\Delta I = I_\mathrm{full} - I_\mathrm{add} = 0.68$ nats (95% CI $[0.40, 0.82]$ by clade bootstrap; $e^{\Delta I} \approx 2.0\times$): conditioning on the sequence background roughly doubles the per-event odds assigned to the realized nonsynonymous substitution. This gain is positive across photosynthetic pathways (C3, C4, CAM) and across the green-plant tree (mosses, ferns, lycophytes, gymnosperms and angiosperms). Context is most visible in the distribution of fitness effects: the median scaled coefficient $\gamma$ of realized fixations is $+4.6$ under the full model but collapses to $\approx 0$ under the additive baseline ([@fig:rubisco-fitness-effects]C), because without context the baseline cannot distinguish which of the available mutations were the ones actually favored.
+
+Synonymous changes set the sign of $\gamma$. The readout weights each candidate by its mutation supply as well as its fixation weight, $P(m) \propto \mu(m)\,\phi(\gamma(m))$, and synonymous candidates stay in the pool at $\gamma = 0$, $\phi = 1$. A nonsynonymous change with $\gamma > 0$ is therefore predicted to substitute faster than a synonymous change of equal mutation supply, and one with $\gamma < 0$ more slowly. It follows that the distribution of fitness effects at a node $x$ fixes the model's dN/dS there exactly,
+$$\omega(x) = \frac{\sum_{m \in \mathrm{NS}(x)} \mu(m)\,\phi(\gamma(m))}{\sum_{m \in \mathrm{NS}(x)} \mu(m)},$$
+the mutation-weighted mean of $\phi$ over the nonsynonymous candidates. We check this against the synonymous clock. On a branch carrying $n_\mathrm{S}$ synonymous changes, a class $C$ of nonsynonymous candidates would contribute $n_\mathrm{S}\,\mu(C)/\mu(\mathrm{S})$ fixations if it were neutral. Grouping candidates by $\gamma$, the dN/dS of each class follows the Kimura curve without rescaling across four orders of magnitude: from 0.003 at $\gamma \approx -9$, through 1.19 at $0 \le \gamma < 1$, to 34 above $\gamma = 25$ ([@fig:rubisco-fitness-effects]D). Held-out branches follow the same curve, apart from an excess in the sparsely populated deleterious tail.
+
+The same accounting resolves the apparent paradox of panel C. Only 2.0% of the mutation-weighted nonsynonymous supply has $\gamma > 0$, yet that 2.0% carries 67% of the model's expected nonsynonymous fixations, so a positive median fixed $\gamma$ coexists with a gene-wide dN/dS of 0.130 (model: 0.129).
+
+The agreement extends across the tree. We cut the phylogeny into 886 disjoint tiles, each holding at least 200 synonymous changes. Each tile's empirical dN/dS tracks the model's expectation from its nodes' fitness-effect distributions (Spearman $\rho = 0.81$, 95% CI $[0.76, 0.84]$ by family bootstrap). Pooled over the major clades, the empirical values span a fourfold range, from chlorophytes (0.050; model 0.061) to angiosperms (0.197; model 0.188) ([@fig:rubisco-fitness-effects]E).
+
+Most of this agreement is between clades. Within angiosperms and liverworts $\rho = 0.57$, but within ferns, mosses and chlorophytes $\rho \le 0.22$, and tiles built from held-out branches alone give $\rho = 0.38$ $[0.16, 0.58]$. Short branches also run above the model's expectation and long branches below it (0.19 vs 0.16; 0.09 vs 0.11). This is the familiar time dependence of dN/dS, which a per-node rate cannot represent, but the clade ordering holds on short branches alone.
+
+The context-free baseline carries no such lineage signal. Its tile $\rho$ is $-0.04$, its clade expectations are flat (0.08–0.12), and its per-class dN/dS departs from $\phi$. Context is what lets the fitness-effect distribution track where nonsynonymous change is fast and where it is slow.
 
 :::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco xmin=-10 xmax=20}
 **Rubisco large subunit (rbcL) substitution forecast.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
 (C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
-(D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
-A **Model** toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, which keeps per-site residue preferences and the identical mutation supply and fixation law but cannot let the sequence background reshape a site's score. The gap between the two is the extra predictive information context buys ($\Delta I = 0.68$ nats).
+(D) dN/dS of nonsynonymous fixations per unit-$\gamma$ class: observed fixations over their neutral expectation from each branch's synonymous changes. Filled points are all branches, with 95% family-bootstrap CIs; open points are held-out branches. The dashed curve is the Kimura fixation probability $\phi(\gamma)$, unscaled. The dotted line at 1 is the synonymous rate: classes with $\gamma > 0$ substitute faster than synonymous changes, and classes with $\gamma < 0$ more slowly.
+(E) Left: the empirical dN/dS of 886 disjoint tree tiles against the model's expectation from their nodes' fitness-effect distributions, $\omega = \sum \mu\,\phi(\gamma) / \sum \mu$ over nonsynonymous candidates. Each tile closes at 200 or more synonymous changes; dot area is proportional to its synonymous changes, and the dashed line is 1:1. Right: dN/dS pooled per clade, empirical (dot, with 95% family-bootstrap CI) and model (tick).
+A **Model** toggle switches all five panels between the context-dependent full model (default) and the context-free additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, which keeps per-site residue preferences and the identical mutation supply and fixation law but cannot let the sequence background reshape a site's score. The gap between the two is the extra predictive information context buys ($\Delta I = 0.68$ nats).
 :::
 
 :::figure{#fig:rubisco-context-dependence component=context-dependence dataset=rubisco}
@@ -261,6 +269,11 @@ A **Model** toggle switches all four panels between the context-dependent full m
 (D) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (E). Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage. A selector steps through six prespecified cases.
 (E) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null. Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
 :::
+
+### Predicting SARS-CoV-2 substitutions and comparison to other methods
+
+_Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
+_Show that we're competitive with antiGen for this task._
 
 # Methods
 

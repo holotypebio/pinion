@@ -12,6 +12,14 @@ Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matche
   D fixation propensity      fixed/available density ratio + Kimura phi(gamma)  same γ bins
                              (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
 
+With ``--dnds`` (an analysis's synonymous-yardstick seam, e.g. rubisco/scripts/dnds_calibration.py), D is
+re-anchored on synonymous changes and a fifth panel is added, per model variant:
+  D dN/dS per γ class        observed nonsyn fixations / their neutral expectation from the synonymous clock, per
+                             unit γ bin (all and held-out branches, family-bootstrap CIs), against φ(γ) UNSCALED
+                             (φ(0) = 1 is the synonymous rate); replaces the fixed/available propensity
+  E tree tiles               empirical dN/dS of disjoint tree tiles vs the model's ω from each node's DFE, plus
+                             per-clade pooled values (empirical with CI, model)
+
 The γ panels (C, D) are binned over the FULL data range (0.25-wide bins on a grid through the default view
 [-15, +10], which is always covered), so nothing is dropped and the densities are normalized over every
 substitution. ``xdomain`` is only the default view: a figure can widen or narrow it per use with the
@@ -154,7 +162,54 @@ def _panels(dfe, strat, min_count=10, shared_gamma_edges=None):
             (float(kappa) if kappa is not None else None), group)
 
 
-def build(bundle_dir, dataset, min_count=10, additive_dir=None):
+PHI_GRID = np.round(np.arange(-15.0, 40.0001, 0.1), 3)   # the unscaled Kimura curve for the re-anchored panel D
+HELDOUT = "#8fb3d9"                                       # held-out branches (open circles), a tint of NON
+
+
+def _phi_stable(g):
+    """phi(g) = g / (1 - e^-g) without overflow in the deleterious tail (the plotting phi() above overflows
+    below g ~ -709; this one is exact everywhere)."""
+    g = np.asarray(g, float)
+    a = np.abs(g)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = np.where(g >= 0, g / -np.expm1(-a), a * np.exp(-a) / -np.expm1(-a))
+    return np.where(a < 1e-6, 1.0 + g / 2.0, out)
+
+
+def _dnds_panels(dn, model):
+    """Panels D (dN/dS per γ class against unscaled φ) and E (tree tiles) for one model ("full"/"additive") of a
+    dnds.json seam. Bins and tiles keep one order across models, so the toggle can tween them index by index."""
+    gb = dn["gamma_bins"][model]
+
+    def series(sr):
+        ok = [w is not None for w in sr["omega"]]
+        return {"x": [g if k else None for g, k in zip(sr["gbar"], ok)], "y": sr["omega"],
+                "lo": sr.get("lo"), "hi": sr.get("hi"), "n": int(sum(sr["O"]))}
+
+    dnds = {
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "dN/dS (synonymous = 1)", "xdomain": list(GAMMA_VIEW),
+        "ref": 1.0, "color": NON, "heldoutColor": HELDOUT, "kimuraColor": KIMURA,
+        "all": series(gb["all"]), "test": series(gb["test"]),
+        "phi": {"g": PHI_GRID.tolist(), "y": [float(f"{v:.5g}") for v in _phi_stable(PHI_GRID)]},
+    }
+    cols = dn["tiles"]["columns"]
+    ix = {c: i for i, c in enumerate(cols)}
+    ez = "EZ_full" if model == "full" else "EZ_add"
+    rows = dn["tiles"]["rows"]
+    clades = [{"key": c["key"], "label": c["label"], "color": c["color"]} for c in dn["clades"]]
+    lineage = {
+        "xlabel": "Expected dN/dS from model", "ylabel": "Empirical dN/dS",
+        "summaryLabel": "dN/dS (dot: empirical, 95% CI; tick: model)",
+        "x": [round(r[ix[ez]] / r[ix["E0"]], 5) for r in rows], "y": [round(r[ix["N"]] / r[ix["E0"]], 5) for r in rows],
+        "s": [r[ix["S"]] for r in rows], "clade": [r[ix["clade"]] for r in rows], "clades": clades,
+        "summary": [{"key": c["key"], "label": c["label"], "color": c["color"], "emp": c["emp"], "lo": c["lo"],
+                     "hi": c["hi"], "model": c[model]} for c in dn["clades"] if c["key"] != "other"],
+        "tileSyn": dn["tiles"]["K"], "rho": round(dn["stats"]["tiles"][model]["spearman"], 4),
+    }
+    return dnds, lineage
+
+
+def build(bundle_dir, dataset, min_count=10, additive_dir=None, dnds_path=None):
     bundle = pathlib.Path(bundle_dir)
     dfe = json.loads((bundle / "dfe.json").read_text())
     strat = json.loads((bundle / "strat.json").read_text())
@@ -170,11 +225,22 @@ def build(bundle_dir, dataset, min_count=10, additive_dir=None):
         # share x-structure in every panel and the figure can morph them vertex-for-vertex on toggle.
         shared = gamma_edges(dfe["background"], dfe["foreground"], a_dfe["background"], a_dfe["foreground"])
 
+    dn = json.loads(pathlib.Path(dnds_path).read_text()) if dnds_path else None
+
+    def with_dnds(panels, model):
+        # The synonymous-anchored D replaces the fixed/available propensity, and E (tree tiles) follows it.
+        if dn is None:
+            return panels
+        d, e = _dnds_panels(dn, model)
+        out = {k: v for k, v in panels.items() if k != "propensity"}
+        out["dnds"], out["lineage"] = d, e
+        return out
+
     panels, kappa, group = _panels(dfe, strat, min_count, shared)
-    out = {"dataset": dataset, "group": group, "kappa": kappa, "panels": panels}
+    out = {"dataset": dataset, "group": group, "kappa": kappa, "panels": with_dnds(panels, "full")}
     if additive_dir:
         a_panels, a_kappa, _ = _panels(a_dfe, a_strat, min_count, shared)
-        out["contextFree"] = {"kappa": a_kappa, "panels": a_panels}
+        out["contextFree"] = {"kappa": a_kappa, "panels": with_dnds(a_panels, "additive")}
     return out
 
 
@@ -204,6 +270,9 @@ def main():
     ap.add_argument("--additive-bundle", default=None,
                     help="optional dir with strat.additive.json + dfe.additive.json (the context-free "
                          "additive baseline); adds a `contextFree` variant the figure can toggle to")
+    ap.add_argument("--dnds", default=None,
+                    help="optional dnds.json (the synonymous-yardstick seam): re-anchors panel D on synonymous "
+                         "changes (dN/dS per γ class vs unscaled φ) and adds panel E (tree tiles), per variant")
     ap.add_argument("--propensity-min-count", type=int, default=10,
                     help="panel D: draw the empirical fixed/available ratio only in bins with this many "
                          "raw fixed AND available substitutions (gates out the noisy low/high-γ tails)")
@@ -211,7 +280,7 @@ def main():
 
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
-    data = build(args.bundle, args.dataset, args.propensity_min_count, args.additive_bundle)
+    data = build(args.bundle, args.dataset, args.propensity_min_count, args.additive_bundle, args.dnds)
     (outdir / f"{args.dataset}.json").write_text(json.dumps(data, separators=(",", ":")))
     label = args.label or data.get("group") or args.dataset
     upsert_meta(outdir.parent / "meta.json", args.dataset, label)
@@ -224,6 +293,10 @@ def main():
         cig = data["contextFree"]["panels"]["infogain"]["series"]
         print(f"  +contextFree ig_all(μ={cig[0]['mean']:+.2f}) ig_ns(μ={cig[1]['mean']:+.2f})"
               f"  ->  ΔI_ns={ig[1]['mean'] - cig[1]['mean']:+.2f} nats")
+    if "lineage" in data["panels"]:
+        ln = data["panels"]["lineage"]
+        print(f"  +dnds: panel D per-γ dN/dS ({sum(v is not None for v in data['panels']['dnds']['all']['y'])} bins), "
+              f"panel E {len(ln['x'])} tiles (>= {ln['tileSyn']:g} syn), {len(ln['summary'])} clades")
     print(f"upserted {outdir.parent}/meta.json  label={label!r}")
 
 

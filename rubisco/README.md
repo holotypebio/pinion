@@ -232,6 +232,39 @@ snakemake --cores 4 rubisco_c4_convergence
 cp rubisco/data/context/c4_convergence.json rubisco/source-data/context/
 ```
 
+### The synonymous yardstick (dN/dS ↔ DFE)
+
+Synonymous candidates sit in the readout's pool at γ = 0 (φ = 1). So the sign of γ means "substitutes faster
+or slower than a synonymous change of equal mutation supply". It also means each node's distribution of fitness
+effects implies an exact dN/dS:
+
+    ω(x) = Σ_NS μ φ(γ) / Σ_NS μ     (over the node's nonsynonymous single-nt candidates; nonsense excluded)
+
+`scripts/dnds_calibration.py` checks this against the synonymous clock. On a branch with n_S synonymous changes,
+a nonsynonymous class C is expected to contribute n_S · μ(C) / μ(S) fixations if it were neutral. Two comparisons
+are made, for the full model and the additive baseline:
+
+- **Per γ class (figure panel D).** Observed nonsynonymous fixations over that neutral expectation, per unit γ
+  bin, against φ(γ) unscaled. Computed for all branches and for held-out branches, with family-bootstrap CIs.
+- **Tree tiles (panel E).** The tree is cut bottom-up into disjoint tiles of at least 200 synonymous changes.
+  Each tile's empirical dN/dS is compared with the model's exact expectation from its parents' DFEs. The script
+  also reports per-clade pooled values, and robustness on internal-only, short-only and held-out-only tiles.
+
+It runs on the laptop, from the logp dump, the tree, the uncapped scoring corpus, the MuHead (μ, on MPS, about
+5 min) and the additive β. As anchors, the short-branch fixed-γ medians must reproduce the committed `dfe.json`
+and `dfe.additive.json`.
+
+```
+python rubisco/scripts/dnds_calibration.py self-test
+snakemake --cores 8 rubisco_dnds              # -> gitignored rubisco/data/context/dnds.json (log: logs/rubisco/dnds.txt)
+cp rubisco/data/context/dnds.json rubisco/source-data/fitness-effects/
+snakemake --cores 1 rubisco                   # -> viz/fitness-effects/data/rubisco.json (panels D re-anchored + E)
+```
+
+If Snakemake wants to re-run the GPU `rubisco_dump_logp` first (for example after `scripts/dump_logp.py` is
+touched), run the rule's `python rubisco/scripts/dnds_calibration.py run ...` command directly instead. Running
+the GPU rule on the laptop would delete `logp.npz`.
+
 ### The context figure
 
 `viz/context-dependence/` is the paper's figure (`rubisco/scripts/build_context_figure.py` builds its data from the

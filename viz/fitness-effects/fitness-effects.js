@@ -4,18 +4,28 @@
 //   A per-fixation info-gain   step histograms, all (brown) vs nonsyn pool (blue), zero rule
 //   B capture curve            cap(q)=fraction observed with rank-quantile <= q, vs random diagonal
 //   C DFE                       available pool (filled grey) vs realized fixations (blue step), gamma=kappa*ell
-//   D fixation propensity       fixed/available density ratio (log-y) vs Kimura phi(gamma)
+//   D fixation propensity       fixed/available density ratio (log-y) vs Kimura phi(gamma), rescaled
+// With a synonymous-yardstick seam (builder --dnds, e.g. rubisco), D is re-anchored and a fifth panel follows:
+//   D dN/dS per gamma class     observed / neutral (synonymous-clock) fixations per gamma bin vs phi(gamma) UNSCALED
+//   E tree tiles (full width)   empirical dN/dS of disjoint tree tiles vs the model omega from each node's DFE
+//                                (square log-log scatter), and per-clade pooled empirical (dot + CI) vs model (tick)
 //
 // data = {
 //   dataset, group, kappa,
 //   panels: {
 //     infogain:  { xlabel, xdomain:[lo,hi], zero, series:[{key,label,color,n,mean,bins:[{x1,x2,y}]}] },
-//     capture:   { xlabel, ylabel, mark, q:[...], series:[{key,label,color,n,y:[...]}] },
-//     dfe:       { xlabel, xdomain, drift:[-1,1], available:{label,color,n,bins}, fixed:{label,color,n,bins} },
-//     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, g:[...], ratio:[...], kimura:[...] },
-//   }
+//     capture:   { xlabel, ylabel, mark, q:[...], series:[{key,label,color,n,mark_capture,y:[...]}] },
+//     dfe:       { xlabel, xdomain, drift:[-1,1], available:{label,color,n,median,bins}, fixed:{...} },
+//     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, min_count, g:[...], ratio:[...], kimura:[...] },
+//     dnds?:     { xlabel, ylabel, xdomain, ref, color, heldoutColor, kimuraColor, phi:{g:[...],y:[...]},
+//                  all:{x,y,lo,hi,n}, test:{x,y,lo,hi,n} }            (per gamma bin; null where unreported)
+//     lineage?:  { xlabel, ylabel, summaryLabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...],
+//                  clades:[{key,label,color}], summary:[{key,label,color,emp,lo,hi,model}] }
+//                  (rho: Spearman correlation of tile x and y, shown as an inset)
+//   },
+//   contextFree?: { kappa, panels }   // the context-free additive baseline, same panel keys (the Model toggle)
 // }
-// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax? }
+// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree" }
 //   xmin / xmax: γ-axis bounds for panels C and D (default: the data's xdomain, [-15, 10]). Passed per figure via
 //   the directive, e.g. `:::figure{#fig:x component=fitness-effects dataset=rubisco xmin=-10 xmax=15}`. The γ
 //   panels are binned over the full data range, so any window shows real (not renormalized) densities.
@@ -47,6 +57,19 @@ function zip(xs, ys) {
 const binsIn = (bins, [lo, hi]) => bins.filter((b) => b.x2 > lo && b.x1 < hi);
 const ptsIn = (pts, [lo, hi]) => pts.filter((d) => d.x >= lo && d.x <= hi);
 
+// Log-axis ticks (and grid lines) at m x 10^k for the given mantissas, inside [lo, hi]: Plot's default log grid
+// draws every minor tick, which crowds the dN/dS panels.
+function logTicks([lo, hi], mantissas = [1]) {
+    const out = [];
+    for (let k = Math.floor(Math.log10(lo)); k <= Math.ceil(Math.log10(hi)); k++) {
+        for (const m of mantissas) {
+            const v = m * 10 ** k;
+            if (v >= lo && v <= hi) out.push(+v.toPrecision(3));
+        }
+    }
+    return out;
+}
+
 // Model-toggle transition: both variants are binned on an identical x-grid (build_fitness_effects_data.py
 // uses one shared γ grid), so toggling just slides every mark vertically to its new y. These tween only
 // the y values and hold x. Null-safe: a vertex null in the target ends null; one null in the source pops
@@ -61,8 +84,14 @@ function lerpBins(A, B, t) {
     if (!A || !B || A.length !== B.length) return B;
     return B.map((b, i) => ({ x1: b.x1, x2: b.x2, y: A[i].y + (b.y - A[i].y) * t }));
 }
+// Two decimals with a typographic minus; values that round to zero print unsigned (no "−0.00" mid-tween).
+const fmtSigned = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
+function lerpSeries(A, B, t) {
+    if (!A || !B) return B;
+    return { ...B, x: lerpArr(A.x, B.x, t), y: lerpArr(A.y, B.y, t), lo: lerpArr(A.lo, B.lo, t), hi: lerpArr(A.hi, B.hi, t) };
+}
 function lerpPanels(from, to, t) {
-    return {
+    const out = { ...to,
         infogain: { ...to.infogain,
             series: to.infogain.series.map((s, i) => ({ ...s, bins: lerpBins(from.infogain.series[i]?.bins, s.bins, t) })) },
         capture: { ...to.capture,
@@ -70,10 +99,20 @@ function lerpPanels(from, to, t) {
         dfe: { ...to.dfe,
             available: { ...to.dfe.available, bins: lerpBins(from.dfe.available.bins, to.dfe.available.bins, t) },
             fixed: { ...to.dfe.fixed, bins: lerpBins(from.dfe.fixed.bins, to.dfe.fixed.bins, t) } },
-        propensity: { ...to.propensity,
-            ratio: lerpArr(from.propensity.ratio, to.propensity.ratio, t),
-            kimura: lerpArr(from.propensity.kimura, to.propensity.kimura, t) },
     };
+    if (to.propensity && from.propensity) out.propensity = { ...to.propensity,
+        ratio: lerpArr(from.propensity.ratio, to.propensity.ratio, t),
+        kimura: lerpArr(from.propensity.kimura, to.propensity.kimura, t) };
+    // D (per-γ dN/dS): bins share one index across variants, so points slide in x (bin-mean γ) and y.
+    if (to.dnds && from.dnds) out.dnds = { ...to.dnds,
+        all: lerpSeries(from.dnds.all, to.dnds.all, t), test: lerpSeries(from.dnds.test, to.dnds.test, t) };
+    // E (tiles): one tile order across variants; empirical dN/dS (y) is model-free, so tiles slide along x.
+    if (to.lineage && from.lineage) out.lineage = { ...to.lineage,
+        x: lerpArr(from.lineage.x, to.lineage.x, t),
+        rho: lerpArr([from.lineage.rho], [to.lineage.rho], t)[0],
+        summary: to.lineage.summary.map((c, i) => ({ ...c,
+            model: lerpArr([from.lineage.summary[i]?.model], [c.model], t)[0] })) };
+    return out;
 }
 
 export function render(container, data, opts = {}) {
@@ -293,20 +332,135 @@ export function render(container, data, opts = {}) {
         ]);
     }
 
-    const PANELS = [
-        { key: "infogain", letter: "A", plot: plotInfogain, legend: legendInfogain },
-        { key: "capture", letter: "B", plot: plotCapture, legend: legendCapture },
-        { key: "dfe", letter: "C", plot: plotDfe, legend: legendDfe },
-        { key: "propensity", letter: "D", plot: plotPropensity, legend: legendPropensity },
+    // --- D (re-anchored): dN/dS per γ class vs the unscaled Kimura curve (log y) ---
+    // Each bin's observed nonsynonymous fixations over their neutral expectation from the synonymous clock, at
+    // the bin's mean γ. φ is drawn as is: φ(0) = 1 is the synonymous rate (dashed), so a γ > 0 class sits above
+    // the synonymous rate and a γ < 0 class below it.
+    const seriesPts = (sr, dom) => sr ? ptsIn(sr.x.map((x, i) => ({ x, y: sr.y[i], lo: sr.lo?.[i], hi: sr.hi?.[i] }))
+        .filter((d) => d.x != null && d.y != null && d.y > 0), dom) : [];
+    function plotDnds(width, pan, ydom) {
+        const p = pan.dnds;
+        const dom = gammaDomain(p.xdomain);
+        const all = seriesPts(p.all, dom);
+        const test = seriesPts(p.test, dom);
+        const phi = ptsIn(zip(p.phi.g, p.phi.y), dom).filter((d) => d.y > 0);
+        const marks = [
+            ...axisFrame(),
+            Plot.ruleY([p.ref ?? 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
+            Plot.ruleX([0], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
+            Plot.line(phi, { x: "x", y: "y", stroke: p.kimuraColor, strokeWidth: 1.8, strokeDasharray: "5,4" }),
+            Plot.ruleX(all.filter((d) => d.lo > 0 && d.hi > 0), { x: "x", y1: "lo", y2: "hi", stroke: p.color,
+                strokeWidth: 1.2, strokeOpacity: 0.8 }),
+            Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: "white", strokeWidth: 1.3, r: 3.2 }),
+            Plot.dot(all, { x: "x", y: "y", fill: p.color, r: 2.4 }),
+        ];
+        return Plot.plot(base(width, {
+            x: ax({ label: p.xlabel, domain: dom, grid: false }),
+            y: ax({ label: p.ylabel, type: "log", grid: true, labelAnchor: "center", tickFormat: "~g",
+                ...(ydom ? { domain: ydom, ticks: logTicks(ydom) } : {}) }),
+            marks,
+        }));
+    }
+    function legendDnds(pan) {
+        const p = pan.dnds;
+        return legend([
+            { key: "all", color: p.color, label: "all branches" },
+            { key: "test", color: p.heldoutColor, label: "held-out branches" },
+            { key: "phi", color: p.kimuraColor, label: "Kimura φ(γ)" },
+        ]);
+    }
+
+    // --- E: tree tiles (spans both columns) ---
+    // Left: each disjoint tile's empirical dN/dS against the model's ω from its nodes' DFEs, log-log on one
+    // shared domain with a square plot area, so the dashed 1:1 line runs at 45°; dot area ∝ synonymous changes.
+    // Right: per-clade pooled values, the empirical dN/dS as a dot with its 95% CI and the model's as a tick.
+    // Side by side when the cell is wide enough, else stacked.
+    function plotLineage(width, pan, doms) {
+        const L = pan.lineage;
+        const dom = doms?.scatter, sdom = doms?.summary;
+        const color = Object.fromEntries(L.clades.map((c) => [c.key, c.color]));
+        const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i] }))
+            .filter((d) => d.x > 0 && d.y > 0);
+        const side = width >= 2 * MIN_PANEL + GAP;
+        const height = Math.round(panelHeight * 1.25);            // a taller row, so the square scatter is legible
+        const m = base(0);
+        const square = height - m.marginTop - m.marginBottom + m.marginLeft + m.marginRight;
+        const w1 = side ? Math.min(square, Math.floor((width - GAP) / 2)) : width;
+        const w2 = side ? width - w1 - GAP : width;
+        const tk = (d) => (d ? { domain: d, ticks: logTicks(d, [1, 2, 5]) } : {});
+        const scatter = Plot.plot(base(w1, {
+            height,
+            x: ax({ label: L.xlabel, type: "log", grid: true, tickFormat: "~g", ...tk(dom) }),
+            y: ax({ label: L.ylabel, type: "log", grid: true, tickFormat: "~g", ...tk(dom) }),
+            r: { range: [0, 5.5] },
+            marks: [
+                ...axisFrame(),
+                ...(dom ? [Plot.line(dom, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
+                Plot.dot(pts, { x: "x", y: "y", r: "s", fill: (d) => color[d.c] ?? MUTED, fillOpacity: 0.55,
+                    stroke: "white", strokeWidth: 0.4, clip: true }),
+                ...(L.rho != null ? [Plot.text([`ρ = ${fmtSigned(L.rho)}`], {
+                    frameAnchor: "top-left", dx: 8, dy: 8, fontSize: 13, fill: INK,
+                    stroke: "white", strokeWidth: 3, paintOrder: "stroke" })] : []),
+            ],
+        }));
+        const rows = L.summary.filter((c) => c.emp != null);
+        const summary = Plot.plot(base(w2, {
+            height, marginLeft: 128,
+            x: ax({ label: L.summaryLabel, type: "log", grid: true, tickFormat: "~g", ...tk(sdom) }),
+            y: ax({ label: null, domain: rows.map((c) => c.label), tickSize: 0 }),
+            marks: [
+                Plot.frame({ anchor: "bottom", stroke: INK }),
+                Plot.ruleY(rows.filter((c) => c.lo > 0 && c.hi > 0), { y: "label", x1: "lo", x2: "hi",
+                    stroke: (c) => c.color, strokeWidth: 2 }),
+                Plot.tickX(rows.filter((c) => c.model > 0), { y: "label", x: "model", stroke: INK, strokeWidth: 2.2 }),
+                Plot.dot(rows, { y: "label", x: "emp", fill: (c) => c.color, stroke: "white", strokeWidth: 0.8, r: 5 }),
+            ],
+        }));
+        const box = document.createElement("div");
+        Object.assign(box.style, { display: "flex", flexDirection: side ? "row" : "column", gap: `${GAP}px`,
+            alignItems: "flex-start" });
+        box.append(scatter, summary);
+        return box;
+    }
+    function legendLineage(pan) {
+        const L = pan.lineage;
+        // "other" tiles stay in the scatter (gray) but get no swatch, so the clade legend fits on one line.
+        const present = new Set(L.clade);
+        return legend(L.clades.filter((c) => present.has(c.key) && c.key !== "other")
+            .map((c) => ({ key: c.key, color: c.color, label: c.label })));
+    }
+
+    // Panel registry: the panels a dataset carries, lettered in order. D is the synonymous-anchored dN/dS when the
+    // data has it (the builder then drops the fixed/available propensity), and E (tree tiles) spans both columns.
+    const PANEL_DEFS = [
+        { key: "infogain", plot: plotInfogain, legend: legendInfogain },
+        { key: "capture", plot: plotCapture, legend: legendCapture },
+        { key: "dfe", plot: plotDfe, legend: legendDfe },
+        { key: "dnds", plot: plotDnds, legend: legendDnds },
+        { key: "propensity", plot: plotPropensity, legend: legendPropensity },
+        { key: "lineage", plot: plotLineage, legend: legendLineage, span: true },
     ];
+    const PANELS = PANEL_DEFS.filter((d) => P[d.key]).map((d, i) => ({ ...d, letter: String.fromCharCode(65 + i) }));
 
     // Fixed per-panel y-domains spanning BOTH variants, so a toggle slides the marks against a stable
     // axis (pure vertical motion) rather than rescaling mid-transition. Only when there is something to
     // toggle between; single-variant datasets (e.g. s9) keep Plot's auto y-scale, unchanged. Capture is
     // always [0, 1]. Extents are taken over the in-window bins (the γ panels honour xmin/xmax).
     function unionYDomains() {
-        if (VARIANTS.length < 2) return {};
         const vp = VARIANTS.map((v) => v.panels);
+        // E's log domains always span every variant: the scatter's one domain on both axes (the 1:1 line needs
+        // it even for a single variant) and the clade summary's own, tighter x domain.
+        const extent = (vals, pad) => {
+            let lo = Infinity, hi = 0;
+            for (const v of vals) if (v != null && v > 0) { if (v < lo) lo = v; if (v > hi) hi = v; }
+            return isFinite(lo) && hi > 0 ? [lo / pad, hi * pad] : undefined;
+        };
+        const ls = vp.map((pp) => pp.lineage).filter(Boolean);
+        const lineage = ls.length ? {
+            scatter: extent(ls.flatMap((L) => [...L.x, ...L.y]), 1.15),
+            summary: extent(ls.flatMap((L) => L.summary.flatMap((c) => [c.emp, c.lo, c.hi, c.model])), 1.15),
+        } : undefined;
+        if (VARIANTS.length < 2) return { lineage };
         let igMax = 0;
         for (const pp of vp) for (const s of pp.infogain.series) for (const b of s.bins) if (b.y > igMax) igMax = b.y;
         const ddom = gammaDomain(vp[0].dfe.xdomain);
@@ -315,17 +469,31 @@ export function render(container, data, opts = {}) {
             for (const b of binsIn(pp.dfe.available.bins, ddom)) if (b.y > dMax) dMax = b.y;
             for (const b of binsIn(pp.dfe.fixed.bins, ddom)) if (b.y > dMax) dMax = b.y;
         }
-        const pdom = gammaDomain(vp[0].propensity.xdomain);
         let pLo = Infinity, pHi = 0;
-        for (const pp of vp) {
-            const pts = [...ptsIn(zip(pp.propensity.g, pp.propensity.ratio), pdom),
-                         ...ptsIn(zip(pp.propensity.g, pp.propensity.kimura), pdom)];
-            for (const d of pts) if (d.y != null && d.y > 0) { if (d.y < pLo) pLo = d.y; if (d.y > pHi) pHi = d.y; }
+        if (vp[0].propensity) {
+            const pdom = gammaDomain(vp[0].propensity.xdomain);
+            for (const pp of vp) {
+                const pts = [...ptsIn(zip(pp.propensity.g, pp.propensity.ratio), pdom),
+                             ...ptsIn(zip(pp.propensity.g, pp.propensity.kimura), pdom)];
+                for (const d of pts) if (d.y != null && d.y > 0) { if (d.y < pLo) pLo = d.y; if (d.y > pHi) pHi = d.y; }
+            }
+        }
+        let nLo = Infinity, nHi = 0;
+        if (vp[0].dnds) {
+            const ndom = gammaDomain(vp[0].dnds.xdomain);
+            for (const pp of vp) {
+                const pts = [...seriesPts(pp.dnds.all, ndom), ...seriesPts(pp.dnds.test, ndom)];
+                const ys = [...pts.flatMap((d) => [d.y, d.lo, d.hi]),
+                            ...ptsIn(zip(pp.dnds.phi.g, pp.dnds.phi.y), ndom).map((d) => d.y)];
+                for (const y of ys) if (y != null && y > 0) { if (y < nLo) nLo = y; if (y > nHi) nHi = y; }
+            }
         }
         return {
             infogain: [0, igMax * 1.04 || 1],
             dfe: [0, dMax * 1.04 || 1],
             propensity: isFinite(pLo) && pHi > 0 ? [pLo / 1.6, pHi * 1.6] : undefined,
+            dnds: isFinite(nLo) && nHi > 0 ? [nLo / 1.4, nHi * 1.4] : undefined,
+            lineage,
         };
     }
     const YDOM = unionYDomains();
@@ -347,9 +515,12 @@ export function render(container, data, opts = {}) {
 
         slots = PANELS.map((d) => {
             const { el, head, slot } = cell(d.letter, d.legend(P));
-            slot.appendChild(d.plot(panelWidth, P, YDOM[d.key]));
+            const span = d.span && twoCol;
+            if (span) el.style.gridColumn = "1 / -1";
+            const width = span ? Math.floor(totalWidth) : panelWidth;
+            slot.appendChild(d.plot(width, P, YDOM[d.key]));
             grid.append(el);
-            return { d, head, slot, width: panelWidth };
+            return { d, head, slot, width };
         });
         root.appendChild(grid);
     }
