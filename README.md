@@ -52,7 +52,8 @@ Each hue keeps one meaning across figures:
   S9 sweep shades each corpus's hue dark → base → light for λ = 0 → 0.5 → 1
 - **brown** (#9f7d4b): all substitutions, synonymous included
 - **red** (#dc2100): called-out sites (known C4 sites, the C4 pathway)
-- **signed shifts**: the palette's blue ↔ red diverging ramp
+- **signed values** (the Δγ heatmap, cumulative fitness on Auspice trees): the palette's blue ↔ red diverging
+  ramp, negative blue and positive red (a neutral near-white centre, equal chroma on both arms)
 
 Rubisco clades sample the n = 10 categorical set in tree order, chlorophytes (slate) through angiosperms
 (purple), skipping its blue and red so no clade shares the primary blue or the red of the known C4 sites.

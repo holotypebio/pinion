@@ -43,11 +43,12 @@ def stroke_of(c):
 GRAY = {"ink": "#181b1e", "fill": "#3e4144", "muted": "#686b6e", "gray": "#a2a4a6", "line": "#d3d4d6",
         "wash": "#eaebec"}
 
-# Sequential ramps (dark -> light, 9 steps) and the blue <-> red diverging ramp (blue end first).
+# Sequential ramps (dark -> light, 9 steps) and the blue <-> red diverging ramp (low / blue end first: a neutral
+# near-white centre, and equal chroma on both arms at each step), as written by scripts/palette_dense.ts.
 BLUE_RAMP = ["#122f4d", "#1e4368", "#2b5885", "#396ea2", "#4884bf", "#5c9cda", "#85b3e0", "#abc9e8", "#d0e0f1"]
 PURPLE_RAMP = ["#3d2438", "#553450", "#6d456b", "#865787", "#9f69a5", "#b580bf", "#c39fcd", "#d3bddb", "#e4d9ea"]
-DIVERGING_BLUE_RED = ["#122f4d", "#35587d", "#6283a8", "#a1b0c0", "#dfdddd", "#c7a59e", "#bd6252", "#903022",
-                      "#5b0700"]
+DIVERGING_BLUE_RED = ["#275889", "#3b7ec1", "#68a6e7", "#aecef1", "#f5f5f5", "#efbdb3", "#e08575", "#b85b4b",
+                      "#823e33"]
 
 # One meaning per hue across figures.
 ROLE = {
@@ -129,7 +130,12 @@ def check():
     bad = [k for k in py if js.get(k) != py[k]] + [k for k in js if k not in py]
     for k in bad:
         print(f"MISMATCH {k}: palette.py={py.get(k)!r} palette.js={js.get(k)!r}")
-    dense = json.loads(DENSE.read_text())["colors"]
+    derived = json.loads(DENSE.read_text())
+    if derived["diverging_blue_red"] != DIVERGING_BLUE_RED:
+        bad.append("DIVERGING_BLUE_RED vs palette_dense.json")
+        print(f"MISMATCH DIVERGING_BLUE_RED: palette.py={DIVERGING_BLUE_RED} "
+              f"palette_dense.json={derived['diverging_blue_red']}")
+    dense = derived["colors"]
     if dense[0] != BLUE or dense[-1] != PURPLE:
         bad.append("DENSE ends")
         print(f"MISMATCH palette_dense.json ends: {dense[0]} .. {dense[-1]} (want {BLUE} .. {PURPLE})")
@@ -139,7 +145,7 @@ def check():
             print(f"MISMATCH palette_dense.json lacks pinned hue {pin}")
     if bad:
         sys.exit(1)
-    print(f"palette.py == viz/lib/palette.js ({len(py)} constants); palette_dense.json ends and pins ok")
+    print(f"palette.py == viz/lib/palette.js ({len(py)} constants); palette_dense.json diverging, ends and pins ok")
 
 
 if __name__ == "__main__":

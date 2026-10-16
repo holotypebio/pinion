@@ -31,8 +31,8 @@ const INK = "#333";      // panel letters, rules, frames
 const MUTED = GRAY.gray; // nulls: matched placebo branches, the permuted substitution
 // BLUE (palette primary): the observed series (C3->C4 origins, observed shifts)
 const C4 = RED;          // known C4 sites (the palette's highlight red, as the C4 pathway)
-// Δγ heatmap: the palette's blue <-> red diverging ramp, negative (deleterious shift) red, positive blue.
-const DELTA_RANGE = [...DIVERGING_BLUE_RED].reverse();
+// Δγ heatmap: the palette's blue <-> red diverging ramp in its own orientation, negative blue, positive red.
+const DELTA_RANGE = DIVERGING_BLUE_RED;
 const AAS = "ACDEFGHIKLMNPQRSTVWY".split("");
 const fmt = (x, d = 2) => (x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d));
 

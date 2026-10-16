@@ -33,10 +33,11 @@ export const GRAY = {
     wash: "#eaebec",
 };
 
-// Sequential ramps (dark -> light, 9 steps) and the blue <-> red diverging ramp (blue end first).
+// Sequential ramps (dark -> light, 9 steps) and the blue <-> red diverging ramp (low / blue end first: a neutral
+// near-white centre, and equal chroma on both arms at each step), as written by scripts/palette_dense.ts.
 export const BLUE_RAMP = ["#122f4d", "#1e4368", "#2b5885", "#396ea2", "#4884bf", "#5c9cda", "#85b3e0", "#abc9e8", "#d0e0f1"];
 export const PURPLE_RAMP = ["#3d2438", "#553450", "#6d456b", "#865787", "#9f69a5", "#b580bf", "#c39fcd", "#d3bddb", "#e4d9ea"];
-export const DIVERGING_BLUE_RED = ["#122f4d", "#35587d", "#6283a8", "#a1b0c0", "#dfdddd", "#c7a59e", "#bd6252", "#903022", "#5b0700"];
+export const DIVERGING_BLUE_RED = ["#275889", "#3b7ec1", "#68a6e7", "#aecef1", "#f5f5f5", "#efbdb3", "#e08575", "#b85b4b", "#823e33"];
 
 // One meaning per hue across figures.
 export const ROLE = {
