@@ -515,9 +515,14 @@ rule rubisco_annotate_auspice_embedding:
     """Push PC1/PC2/UMAP + the accessible positive-selection counts (Analysis 2) and each branch's background shift
     at unchanged sites (Analysis 3: shift_rms, n_reshaped) onto the fitness-annotated rbcL tree (flat per-node
     join on node_id), so Auspice's scatterplot layout can embed the tree in preference space (x=PC1, y=PC2).
-    Reads the committed context seams; chained after rubisco_annotate_auspice. Laptop-runnable."""
+    Then gives clade / pathway / train_test / order / cumulative_fitness the shared figure palette
+    (scripts/color_auspice.py), as meta.colorings[].scale. Reads the committed context seams; chained after
+    rubisco_annotate_auspice. Laptop-runnable."""
     input:
         script="scripts/annotate_auspice_embedding.py",
+        color="scripts/color_auspice.py",
+        palette="scripts/palette.py",
+        dense="scripts/palette_dense.json",
         auspice=RUBISCO_AUSPICE_OUT,
         embedding=RUBISCO_EMBEDDING,
         shifts=RUBISCO_SHIFTS,
@@ -531,6 +536,8 @@ rule rubisco_annotate_auspice_embedding:
         mkdir -p logs/rubisco rubisco/data/auspice
         python scripts/annotate_auspice_embedding.py \
             --auspice {input.auspice} --embedding {input.embedding} {input.shifts} --out {output} 2>&1 | tee {log}
+        python scripts/color_auspice.py --auspice {output} --out {output} \
+            --tree-order order --diverging cumulative_fitness 2>&1 | tee -a {log}
         """
 
 

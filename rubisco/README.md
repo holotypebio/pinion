@@ -159,8 +159,12 @@ snakemake --cores 1 rubisco_auspice_embedding     # -> rubisco/data/auspice/rbcL
 git add rubisco/source-data && git commit
 ```
 
-Load `rbcL.embedding.auspice.json` in auspice.us, choose the **scatter** layout, set x=PC1 / y=PC2, and color by
-`pathway` or `clade`; the tree's branches draw ancestor→descendant trajectories through preference space. The
+Load `rbcL.embedding.auspice.json` in auspice.us (or `nextstrain view rubisco/data/auspice`), choose the **scatter**
+layout, set x=PC1 / y=PC2, and color by `pathway` or `clade`; the tree's branches draw ancestor→descendant
+trajectories through preference space. The rule's last step (`scripts/color_auspice.py`) gives `clade`, `pathway`,
+`train_test`, `order` (182 values, sampled along the palette path in tree order) and `cumulative_fitness` (low blue
+↔ high red about 0, saturating at the 99th percentile of |value|) the manuscript figures' palette as JSON color scales;
+any viewer built on upstream Auspice honors them. The
 committed seam `preference_embedding.json` holds each node's PC1/PC2/UMAP coordinates, the accessible
 positive-selection counts, and the PCA explained-variance / confident-site / sampling / seed metadata. The raw
 `logp.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`.

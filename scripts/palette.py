@@ -5,10 +5,14 @@ that write colors into ``viz/*/data/*.json``. The source is the palette repo (``
 ``default/palette.config.json``, computed by ``src/palette.ts``).
 
     python scripts/palette.py check     # assert every constant here equals its viz/lib/palette.js twin
+
+``categorical_dense(n)`` draws any number of categorical colors (e.g. 182 taxonomic orders in an Auspice tree) from
+``scripts/palette_dense.json``, a dense sample of the palette's categorical path written by ``scripts/palette_dense.ts``.
 """
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
@@ -75,6 +79,16 @@ CLADE_COLORS = {
 PATHWAY_COLORS = {"C3": BLUE_GRAY, "C3-C4": YELLOW, "C4": RED, "CAM": GREEN}
 
 JS = pathlib.Path(__file__).resolve().parents[1] / "viz" / "lib" / "palette.js"
+DENSE = pathlib.Path(__file__).resolve().parent / "palette_dense.json"
+
+
+def categorical_dense(n):
+    """``n`` categorical colors spread evenly along the palette path (blue -> purple): evenly spaced picks from the
+    dense equal-ΔE sample, which approximates the palette's own ``categorical(n)`` for large n."""
+    colors = json.loads(DENSE.read_text())["colors"]
+    if n == 1:
+        return [colors[0]]
+    return [colors[round(i * (len(colors) - 1) / (n - 1))] for i in range(n)]
 
 
 def _parse_js(text):
@@ -111,13 +125,21 @@ def _parse_js(text):
 
 def check():
     js = _parse_js(JS.read_text())
-    py = {k: v for k, v in globals().items() if k.isupper() and k != "JS"}
+    py = {k: v for k, v in globals().items() if k.isupper() and k not in ("JS", "DENSE")}
     bad = [k for k in py if js.get(k) != py[k]] + [k for k in js if k not in py]
     for k in bad:
         print(f"MISMATCH {k}: palette.py={py.get(k)!r} palette.js={js.get(k)!r}")
+    dense = json.loads(DENSE.read_text())["colors"]
+    if dense[0] != BLUE or dense[-1] != PURPLE:
+        bad.append("DENSE ends")
+        print(f"MISMATCH palette_dense.json ends: {dense[0]} .. {dense[-1]} (want {BLUE} .. {PURPLE})")
+    for pin in (BLUE, YELLOW, RED, PURPLE, GREEN):
+        if pin not in dense:
+            bad.append("DENSE pins")
+            print(f"MISMATCH palette_dense.json lacks pinned hue {pin}")
     if bad:
         sys.exit(1)
-    print(f"palette.py == viz/lib/palette.js ({len(py)} constants)")
+    print(f"palette.py == viz/lib/palette.js ({len(py)} constants); palette_dense.json ends and pins ok")
 
 
 if __name__ == "__main__":

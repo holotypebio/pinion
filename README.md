@@ -58,4 +58,6 @@ Rubisco clades sample the n = 10 categorical set in tree order, chlorophytes (sl
 (purple), skipping its blue and red so no clade shares the primary blue or the red of the known C4 sites.
 The lattice residue classes (hydrophobic yellow, polar green, charged blue) are a self-contained key within the
 lattice figures. After changing a color, rebuild the figure data with `snakemake` and the PNGs with
-`press figures manuscript`.
+`press figures manuscript`. Auspice trees get the same colors as JSON color scales via `scripts/color_auspice.py`
+(large categoricals such as taxonomic order draw from `scripts/palette_dense.json`, a dense sample of the palette
+path written by `scripts/palette_dense.ts`).
