@@ -34,11 +34,12 @@
 
 import * as Plot from "../lib/plot.js";
 import { buildLegend } from "../lib/colors.js";
+import { GRAY, strokeOf } from "../lib/palette.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
 const INK = "#333";      // panel letter / zero + drift rules
-const MUTED = "#8a8f98"; // random diagonal / 10%-nominated guide
+const MUTED = GRAY.gray; // references: random diagonal, 10%-nominated guide, 1:1 line (the palette's null grey)
 
 // A bin list [{x1,x2,y}] -> a flat step outline [{x,y}] (horizontal across each bin, vertical risers between).
 function stepPoints(bins) {
@@ -358,7 +359,7 @@ export function render(container, data, opts = {}) {
             Plot.line(phi, { x: "x", y: "y", stroke: p.kimuraColor, strokeWidth: 1.8, strokeDasharray: "5,4" }),
             Plot.ruleX(all.filter((d) => d.lo > 0 && d.hi > 0), { x: "x", y1: "lo", y2: "hi", stroke: p.color,
                 strokeWidth: 1.2, strokeOpacity: 0.8 }),
-            Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: "white", strokeWidth: 1.3, r: 3.2 }),
+            Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: "white", strokeWidth: 1.8, r: 3.4 }),
             Plot.dot(all, { x: "x", y: "y", fill: p.color, r: 2.4 }),
         ];
         return Plot.plot(base(width, {
@@ -418,7 +419,7 @@ export function render(container, data, opts = {}) {
             marks: [
                 Plot.frame({ anchor: "bottom", stroke: INK }),
                 Plot.ruleY(rows.filter((c) => c.lo > 0 && c.hi > 0), { y: "label", x1: "lo", x2: "hi",
-                    stroke: (c) => c.color, strokeWidth: 2 }),
+                    stroke: (c) => strokeOf(c.color), strokeWidth: 2 }),
                 Plot.tickX(rows.filter((c) => c.model > 0), { y: "label", x: "model", stroke: INK, strokeWidth: 2.2 }),
                 Plot.dot(rows, { y: "label", x: "emp", fill: (c) => c.color, stroke: "white", strokeWidth: 0.8, r: 5 }),
             ],

@@ -120,6 +120,7 @@ rule rubisco_fitness_effects_data:
     the synonymous-yardstick seam (dnds.json), which re-anchors panel D on synonymous changes and adds panel E."""
     input:
         script="scripts/build_fitness_effects_data.py",
+        palette="scripts/palette.py",
         dfe="rubisco/source-data/fitness-effects/dfe.json",
         strat="rubisco/source-data/fitness-effects/strat.json",
         additive=RUBISCO_ADDITIVE_BUNDLE,
@@ -674,6 +675,7 @@ rule rubisco_context_fig:
     plus the pinned tree (clade / pathway / parents for the preference-space panel)."""
     input:
         script="rubisco/scripts/build_context_figure.py",
+        palette="scripts/palette.py",
         embedding=RUBISCO_EMBEDDING,
         convergence=RUBISCO_CONVERGENCE,
         shifts=RUBISCO_SHIFTS,

@@ -22,14 +22,17 @@
 
 import * as Plot from "../lib/plot.js";
 import { buildLegend, colorScale } from "../lib/colors.js";
+import { BLUE, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
 const MARGIN_BOTTOM = 42; // px under a panel's x axis (tick labels + axis label)
 const INK = "#333";      // panel letters, rules, frames
-const MUTED = "#9aa0a8"; // nulls: matched placebo branches, the permuted substitution
-const BLUE = "#3a6fb0";  // the primary series (C3->C4 origins, observed shifts)
-const C4 = "#D2553C";    // known C4 sites (the tree's pathway color for C4)
+const MUTED = GRAY.gray; // nulls: matched placebo branches, the permuted substitution
+// BLUE (palette primary): the observed series (C3->C4 origins, observed shifts)
+const C4 = RED;          // known C4 sites (the palette's highlight red, as the C4 pathway)
+// Δγ heatmap: the palette's blue <-> red diverging ramp, negative (deleterious shift) red, positive blue.
+const DELTA_RANGE = [...DIVERGING_BLUE_RED].reverse();
 const AAS = "ACDEFGHIKLMNPQRSTVWY".split("");
 const fmt = (x, d = 2) => (x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d));
 
@@ -340,15 +343,16 @@ export function render(container, data, opts = {}) {
             height: h, marginLeft: left, marginRight: HEAT.right, marginTop: HEAT.top, marginBottom: HEAT.bottom,
             x: ax({ label: null, domain: AAS, axis: "top", tickSize: 0, padding: 0.06 }),
             y: ax({ label: null, domain: ylabs, tickSize: 0, padding: 0.06 }),
-            color: { type: "diverging", scheme: "RdBu", domain: [-m, m], pivot: 0 },
+            color: { type: "linear", domain: DELTA_RANGE.map((_, k) => -m + (2 * m * k) / (DELTA_RANGE.length - 1)),
+                range: DELTA_RANGE, interpolate: "lab", clamp: true },
             marks: [
                 Plot.cell(cells, { x: "x", y: "y", fill: "v",
                     title: (d) => `${d.y.split(" ")[0]}→${d.x}: Δγ ${fmt(d.v)} (γ ${fmt(d.gp)} → ${fmt(d.gc)})` }),
                 Plot.cell(acc, { x: "x", y: "y", fill: "none", stroke: INK, strokeWidth: 1, inset: 0.5 }),
                 Plot.dot(refs, { x: "x", y: "y", r: 1.6, fill: INK }),
-                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: "#111", stroke: "#fff", strokeWidth: 0.8, dx: -3,
+                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: GRAY.ink, stroke: "#fff", strokeWidth: 0.8, dx: -3,
                     title: (d) => `later in subtree: ${d.n}×` }),
-                Plot.dot(sis, { x: "x", y: "y", r: 3.2, fill: "none", stroke: "#111", strokeWidth: 1.2, dx: 3,
+                Plot.dot(sis, { x: "x", y: "y", r: 3.2, fill: "none", stroke: GRAY.ink, strokeWidth: 1.2, dx: 3,
                     title: (d) => `in sister lineage: ${d.n}×` }),
             ],
         }));
@@ -373,8 +377,12 @@ export function render(container, data, opts = {}) {
         return sel;
     }
     function legendCase() {
-        return legend([{ key: "s", color: "#111", label: "later in subtree" },
-                       { key: "a", color: "#cdd0d6", label: "accessible (outlined)" }]);
+        const lg = legend([{ key: "s", color: GRAY.ink, label: "later in subtree" },
+                           { key: "a", color: "#fff", label: "accessible (outlined)" }]);
+        // the accessible swatch is an outlined box, as the cells are
+        Object.assign(lg.querySelector('[data-variant="a"] span').style, { border: `1px solid ${INK}`,
+            boxSizing: "border-box" });
+        return lg;
     }
     function caseCaption() {
         const cs = data.cases[caseIdx];

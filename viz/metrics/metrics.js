@@ -13,6 +13,7 @@
 //   x: { kind:"ordinal", label, order:[levelKey...], labels:{levelKey->tick}, d:{levelKey->hamming} },
 //   metrics: [{ key, label, dir:"up"|"down", ceiling:bool }],
 //   families: ["all","simple","complex"], default_family, arms:[...], default_arm,
+//   familyColors?: { all, simple, complex },   // hue = training objective, shade = family (builder-chosen)
 //   ceilings: { family: { arm: number } },
 //   records: [{ level, family, arm, metric, mean, sd, n_seeds }],
 // }
@@ -24,8 +25,10 @@
 import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
 import { buildLegend } from "../lib/colors.js";
+import { BLUE_RAMP, GRAY, ROLE } from "../lib/palette.js";
 
-const FAMILY_COLOR = { all: "#333333", simple: "#2b6cb0", complex: "#c05621" };
+// Fallback family colors when the data carries none (data.familyColors): the co-train hue, shaded by family.
+const FAMILY_COLOR = { all: ROLE.primary, simple: BLUE_RAMP[6], complex: BLUE_RAMP[1] };
 const FAMILY_NAME = { all: "combined", simple: "simple", complex: "complex" };
 const ARM_LABEL = {
     train: "train",
@@ -54,7 +57,7 @@ export function render(container, data, opts = {}) {
     const seriesKeys = () => (seriesField === "family"
         ? (famMode === "split" ? ["simple", "complex"] : ["all"])
         : series.order);
-    const seriesColor = (k) => series?.colors?.[k] ?? FAMILY_COLOR[k] ?? "#808080";
+    const seriesColor = (k) => series?.colors?.[k] ?? data.familyColors?.[k] ?? FAMILY_COLOR[k] ?? GRAY.gray;
     const seriesName = (k) => series?.labels?.[k] ?? FAMILY_NAME[k] ?? k;
 
     const root = document.createElement("div");

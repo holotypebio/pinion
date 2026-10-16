@@ -58,6 +58,7 @@ from context_gain import AA20, _f, compute_mu, load_mu_head, log_phi, torch_devi
 from candidates import CODON_TABLE, MUT_ORDER, enumerate_nt_candidates  # noqa: E402  (scripts/vendor)
 from effect_shifts import N_SITES, Tables, Tree, _NT, spearman  # noqa: E402
 from build_context_figure import CLADE_NAMES, CLADES, OTHER_COLOR  # noqa: E402
+from palette import CLADE_COLORS  # noqa: E402  (on sys.path via build_context_figure)
 
 EDGES = np.array([-np.inf] + list(range(-15, 26)) + [np.inf])   # unit-wide gamma bins over [-15, 25] + tails
 NBIN = EDGES.size - 1
@@ -233,15 +234,6 @@ def read_scoring_corpus(path):
                 sys.exit(f"dnds_calibration: unexpected role {r['role']!r}")
             orf.setdefault(r["parent_id"], r["orf_nt"])
     return br, orf
-
-
-def clade_colors(auspice_path):
-    """Auspice's clade color scale (as build_context_figure.py uses it)."""
-    meta = json.loads(pathlib.Path(auspice_path).read_text()).get("meta", {})
-    for c in meta.get("colorings", []):
-        if c.get("key") == "clade":
-            return dict(c.get("scale") or [])
-    return {}
 
 
 # ---------------------------------------------------------------------------------------------- run
@@ -499,7 +491,6 @@ def run(args):
     out["stats"] = {"tiles": stats_t, "robustness": robust}
 
     # --- per-clade pooled omegas (branch level, family-bootstrap CIs on the empirical one)
-    scale = clade_colors(args.auspice)
     crow = []
     for c in CLADES + ["other"]:
         sel = U[clade[U] == c]
@@ -511,7 +502,7 @@ def run(args):
         np.add.at(num, [fi[g] for g in fam[sel]], n_ns[sel])
         np.add.at(den, [fi[g] for g in fam[sel]], E0[sel])
         lo, hi = boot_ratio(num[:, None], den[:, None], args.boot, args.seed)
-        crow.append({"key": c, "label": CLADE_NAMES.get(c, c), "color": scale.get(c, OTHER_COLOR),
+        crow.append({"key": c, "label": CLADE_NAMES.get(c, c), "color": CLADE_COLORS.get(c, OTHER_COLOR),
                      "n_branches": int(sel.size), "n_families": len(fs), "N": int(n_ns[sel].sum()),
                      "S": int(n_syn[sel].sum()), "emp": _f(n_ns[sel].sum() / E0[sel].sum(), 5),
                      "lo": _f(lo[0], 5), "hi": _f(hi[0], 5),

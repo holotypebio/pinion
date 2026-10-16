@@ -196,10 +196,11 @@ snakemake --cores 1 s9        # -> viz/card-curve/data/s9-sweep.json (rule s9_ca
 
 The `card-curve` viz component (`viz/card-curve/`) renders the 3×4 grid (A–L): rows are the three lever views
 above, columns are train/held-out nonsyn info gain and train/held-out median substitution γ. The broad-λ row
-uses an ordinal yellow ramp, the narrow-λ row an ordinal purple ramp, and row 3 pairs broad (yellow) vs. narrow
-(purple); a dashed guide marks one epoch (10k steps) and a filled dot marks the primary checkpoint
-(narrow λ=0.5 at one epoch). `s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and
-training DFE land in the expected bands (guards against a grossly wrong curve).
+runs dark → base → light purple for λ = 0 → 0.5 → 1, the narrow-λ row dark → base → light blue, and row 3
+pairs broad (purple) vs. narrow (blue), following the shared figure palette (`scripts/palette.py`); a dashed guide
+marks one epoch (10k steps) and a filled dot marks the primary checkpoint (narrow λ=0.5 at one epoch).
+`s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and training DFE land in the expected bands
+(guards against a grossly wrong curve).
 
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
 > its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.

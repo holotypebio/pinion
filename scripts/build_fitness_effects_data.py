@@ -35,9 +35,11 @@ import pathlib
 
 import numpy as np
 
-# report-card role palette (from plot_dfe.py): nonsyn / selection-aware = blue, all = brown,
-# available pool = grey, Kimura = near-black.
-NON, ALLC, AVAIL, KIMURA = "#3471ae", "#9f7d4b", "#c9c9c9", "#111111"
+from palette import CLADE_COLORS, ROLE
+
+# Roles from the shared palette (scripts/palette.py): nonsyn / selection-aware = the primary blue, all substitutions
+# = brown, available pool = light grey, Kimura = ink.
+NON, ALLC, AVAIL, KIMURA = ROLE["primary"], ROLE["allSubs"], ROLE["available"], ROLE["theory"]
 
 
 def phi(g):
@@ -163,7 +165,7 @@ def _panels(dfe, strat, min_count=10, shared_gamma_edges=None):
 
 
 PHI_GRID = np.round(np.arange(-15.0, 40.0001, 0.1), 3)   # the unscaled Kimura curve for the re-anchored panel D
-HELDOUT = "#8fb3d9"                                       # held-out branches (open circles), a tint of NON
+HELDOUT = ROLE["heldout"]                                 # held-out branches (yellow rings), as in fig:evaluation
 
 
 def _phi_stable(g):
@@ -196,13 +198,15 @@ def _dnds_panels(dn, model):
     ix = {c: i for i, c in enumerate(cols)}
     ez = "EZ_full" if model == "full" else "EZ_add"
     rows = dn["tiles"]["rows"]
-    clades = [{"key": c["key"], "label": c["label"], "color": c["color"]} for c in dn["clades"]]
+    # Clade colors come from the shared palette by key, not from the seam, so a palette change needs no recalibration.
+    color = {c["key"]: CLADE_COLORS.get(c["key"], CLADE_COLORS["other"]) for c in dn["clades"]}
+    clades = [{"key": c["key"], "label": c["label"], "color": color[c["key"]]} for c in dn["clades"]]
     lineage = {
         "xlabel": "Expected dN/dS from model", "ylabel": "Empirical dN/dS",
         "summaryLabel": "dN/dS (dot: empirical, 95% CI; tick: model)",
         "x": [round(r[ix[ez]] / r[ix["E0"]], 5) for r in rows], "y": [round(r[ix["N"]] / r[ix["E0"]], 5) for r in rows],
         "s": [r[ix["S"]] for r in rows], "clade": [r[ix["clade"]] for r in rows], "clades": clades,
-        "summary": [{"key": c["key"], "label": c["label"], "color": c["color"], "emp": c["emp"], "lo": c["lo"],
+        "summary": [{"key": c["key"], "label": c["label"], "color": color[c["key"]], "emp": c["emp"], "lo": c["lo"],
                      "hi": c["hi"], "model": c[model]} for c in dn["clades"] if c["key"] != "other"],
         "tileSyn": dn["tiles"]["K"], "rho": round(dn["stats"]["tiles"][model]["spearman"], 4),
     }

@@ -1,0 +1,126 @@
+"""The Pegasus palette and the one meaning each hue carries across the manuscript's figures.
+
+Mirrors ``viz/lib/palette.js``, which is the reference for the components. This copy serves the Python builders
+that write colors into ``viz/*/data/*.json``. The source is the palette repo (``../palette``, seed
+``default/palette.config.json``, computed by ``src/palette.ts``).
+
+    python scripts/palette.py check     # assert every constant here equals its viz/lib/palette.js twin
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+# Categorical n=8, in path order (blue -> blue-gray -> green -> olive -> yellow -> brown -> red -> purple).
+BLUE = "#3471ae"
+BLUE_GRAY = "#8bb0be"
+GREEN = "#53af87"
+OLIVE = "#a7aa6a"
+YELLOW = "#ebbc00"
+BROWN = "#9f7d4b"
+RED = "#dc2100"
+PURPLE = "#8a629d"
+CATEGORICAL_8 = [BLUE, BLUE_GRAY, GREEN, OLIVE, YELLOW, BROWN, RED, PURPLE]
+# Categorical n=10 (the palette's default count): n=8 plus a second blue-grey and a second brown.
+CATEGORICAL_10 = [BLUE, "#7298b5", "#99c7c9", GREEN, OLIVE, YELLOW, "#b99345", "#986544", RED, PURPLE]
+
+# Darker companions for thin strokes and small marks, for the fills below 3:1 contrast on paper.
+STROKE = {BLUE_GRAY: "#6d919f", GREEN: "#3f9c75", OLIVE: "#8f9152", YELLOW: "#af8b00",
+          "#7298b5": "#6c92ae", "#99c7c9": "#689497", "#b99345": "#ad8638"}
+
+
+def stroke_of(c):
+    return STROKE.get(c, c)
+
+
+# Neutrals: the palette's ink -> paper mixes.
+GRAY = {"ink": "#181b1e", "fill": "#3e4144", "muted": "#686b6e", "gray": "#a2a4a6", "line": "#d3d4d6",
+        "wash": "#eaebec"}
+
+# Sequential ramps (dark -> light, 9 steps) and the blue <-> red diverging ramp (blue end first).
+BLUE_RAMP = ["#122f4d", "#1e4368", "#2b5885", "#396ea2", "#4884bf", "#5c9cda", "#85b3e0", "#abc9e8", "#d0e0f1"]
+PURPLE_RAMP = ["#3d2438", "#553450", "#6d456b", "#865787", "#9f69a5", "#b580bf", "#c39fcd", "#d3bddb", "#e4d9ea"]
+DIVERGING_BLUE_RED = ["#122f4d", "#35587d", "#6283a8", "#a1b0c0", "#dfdddd", "#c7a59e", "#bd6252", "#903022",
+                      "#5b0700"]
+
+# One meaning per hue across figures.
+ROLE = {
+    "primary": BLUE,          # the co-trained model, its training data and its signal (train, co-train, nonsyn, observed)
+    "heldout": YELLOW,        # held-out data
+    "baseline": GRAY["muted"],  # the MLM-only (lambda = 0) arm
+    "null": GRAY["gray"],     # nulls and references: placebo, permuted, random, guides, the "other" clade
+    "available": GRAY["line"],  # the available candidate pool
+    "theory": GRAY["ink"],    # the Kimura fixation curve
+    "ligand": PURPLE,         # lattice ligand
+    "allSubs": BROWN,         # all substitutions, synonymous included
+    "highlight": RED,         # known / called-out (known C4 sites, the C4 pathway)
+}
+
+# Clades sample the n=10 categorical set in tree order, root -> crown, skipping its blue and red, so no clade shares
+# the primary blue (nonsyn, observed) or the highlight red (known C4 sites) of the panels beside it. Pathways keep C4
+# red.
+CLADE_COLORS = {
+    "chlorophytes": "#7298b5",
+    "streptophyte_algae": "#99c7c9",
+    "liverworts": GREEN,
+    "mosses": OLIVE,
+    "lycophytes": YELLOW,
+    "ferns": "#b99345",
+    "gymnosperms": "#986544",
+    "angiosperms": PURPLE,
+    "other": GRAY["gray"],
+}
+PATHWAY_COLORS = {"C3": BLUE_GRAY, "C3-C4": YELLOW, "C4": RED, "CAM": GREEN}
+
+JS = pathlib.Path(__file__).resolve().parents[1] / "viz" / "lib" / "palette.js"
+
+
+def _parse_js(text):
+    """The palette.js constants as Python values: hex scalars, hex arrays, and objects whose values are hexes or
+    references to the scalars / GRAY entries (``BLUE``, ``GRAY.muted``); computed keys (``[BLUE_GRAY]``) resolve."""
+    out = {}
+
+    def val(tok):
+        tok = tok.strip()
+        if tok.startswith('"'):
+            return tok.strip('"')
+        if tok.startswith("GRAY."):
+            return out["GRAY"][tok[5:]]
+        return out[tok]
+
+    for name, body in re.findall(r"export const (\w+) = ([^;]+);", text, flags=re.S):
+        body = body.strip()
+        if body.startswith('"'):
+            out[name] = body.strip('"')
+        elif body.startswith("["):
+            out[name] = [val(t) for t in body[1:-1].split(",") if t.strip()]
+        elif body.startswith("{"):
+            obj = {}
+            for line in re.sub(r"//[^\n]*", "", body[1:-1]).replace("\n", " ").split(","):
+                if not line.strip():
+                    continue
+                k, v = line.split(":", 1)
+                k = k.strip().strip('"')
+                k = val(k[1:-1]) if k.startswith("[") else k
+                obj[k] = val(v)
+            out[name] = obj
+    return out
+
+
+def check():
+    js = _parse_js(JS.read_text())
+    py = {k: v for k, v in globals().items() if k.isupper() and k != "JS"}
+    bad = [k for k in py if js.get(k) != py[k]] + [k for k in js if k not in py]
+    for k in bad:
+        print(f"MISMATCH {k}: palette.py={py.get(k)!r} palette.js={js.get(k)!r}")
+    if bad:
+        sys.exit(1)
+    print(f"palette.py == viz/lib/palette.js ({len(py)} constants)")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["check"]:
+        sys.exit(__doc__)
+    check()

@@ -28,6 +28,13 @@ import re
 
 import numpy as np
 
+from palette import BLUE_RAMP, GRAY, ROLE
+
+# Hue = training objective (shared palette, scripts/palette.py): MLM-only (λ=0) is the baseline grey, co-training
+# the primary blue. Shade = ligand family in the "by family" view: simple lighter, complex darker.
+MLM_FAMILY_COLORS = {"all": ROLE["baseline"], "simple": GRAY["gray"], "complex": GRAY["fill"]}
+COTRAIN_FAMILY_COLORS = {"all": ROLE["primary"], "simple": BLUE_RAMP[6], "complex": BLUE_RAMP[1]}
+
 # --- thinning axis (Experiment A): identity% + Hamming d = round((1-θ)·18) per level ---
 THIN_LEVELS = [("full", None, None), ("id100", 100, 0), ("id94", 94, 1), ("id89", 89, 2),
                ("id83", 83, 3), ("id72", 72, 5), ("id67", 67, 6), ("id61", 61, 7),
@@ -180,6 +187,7 @@ def build_thinning(card_dir):
                     "stream, least→most thinned.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
               "labels": {lv: THIN_LABEL[lv] for lv in present}, "d": {lv: THIN_D[lv] for lv in present}},
+        "familyColors": MLM_FAMILY_COLORS,
         **_common(recs, ceilings),
     }
 
@@ -203,6 +211,7 @@ def build_lambda(card_dir):
         "subtitle": "points = mean ± sd over seeds; each level at its mean resolved λ. "
                     "λ=0 pure MLM, λ=1 pure next-substitution.",
         "x": {"kind": "linear", "label": "Substitution proportion (λ)"},
+        "familyColors": COTRAIN_FAMILY_COLORS,
         **_common(recs, ceilings),
     }
 
@@ -247,7 +256,7 @@ def build_interaction(card_dir):
               "labels": {lv: THIN_LABEL[lv] for lv in present}, "d": {lv: THIN_D[lv] for lv in present}},
         "series": {"field": "model", "order": ["mlm", "cotrain"],
                    "labels": {"mlm": "MLM (λ=0)", "cotrain": "co-train (λ*)"},
-                   "colors": {"mlm": "#7a7a7a", "cotrain": "#2b6cb0"}},
+                   "colors": {"mlm": ROLE["baseline"], "cotrain": ROLE["primary"]}},
         **_common(recs, ceilings),
     }
 

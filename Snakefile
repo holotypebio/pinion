@@ -31,6 +31,7 @@ rule metrics_data:
     """Distill the report-card pile into viz/metrics/data/<figure>.json (+ meta.json)."""
     input:
         script="scripts/build_metrics_data.py",
+        palette="scripts/palette.py",
         cards=glob.glob("metrics-analysis/cards/*.json"),
     output:
         expand("viz/metrics/data/{fig}.json", fig=FIGURES),

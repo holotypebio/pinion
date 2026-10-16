@@ -35,3 +35,27 @@ From `manuscript/`, preview or build with [`press`](https://github.com/pegasus-r
 press preview manuscript   # live dev server with the interactive figures
 press build manuscript     # self-contained static bundle in manuscript/dist/
 ```
+
+### Figure colors
+
+Every data color comes from the Pegasus palette (`../palette`). The components read `viz/lib/palette.js` and the
+Python data builders read its mirror, `scripts/palette.py`; `python scripts/palette.py check` asserts the two agree.
+Each hue keeps one meaning across figures:
+
+- **blue** (#3471ae): the co-trained model, its training data and its signal (train, co-train, nonsynonymous,
+  observed)
+- **yellow** (#ebbc00): held-out data
+- **gray**: the MLM-only (λ = 0) baseline in the lattice figures (#686b6e), nulls and references such as placebos, permuted
+  substitutions and guides (#a2a4a6), and the available candidate pool (#d3d4d6)
+- **ink, dashed** (#181b1e): the Kimura fixation curve
+- **purple** (#8a629d): the lattice ligand, and the broad MLM corpus in the S9 sweep (which has no ligand); the
+  S9 sweep shades each corpus's hue dark → base → light for λ = 0 → 0.5 → 1
+- **brown** (#9f7d4b): all substitutions, synonymous included
+- **red** (#dc2100): called-out sites (known C4 sites, the C4 pathway)
+- **signed shifts**: the palette's blue ↔ red diverging ramp
+
+Rubisco clades sample the n = 10 categorical set in tree order, chlorophytes (slate) through angiosperms
+(purple), skipping its blue and red so no clade shares the primary blue or the red of the known C4 sites.
+The lattice residue classes (hydrophobic yellow, polar green, charged blue) are a self-contained key within the
+lattice figures. After changing a color, rebuild the figure data with `snakemake` and the PNGs with
+`press figures manuscript`.

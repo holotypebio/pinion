@@ -12,7 +12,8 @@ One figure, five panels in two rows (notes/2026-10-14-rubisco-context-dependence
     D  prespecified example substitutions: heatmap of the shift with later occurrences
     E  site-RMS shift at all unchanged sites vs 8RUC distance to the substitution, vs a permuted-j null
 
-Reads only the committed seams plus the pinned tree (clade / pathway / parents and its Auspice color scales).
+Reads only the committed seams plus the pinned tree (clade / pathway / parents). Clade and pathway colors come
+from the shared palette (scripts/palette.py), not the tree's Auspice scales.
 Writes ``<out-dir>/<dataset>.json`` and upserts the component-root ``meta.json``.
 
     build_context_figure.py --embedding source-data/context/preference_embedding.json \\
@@ -28,6 +29,9 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
+from palette import CLADE_COLORS, PATHWAY_COLORS  # noqa: E402
+
 # major clades in phylogenetic order (green algae -> seed plants); the rest pool into "other"
 CLADES = ["chlorophytes", "streptophyte_algae", "liverworts", "mosses", "lycophytes", "ferns", "gymnosperms",
           "angiosperms"]
@@ -35,7 +39,7 @@ CLADE_NAMES = {"chlorophytes": "Chlorophytes", "streptophyte_algae": "Streptophy
                "liverworts": "Liverworts", "mosses": "Mosses", "lycophytes": "Lycophytes", "ferns": "Ferns",
                "gymnosperms": "Gymnosperms", "angiosperms": "Angiosperms", "other": "Other"}
 PATHWAYS = ["C3", "C3-C4", "C4", "CAM"]
-OTHER_COLOR = "#9aa0a8"
+OTHER_COLOR = CLADE_COLORS["other"]
 
 
 def r(x, nd=3):
@@ -43,7 +47,7 @@ def r(x, nd=3):
 
 
 def walk(auspice):
-    """Pre-order node table: ids, parent index, clade, pathway, is_tip; and the Auspice color scales."""
+    """Pre-order node table: ids, parent index, clade, pathway, is_tip."""
     ids, parent, clade, pathway, tip = [], [], [], [], []
     stack = [(auspice["tree"], -1)]
     while stack:
@@ -58,8 +62,7 @@ def walk(auspice):
         tip.append(not kids)
         for k in reversed(kids):
             stack.append((k, i))
-    scales = {c["key"]: dict(c.get("scale") or []) for c in auspice["meta"].get("colorings", [])}
-    return ids, np.asarray(parent), clade, pathway, np.asarray(tip), scales
+    return ids, np.asarray(parent), clade, pathway, np.asarray(tip)
 
 
 def color_rows(keys, scale, names=None, start=0):
@@ -142,14 +145,14 @@ def build(args):
     cv = json.loads(pathlib.Path(args.convergence).read_text())
     with open(args.auspice) as fh:
         auspice = json.load(fh)
-    ids, parent, clade, pathway, _tip, scales = walk(auspice)
+    ids, parent, clade, pathway, _tip = walk(auspice)
 
     data = {
         "dataset": args.dataset, "label": args.label,
         "colors": {
-            "clade": color_rows(CLADES, scales.get("clade", {}), CLADE_NAMES)
-            + color_rows(["other"], {}, CLADE_NAMES, start=len(CLADES)),
-            "pathway": color_rows(PATHWAYS, scales.get("pathway", {})),
+            "clade": color_rows(CLADES, CLADE_COLORS, CLADE_NAMES)
+            + color_rows(["other"], CLADE_COLORS, CLADE_NAMES, start=len(CLADES)),
+            "pathway": color_rows(PATHWAYS, PATHWAY_COLORS),
         },
         "embedding": embedding_panel(emb, ids, parent, clade, pathway, args.per_cell, args.seed),
         "convergence": {k: cv[k] for k in ("summary", "placebo_alignment", "families", "sites")}

@@ -2,7 +2,7 @@
 // views (co-train mix λ at broad MLM · co-train mix λ at narrow MLM · broad-vs-narrow MLM at λ=0.5); columns
 // are four metrics (train/held-out nonsyn info gain, train/held-out median DFE). Each panel draws one
 // equal-weight line per lever level; y is shared per column (same metric, so comparable across levers); the
-// two DFE columns carry a dotted γ=0 reference. The grid is data-driven — it renders one row per lever
+// two DFE columns keep γ=0 in view (its gridline is the reference). The grid is data-driven — it renders one row per lever
 // present, so dropping/adding a lever needs no code change.
 //
 // data = {
@@ -48,7 +48,7 @@ export function render(container, data, opts = {}) {
     }
 
     // Shared y-domain for a metric (column) across every series in every lever (row), padded 8%;
-    // DFE columns always include γ=0 so the dotted reference is in view.
+    // DFE columns always include γ=0 so its gridline (the reference) is in view.
     function yDomain(metric) {
         let lo = Infinity, hi = -Infinity;
         for (const lv of levers) {

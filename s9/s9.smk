@@ -91,6 +91,7 @@ rule s9_fitness_effects_data:
     """Distill the committed bundle into viz/fitness-effects/data/s9.json (+ root meta.json)."""
     input:
         script="scripts/build_fitness_effects_data.py",
+        palette="scripts/palette.py",
         dfe="s9/source-data/fitness-effects/dfe.json",
         strat="s9/source-data/fitness-effects/strat.json",
     output:
@@ -111,6 +112,7 @@ rule s9_card_curve_data:
     """Distill the committed recipe-sweep card curves into viz/card-curve/data/s9-sweep.json (+ meta.json)."""
     input:
         script="scripts/build_card_curve_data.py",
+        palette="scripts/palette.py",
         sweep=S9_SWEEP_YAML,
         curves=S9_SWEEP_CURVES,
     output:

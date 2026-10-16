@@ -3,12 +3,9 @@
   "title": "Four levels of evaluation",
   "footnote": "Each dot is a sequence; connecting segments represent substitutions. Tree shapes and trajectory lengths are schematic.",
   "colors": {
-    "train": "#2b7bc4",
-    "heldout": "#e8ab07",
-    "cladeWash": "#fbf3d4",
-    "ligand": "#9d84bd",
-    "newCard": "#fdf8ea",
-    "newCardStroke": "#eadfb4"
+    "train": "#3471ae",
+    "heldout": "#ebbc00",
+    "ligand": "#8a629d"
   },
   "legend": [
     { "label": "Training data", "key": "train" },

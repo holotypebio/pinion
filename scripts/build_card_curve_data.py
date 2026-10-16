@@ -6,12 +6,12 @@ curves/, and emits one render-ready JSON for the `card-curve` viz component: thr
 (λ@broad / λ@narrow / MLM-corpus), each a set of training-step series, with four metric columns per row
 (train/test nonsyn info gain, train/test median DFE). Colours are embedded (press component contract).
 
-Colour scheme (validated with the dataviz skill):
-  - Two ORDINAL λ-sweep rows, one hue each: broad MLM = yellow ramp, narrow MLM = blue ramp (both validated
-    --ordinal: monotone lightness, visible step gaps, light end clears 2:1); λ runs 0 → 1 dark → light.
-  - The MLM-corpus row is a CATEGORICAL broad-vs-narrow comparison at λ=0.5, reusing each corpus's own λ=0.5
-    colour (broad #9d7c00, narrow #4884bf; CVD ΔE 21.8) so the λ=0.5 points match across rows.
-Identity is never colour-alone: every panel carries an ordered legend, and the anchor is also stroked heavier.
+Colour scheme (the shared palette's roles, scripts/palette.py):
+  - Each λ row takes its corpus's hue: narrow MLM (the flagship arm) = the primary blue, broad MLM = purple. λ runs
+    0 → 0.5 → 1 dark → base → light along that hue's ramp, so the two λ=0 arms stay told apart by corpus.
+  - The MLM-corpus row is a categorical broad-vs-narrow comparison at λ=0.5, reusing each corpus's own λ=0.5
+    colour, so the same run keeps one colour across rows. Yellow stays free to mean held-out.
+Identity is never colour-alone: every panel carries an ordered legend.
 
 Pure data prep so the component's render() stays pure. Run via `snakemake s9` (rule s9_card_curve_data) or:
     python scripts/build_card_curve_data.py --sweep s9/source-data/sweep --out-dir viz/card-curve/data
@@ -28,16 +28,16 @@ import yaml
 # upsert_meta writes the component-root meta.json (the correct location; cf. fitness-effects).
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_fitness_effects_data import upsert_meta  # noqa: E402
+from palette import BLUE, BLUE_RAMP, PURPLE, PURPLE_RAMP  # noqa: E402
 
-RAMPS = {  # one colour per level in lever `order` (anchor included) — the anchor takes its natural ramp colour
-    # and is set apart only by a heavier stroke (see the component), not by a different hue.
-    "lambda": ["#4d400c", "#9d7c00", "#f1be3a"],                        # ordinal yellow: broad MLM, λ 0 .5 1
-    "lambda_narrow": ["#553450", "#9f69a5", "#d3bddb"],                 # ordinal purple: narrow MLM, λ 0 .5 1
-    "mlm": ["#9d7c00", "#9f69a5"],                                       # broad (λ=.5 yellow) vs narrow (λ=.5 purple)
+RAMPS = {  # one colour per level in lever `order` (anchor included)
+    "lambda": [PURPLE_RAMP[1], PURPLE, PURPLE_RAMP[6]],                 # broad MLM, λ 0 .5 1: dark, base, light
+    "lambda_narrow": [BLUE_RAMP[1], BLUE, BLUE_RAMP[6]],                # narrow MLM, λ 0 .5 1: dark, base, light
+    "mlm": [PURPLE, BLUE],                                               # broad vs narrow, each at λ=.5
 }
 # Each metric names a column (`col` = train | held-out, the column header) and a measure (`ylabel`, the y-axis
 # label); the two info-gain columns share one y-measure, the two DFE columns another. `label` is the full name
-# used in hover tooltips. `zero` draws the dotted γ=0 reference on the DFE columns.
+# used in hover tooltips. `zero` keeps γ=0 (its gridline is the reference) in view on the DFE columns.
 METRICS = [
     {"key": "train_nonsyn_ig", "col": "train", "ylabel": "Nonsyn info gain (nats)",
      "label": "train nonsyn info gain (nats)", "zero": False},
