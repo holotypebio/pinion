@@ -13,6 +13,9 @@
     const params = new URLSearchParams(location.search);
     const id = params.get("dataset") ?? meta?.default ?? "rubisco";
     const data = await fetch(`./data/${id}.json`).then((r) => r.json());
-    const fig = render(slot, data, { mode: "slide", colorBy: params.get("color") ?? "clade" });
+    // ?panels=embedding,all (row-group steps) and ?step=N preview a talk's build outside zoetrope.
+    const fig = render(slot, data, { mode: "slide", colorBy: params.get("color") ?? "clade",
+        panels: params.get("panels") ?? undefined });
+    fig.setStep(Number(params.get("step") ?? 0));
     new ResizeObserver(() => fig.resize()).observe(slot);
 </script>

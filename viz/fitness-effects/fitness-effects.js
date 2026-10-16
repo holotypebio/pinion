@@ -17,24 +17,31 @@
 //     capture:   { xlabel, ylabel, mark, q:[...], series:[{key,label,color,n,mark_capture,y:[...]}] },
 //     dfe:       { xlabel, xdomain, drift:[-1,1], available:{label,color,n,median,bins}, fixed:{...} },
 //     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, min_count, g:[...], ratio:[...], kimura:[...] },
-//     dnds?:     { xlabel, ylabel, xdomain, ref, color, heldoutColor, kimuraColor, phi:{g:[...],y:[...]},
+//     gammaDnds?:{ xlabel, ylabel, xdomain, ref, color, heldoutColor, kimuraColor, phi:{g:[...],y:[...]},
 //                  all:{x,y,lo,hi,n}, test:{x,y,lo,hi,n} }            (per gamma bin; null where unreported)
-//     lineage?:  { xlabel, ylabel, summaryLabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...],
+//     dnds?:     { xlabel, ylabel, summaryLabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...],
 //                  clades:[{key,label,color}], summary:[{key,label,color,emp,lo,hi,model}] }
 //                  (rho: Spearman correlation of tile x and y, shown as an inset)
 //   },
 //   contextFree?: { kappa, panels }   // the context-free additive baseline, same panel keys (the Model toggle)
 // }
-// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree" }
+// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree", panels? }
 //   xmin / xmax: γ-axis bounds for panels C and D (default: the data's xdomain, [-15, 10]). Passed per figure via
 //   the directive, e.g. `:::figure{#fig:x component=fitness-effects dataset=rubisco xmin=-10 xmax=15}`. The γ
 //   panels are binned over the full data range, so any window shows real (not renormalized) densities.
+//   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
+//   each a "+"-joined set of groups or "all". Groups are the rows: metrics (A, B), dfe (C, D) and dnds (E, the tree
+//   tiles; rubisco only). E.g. panels="metrics,metrics+dfe,all" builds up the figure over three Reveal steps. The
+//   figure lays out every group any step uses and hides the others' cells (keeping their space), so its size holds
+//   across steps; panel letters show only for the full figure.
 //
-// Pure: no fetching, no ResizeObserver (the host owns both). Returns { element, resize(width?,height?), destroy() }.
+// Pure: no fetching, no ResizeObserver (the host owns both).
+// Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
 import { buildLegend } from "../lib/colors.js";
 import { GRAY, strokeOf } from "../lib/palette.js";
+import { parsePanelSteps } from "../lib/steps.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
@@ -105,14 +112,15 @@ function lerpPanels(from, to, t) {
         ratio: lerpArr(from.propensity.ratio, to.propensity.ratio, t),
         kimura: lerpArr(from.propensity.kimura, to.propensity.kimura, t) };
     // D (per-γ dN/dS): bins share one index across variants, so points slide in x (bin-mean γ) and y.
-    if (to.dnds && from.dnds) out.dnds = { ...to.dnds,
-        all: lerpSeries(from.dnds.all, to.dnds.all, t), test: lerpSeries(from.dnds.test, to.dnds.test, t) };
+    if (to.gammaDnds && from.gammaDnds) out.gammaDnds = { ...to.gammaDnds,
+        all: lerpSeries(from.gammaDnds.all, to.gammaDnds.all, t),
+        test: lerpSeries(from.gammaDnds.test, to.gammaDnds.test, t) };
     // E (tiles): one tile order across variants; empirical dN/dS (y) is model-free, so tiles slide along x.
-    if (to.lineage && from.lineage) out.lineage = { ...to.lineage,
-        x: lerpArr(from.lineage.x, to.lineage.x, t),
-        rho: lerpArr([from.lineage.rho], [to.lineage.rho], t)[0],
-        summary: to.lineage.summary.map((c, i) => ({ ...c,
-            model: lerpArr([from.lineage.summary[i]?.model], [c.model], t)[0] })) };
+    if (to.dnds && from.dnds) out.dnds = { ...to.dnds,
+        x: lerpArr(from.dnds.x, to.dnds.x, t),
+        rho: lerpArr([from.dnds.rho], [to.dnds.rho], t)[0],
+        summary: to.dnds.summary.map((c, i) => ({ ...c,
+            model: lerpArr([from.dnds.summary[i]?.model], [c.model], t)[0] })) };
     return out;
 }
 
@@ -167,8 +175,9 @@ export function render(container, data, opts = {}) {
         Object.assign(head.style, { display: "flex", alignItems: "baseline",
             columnGap: "12px", margin: "0 0 2px 2px", minHeight: "16px" });
         const lab = document.createElement("div");
-        lab.textContent = letter;
+        lab.textContent = letter ?? "";
         Object.assign(lab.style, { fontWeight: "700", fontSize: "14px", color: INK, flex: "0 0 auto" });
+        if (letter == null) lab.style.display = "none";            // subsets carry no panel letters
         head.append(lab);
         const slot = document.createElement("div");
         slot.style.overflow = "visible";
@@ -346,8 +355,8 @@ export function render(container, data, opts = {}) {
     // the synonymous rate and a γ < 0 class below it.
     const seriesPts = (sr, dom) => sr ? ptsIn(sr.x.map((x, i) => ({ x, y: sr.y[i], lo: sr.lo?.[i], hi: sr.hi?.[i] }))
         .filter((d) => d.x != null && d.y != null && d.y > 0), dom) : [];
-    function plotDnds(width, pan, ydom) {
-        const p = pan.dnds;
+    function plotGammaDnds(width, pan, ydom) {
+        const p = pan.gammaDnds;
         const dom = gammaDomain(p.xdomain);
         const all = seriesPts(p.all, dom);
         const test = seriesPts(p.test, dom);
@@ -369,8 +378,8 @@ export function render(container, data, opts = {}) {
             marks,
         }));
     }
-    function legendDnds(pan) {
-        const p = pan.dnds;
+    function legendGammaDnds(pan) {
+        const p = pan.gammaDnds;
         return legend([
             { key: "all", color: p.color, label: "all branches" },
             { key: "test", color: p.heldoutColor, label: "held-out branches" },
@@ -383,8 +392,8 @@ export function render(container, data, opts = {}) {
     // shared domain with a square plot area, so the dashed 1:1 line runs at 45°; dot area ∝ synonymous changes.
     // Right: per-clade pooled values, the empirical dN/dS as a dot with its 95% CI and the model's as a tick.
     // Side by side when the cell is wide enough, else stacked.
-    function plotLineage(width, pan, doms) {
-        const L = pan.lineage;
+    function plotDnds(width, pan, doms) {
+        const L = pan.dnds;
         const dom = doms?.scatter, sdom = doms?.summary;
         const color = Object.fromEntries(L.clades.map((c) => [c.key, c.color]));
         const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i] }))
@@ -430,25 +439,30 @@ export function render(container, data, opts = {}) {
         box.append(scatter, summary);
         return box;
     }
-    function legendLineage(pan) {
-        const L = pan.lineage;
+    function legendDnds(pan) {
+        const L = pan.dnds;
         // "other" tiles stay in the scatter (gray) but get no swatch, so the clade legend fits on one line.
         const present = new Set(L.clade);
         return legend(L.clades.filter((c) => present.has(c.key) && c.key !== "other")
             .map((c) => ({ key: c.key, color: c.color, label: c.label })));
     }
 
-    // Panel registry: the panels a dataset carries, lettered in order. D is the synonymous-anchored dN/dS when the
-    // data has it (the builder then drops the fixed/available propensity), and E (tree tiles) spans both columns.
+    // Panel registry: the panels a dataset carries, in row groups (opts.panels), lettered in order. D is the
+    // synonymous-anchored dN/dS per γ class when the data has it (the builder then drops the fixed/available
+    // propensity), and E (tree tiles) spans both columns.
     const PANEL_DEFS = [
-        { key: "infogain", plot: plotInfogain, legend: legendInfogain },
-        { key: "capture", plot: plotCapture, legend: legendCapture },
-        { key: "dfe", plot: plotDfe, legend: legendDfe },
-        { key: "dnds", plot: plotDnds, legend: legendDnds },
-        { key: "propensity", plot: plotPropensity, legend: legendPropensity },
-        { key: "lineage", plot: plotLineage, legend: legendLineage, span: true },
+        { key: "infogain", group: "metrics", plot: plotInfogain, legend: legendInfogain },
+        { key: "capture", group: "metrics", plot: plotCapture, legend: legendCapture },
+        { key: "dfe", group: "dfe", plot: plotDfe, legend: legendDfe },
+        { key: "gammaDnds", group: "dfe", plot: plotGammaDnds, legend: legendGammaDnds },
+        { key: "propensity", group: "dfe", plot: plotPropensity, legend: legendPropensity },
+        { key: "dnds", group: "dnds", plot: plotDnds, legend: legendDnds, span: true },
     ];
-    const PANELS = PANEL_DEFS.filter((d) => P[d.key]).map((d, i) => ({ ...d, letter: String.fromCharCode(65 + i) }));
+    const present = PANEL_DEFS.filter((d) => P[d.key]);
+    const STEPS = parsePanelSteps(opts.panels, [...new Set(present.map((d) => d.group))]);
+    const PANELS = present.filter((d) => STEPS.union.includes(d.group))
+        .map((d, i) => ({ ...d, letter: STEPS.full ? String.fromCharCode(65 + i) : null }));
+    let stepIdx = 0;
 
     // Fixed per-panel y-domains spanning BOTH variants, so a toggle slides the marks against a stable
     // axis (pure vertical motion) rather than rescaling mid-transition. Only when there is something to
@@ -463,12 +477,12 @@ export function render(container, data, opts = {}) {
             for (const v of vals) if (v != null && v > 0) { if (v < lo) lo = v; if (v > hi) hi = v; }
             return isFinite(lo) && hi > 0 ? [lo / pad, hi * pad] : undefined;
         };
-        const ls = vp.map((pp) => pp.lineage).filter(Boolean);
-        const lineage = ls.length ? {
+        const ls = vp.map((pp) => pp.dnds).filter(Boolean);
+        const dnds = ls.length ? {
             scatter: extent(ls.flatMap((L) => [...L.x, ...L.y]), 1.15),
             summary: extent(ls.flatMap((L) => L.summary.flatMap((c) => [c.emp, c.lo, c.hi, c.model])), 1.15),
         } : undefined;
-        if (VARIANTS.length < 2) return { lineage };
+        if (VARIANTS.length < 2) return { dnds };
         let igMax = 0;
         for (const pp of vp) for (const s of pp.infogain.series) for (const b of s.bins) if (b.y > igMax) igMax = b.y;
         const ddom = gammaDomain(vp[0].dfe.xdomain);
@@ -487,12 +501,12 @@ export function render(container, data, opts = {}) {
             }
         }
         let nLo = Infinity, nHi = 0;
-        if (vp[0].dnds) {
-            const ndom = gammaDomain(vp[0].dnds.xdomain);
+        if (vp[0].gammaDnds) {
+            const ndom = gammaDomain(vp[0].gammaDnds.xdomain);
             for (const pp of vp) {
-                const pts = [...seriesPts(pp.dnds.all, ndom), ...seriesPts(pp.dnds.test, ndom)];
+                const pts = [...seriesPts(pp.gammaDnds.all, ndom), ...seriesPts(pp.gammaDnds.test, ndom)];
                 const ys = [...pts.flatMap((d) => [d.y, d.lo, d.hi]),
-                            ...ptsIn(zip(pp.dnds.phi.g, pp.dnds.phi.y), ndom).map((d) => d.y)];
+                            ...ptsIn(zip(pp.gammaDnds.phi.g, pp.gammaDnds.phi.y), ndom).map((d) => d.y)];
                 for (const y of ys) if (y != null && y > 0) { if (y < nLo) nLo = y; if (y > nHi) nHi = y; }
             }
         }
@@ -500,8 +514,8 @@ export function render(container, data, opts = {}) {
             infogain: [0, igMax * 1.04 || 1],
             dfe: [0, dMax * 1.04 || 1],
             propensity: isFinite(pLo) && pHi > 0 ? [pLo / 1.6, pHi * 1.6] : undefined,
-            dnds: isFinite(nLo) && nHi > 0 ? [nLo / 1.4, nHi * 1.4] : undefined,
-            lineage,
+            gammaDnds: isFinite(nLo) && nHi > 0 ? [nLo / 1.4, nHi * 1.4] : undefined,
+            dnds,
         };
     }
     const YDOM = unionYDomains();
@@ -521,16 +535,24 @@ export function render(container, data, opts = {}) {
         Object.assign(grid.style, { display: "grid", gap: `${GAP}px`,
             gridTemplateColumns: twoCol ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", alignItems: "start" });
 
-        slots = PANELS.map((d) => {
+        slots = PANELS.map((d, i) => {
             const { el, head, slot } = cell(d.letter, d.legend(P));
             const span = d.span && twoCol;
             if (span) el.style.gridColumn = "1 / -1";
+            else if (twoCol && PANELS[i - 1]?.group !== d.group) el.style.gridColumnStart = "1";   // a group opens a row
             const width = span ? Math.floor(totalWidth) : panelWidth;
             slot.appendChild(d.plot(width, P, YDOM[d.key]));
             grid.append(el);
-            return { d, head, slot, width };
+            return { d, el, head, slot, width };
         });
         root.appendChild(grid);
+        applyStep();
+    }
+
+    // Show the current step's groups; the rest keep their space (visibility), so the figure's size holds.
+    function applyStep() {
+        const shown = STEPS.steps[stepIdx];
+        for (const sl of slots) sl.el.style.visibility = shown.includes(sl.d.group) ? "" : "hidden";
     }
 
     // Tween every panel from the current variant to `toKey` by re-rendering the (small) Plot SVGs each
@@ -566,6 +588,11 @@ export function render(container, data, opts = {}) {
         resize(width, newHeight) {
             if (newHeight) panelHeight = newHeight;
             draw(width ? Math.max(MIN_PANEL, Math.floor(width)) : measureWidth());
+        },
+        stepCount: STEPS.steps.length,
+        setStep(i) {
+            stepIdx = Math.max(0, Math.min(STEPS.steps.length - 1, i | 0));
+            applyStep();
         },
         destroy() { root.remove(); },
     };

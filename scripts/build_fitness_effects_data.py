@@ -13,11 +13,11 @@ Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matche
                              (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
 
 With ``--dnds`` (an analysis's synonymous-yardstick seam, e.g. rubisco/scripts/dnds_calibration.py), D is
-re-anchored on synonymous changes and a fifth panel is added, per model variant:
-  D dN/dS per γ class        observed nonsyn fixations / their neutral expectation from the synonymous clock, per
+re-anchored on synonymous changes and a fifth panel is added, per model variant (panel keys in brackets):
+  D dN/dS per γ class        [gammaDnds] observed nonsyn fixations / their neutral expectation from the synonymous clock, per
                              unit γ bin (all and held-out branches, family-bootstrap CIs), against φ(γ) UNSCALED
                              (φ(0) = 1 is the synonymous rate); replaces the fixed/available propensity
-  E tree tiles               empirical dN/dS of disjoint tree tiles vs the model's ω from each node's DFE, plus
+  E tree tiles               [dnds] empirical dN/dS of disjoint tree tiles vs the model's ω from each node's DFE, plus
                              per-clade pooled values (empirical with CI, model)
 
 The γ panels (C, D) are binned over the FULL data range (0.25-wide bins on a grid through the default view
@@ -179,8 +179,9 @@ def _phi_stable(g):
 
 
 def _dnds_panels(dn, model):
-    """Panels D (dN/dS per γ class against unscaled φ) and E (tree tiles) for one model ("full"/"additive") of a
-    dnds.json seam. Bins and tiles keep one order across models, so the toggle can tween them index by index."""
+    """Panels D (``gammaDnds``: dN/dS per γ class against unscaled φ) and E (``dnds``: tree tiles) for one model
+    ("full"/"additive") of a dnds.json seam. Bins and tiles keep one order across models, so the toggle can tween
+    them index by index."""
     gb = dn["gamma_bins"][model]
 
     def series(sr):
@@ -188,7 +189,7 @@ def _dnds_panels(dn, model):
         return {"x": [g if k else None for g, k in zip(sr["gbar"], ok)], "y": sr["omega"],
                 "lo": sr.get("lo"), "hi": sr.get("hi"), "n": int(sum(sr["O"]))}
 
-    dnds = {
+    gamma_dnds = {
         "xlabel": "Scaled selective coefficient γ", "ylabel": "dN/dS (synonymous = 1)", "xdomain": list(GAMMA_VIEW),
         "ref": 1.0, "color": NON, "heldoutColor": HELDOUT, "kimuraColor": KIMURA,
         "all": series(gb["all"]), "test": series(gb["test"]),
@@ -201,7 +202,7 @@ def _dnds_panels(dn, model):
     # Clade colors come from the shared palette by key, not from the seam, so a palette change needs no recalibration.
     color = {c["key"]: CLADE_COLORS.get(c["key"], CLADE_COLORS["other"]) for c in dn["clades"]}
     clades = [{"key": c["key"], "label": c["label"], "color": color[c["key"]]} for c in dn["clades"]]
-    lineage = {
+    tiles = {
         "xlabel": "Expected dN/dS from model", "ylabel": "Empirical dN/dS",
         "summaryLabel": "dN/dS (dot: empirical, 95% CI; tick: model)",
         "x": [round(r[ix[ez]] / r[ix["E0"]], 5) for r in rows], "y": [round(r[ix["N"]] / r[ix["E0"]], 5) for r in rows],
@@ -210,7 +211,7 @@ def _dnds_panels(dn, model):
                      "hi": c["hi"], "model": c[model]} for c in dn["clades"] if c["key"] != "other"],
         "tileSyn": dn["tiles"]["K"], "rho": round(dn["stats"]["tiles"][model]["spearman"], 4),
     }
-    return dnds, lineage
+    return gamma_dnds, tiles
 
 
 def build(bundle_dir, dataset, min_count=10, additive_dir=None, dnds_path=None):
@@ -237,7 +238,7 @@ def build(bundle_dir, dataset, min_count=10, additive_dir=None, dnds_path=None):
             return panels
         d, e = _dnds_panels(dn, model)
         out = {k: v for k, v in panels.items() if k != "propensity"}
-        out["dnds"], out["lineage"] = d, e
+        out["gammaDnds"], out["dnds"] = d, e
         return out
 
     panels, kappa, group = _panels(dfe, strat, min_count, shared)
@@ -297,9 +298,9 @@ def main():
         cig = data["contextFree"]["panels"]["infogain"]["series"]
         print(f"  +contextFree ig_all(μ={cig[0]['mean']:+.2f}) ig_ns(μ={cig[1]['mean']:+.2f})"
               f"  ->  ΔI_ns={ig[1]['mean'] - cig[1]['mean']:+.2f} nats")
-    if "lineage" in data["panels"]:
-        ln = data["panels"]["lineage"]
-        print(f"  +dnds: panel D per-γ dN/dS ({sum(v is not None for v in data['panels']['dnds']['all']['y'])} bins), "
+    if "dnds" in data["panels"]:
+        ln = data["panels"]["dnds"]
+        print(f"  +dnds: panel D per-γ dN/dS ({sum(v is not None for v in data['panels']['gammaDnds']['all']['y'])} bins), "
               f"panel E {len(ln['x'])} tiles (>= {ln['tileSyn']:g} syn), {len(ln['summary'])} clades")
     print(f"upserted {outdir.parent}/meta.json  label={label!r}")
 

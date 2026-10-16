@@ -13,6 +13,8 @@
     const params = new URLSearchParams(location.search);
     const id = params.get("dataset") ?? meta?.default ?? "s9";
     const data = await fetch(`./data/${id}.json`).then((r) => r.json());
-    const fig = render(slot, data, { mode: "slide" });
+    // ?panels=metrics,metrics+dfe,all (row-group steps) and ?step=N preview a talk's build outside zoetrope.
+    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? undefined });
+    fig.setStep(Number(params.get("step") ?? 0));
     new ResizeObserver(() => fig.resize()).observe(slot);
 </script>

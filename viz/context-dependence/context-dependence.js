@@ -16,13 +16,20 @@
 //                          against a permuted-substitution null
 //
 // data = { dataset, label, colors:{clade,pathway}, embedding, convergence, decay, cases, summary, kappa }
-// opts = { mode?: "inline"|"slide", width?, height?, colorBy?: "clade"|"pathway", case?: number }
+// opts = { mode?: "inline"|"slide", width?, height?, colorBy?: "clade"|"pathway", case?: number, panels? }
 //   Defaults (clade coloring, data.default_case, else the first case) are the print state.
-// Pure: no fetching, no ResizeObserver (the host owns both). Returns { element, resize(width?,height?), destroy() }.
+//   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
+//   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A, B, C) and shift (D, E). E.g.
+//   panels="embedding,all" reveals the second row on the next Reveal step. The figure lays out every group any
+//   step uses and hides the others' rows (keeping their space), so its size holds across steps; panel letters
+//   show only for the full figure.
+// Pure: no fetching, no ResizeObserver (the host owns both).
+// Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
 import { buildLegend, colorScale } from "../lib/colors.js";
 import { BLUE, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
+import { parsePanelSteps } from "../lib/steps.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
@@ -73,10 +80,12 @@ export function render(container, data, opts = {}) {
         const head = document.createElement("div");
         Object.assign(head.style, { display: "flex", alignItems: "baseline", flexWrap: "wrap",
             columnGap: "12px", rowGap: "2px", margin: "0 0 2px 2px", minHeight: "16px" });
-        const lab = document.createElement("div");
-        lab.textContent = letter;
-        Object.assign(lab.style, { fontWeight: "700", fontSize: "14px", color: INK, flex: "0 0 auto" });
-        head.append(lab);
+        if (letter != null) {                                       // subsets carry no panel letters
+            const lab = document.createElement("div");
+            lab.textContent = letter;
+            Object.assign(lab.style, { fontWeight: "700", fontSize: "14px", color: INK, flex: "0 0 auto" });
+            head.append(lab);
+        }
         if (controls) head.append(controls);
         if (legendEl) {
             Object.assign(legendEl.style, { flex: "1 1 0%", minWidth: "0", justifyContent: "flex-end" });
@@ -237,8 +246,10 @@ export function render(container, data, opts = {}) {
                     strokeWidth: 2.5, dy: -4 }),
                 Plot.dot([{ y: ALL, x: S.mean }], { y: "y", x: "x", fill: BLUE, r: 4, symbol: "diamond", dy: -4,
                     title: () => `all origins: mean ${fmtc(S.mean)} [${fmtc(S.lo)}, ${fmtc(S.hi)}] (family bootstrap)` }),
-                Plot.dot(dots, { y: "y", x: "x", dy: "dy", fill: BLUE, fillOpacity: 0.85, r: 3,
-                    title: (d) => `${d.y} origin (${d.tips} C4 tips): ${fmtc(d.x)}` }),
+                // Plot's dy is a per-mark constant, not a channel: one dot layer per within-family stagger offset.
+                ...[...new Set(dots.map((d) => d.dy))].map((dy) => Plot.dot(dots.filter((d) => d.dy === dy), {
+                    y: "y", x: "x", dy, fill: BLUE, fillOpacity: 0.85, r: 3,
+                    title: (d) => `${d.y} origin (${d.tips} C4 tips): ${fmtc(d.x)}` })),
             ],
         }));
     }
@@ -269,7 +280,7 @@ export function render(container, data, opts = {}) {
         const wrap = document.createElement("div");
         const top = plotConvergence(width);
         top.style.display = "block";                                // no inline-baseline gap below it
-        const sites = cell("C", null, legend([{ key: "c", color: C4, label: "known C4 site" }]));
+        const sites = cell(LETTER.sites, null, legend([{ key: "c", color: C4, label: "known C4 site" }]));
         sites.el.style.marginTop = "6px";
         const strip = plotConvergenceSites(width);
         strip.style.display = "block";
@@ -430,25 +441,39 @@ export function render(container, data, opts = {}) {
         ]);
     }
 
-    const PANELS = [
-        { letter: "A", plot: plotEmbedding, controls: controlsEmbedding, spanOf: "B" },
-        { letter: "B", plot: plotConvergencePanel, legend: legendConvergence, when: () => !!data.convergence },
-        { letter: "D", plot: plotCase, legend: legendCase, controls: controlsCase, after: caseCaption, weight: 3,
-          when: () => (data.cases?.length ?? 0) > 0 },
-        { letter: "E", plot: plotDecay, legend: legendDecay, weight: 2, spanOf: "D" },
-    ];
+    // Row groups (opts.panels): embedding (A, with B and C stacked beside it) and shift (D, E). `key` names a panel
+    // (spanOf refers to it); `letters` lists the panel letters it carries (B also letters C, its inner sites header).
+    const ROWS = [
+        { group: "embedding", panels: [
+            { key: "embedding", plot: plotEmbedding, controls: controlsEmbedding, spanOf: "convergence" },
+            { key: "convergence", letters: ["convergence", "sites"], plot: plotConvergencePanel,
+              legend: legendConvergence, when: () => !!data.convergence },
+        ] },
+        { group: "shift", panels: [
+            { key: "case", plot: plotCase, legend: legendCase, controls: controlsCase, after: caseCaption, weight: 3,
+              when: () => (data.cases?.length ?? 0) > 0 },
+            { key: "decay", plot: plotDecay, legend: legendDecay, weight: 2, spanOf: "case" },
+        ] },
+    ].map((r) => ({ ...r, panels: r.panels.filter((p) => !p.when || p.when()) })).filter((r) => r.panels.length);
+    const STEPS = parsePanelSteps(opts.panels, ROWS.map((r) => r.group));
+    const SHOWN = ROWS.filter((r) => STEPS.union.includes(r.group));
+    // Letters run in reading order over what is laid out (A-E for the full figure); none for a subset.
+    const LETTER = {};
+    SHOWN.flatMap((r) => r.panels.flatMap((p) => p.letters ?? [p.key]))
+        .forEach((k, i) => { LETTER[k] = STEPS.full ? String.fromCharCode(65 + i) : null; });
+    let stepIdx = 0;
+    let rowEls = [];
 
     function draw(totalWidth) {
         lastWidth = totalWidth;
         root.replaceChildren();
         const twoCol = totalWidth >= 2 * MIN_PANEL + GAP;
-        const shown = PANELS.filter((p) => !p.when || p.when());
-        // Rows of two side by side (each row splits its width by the panels' weights), else one per row.
-        const rows = [];
-        for (let k = 0; k < shown.length; k += twoCol ? 2 : 1) rows.push(shown.slice(k, k + (twoCol ? 2 : 1)));
+        // A group's panels side by side in one row (splitting its width by the panels' weights), else one per row.
+        const rows = twoCol ? SHOWN.map((r) => ({ group: r.group, panels: r.panels }))
+            : SHOWN.flatMap((r) => r.panels.map((p) => ({ group: r.group, panels: [p] })));
         const stack = document.createElement("div");
         Object.assign(stack.style, { display: "flex", flexDirection: "column", gap: `${GAP}px` });
-        const cellRows = rows.map((row) => {
+        const cellRows = rows.map(({ panels: row }) => {
             const ws = row.map((p) => p.weight ?? 1), tot = ws.reduce((a, b) => a + b, 0);
             const avail = Math.max(MIN_PANEL, totalWidth) - GAP * (row.length - 1);
             const grid = document.createElement("div");
@@ -456,7 +481,7 @@ export function render(container, data, opts = {}) {
                 gridTemplateColumns: ws.map((w) => `minmax(0, ${w}fr)`).join(" ") });
             const cells = row.map((p, k) => {
                 const width = Math.floor((avail * ws[k]) / tot);
-                const c = cell(p.letter, p.controls?.(), p.legend?.());
+                const c = cell(LETTER[p.key], p.controls?.(), p.legend?.());
                 c.slot.appendChild(p.plot(width));
                 if (p.after) c.el.append(p.after());
                 grid.append(c.el);
@@ -465,8 +490,19 @@ export function render(container, data, opts = {}) {
             stack.append(grid);
             return cells;
         });
+        rowEls = rows.map((r, k) => ({ group: r.group, el: stack.children[k] }));
         root.appendChild(stack);
-        if (!twoCol) return;
+        if (twoCol) alignRows(cellRows);
+        applyStep();
+    }
+
+    // Show the current step's groups; the rest keep their space (visibility), so the figure's size holds.
+    function applyStep() {
+        const shown = STEPS.steps[stepIdx];
+        for (const r of rowEls) r.el.style.visibility = shown.includes(r.group) ? "" : "hidden";
+    }
+
+    function alignRows(cellRows) {
         // Side by side: equal header heights within a row (so the plots start level), then fit a panel with spanOf
         // to its neighbour: its plot top level with the neighbour's (dataset.plotTop) and its x axis level with the
         // neighbour's bottom axis (dataset.axisInset above the neighbour's slot bottom).
@@ -474,7 +510,7 @@ export function render(container, data, opts = {}) {
             const h = Math.max(...cells.map((c) => c.head.offsetHeight));
             for (const c of cells) c.head.style.minHeight = `${h}px`;
             for (const c of cells) {
-                const nb = cells.find((o) => o.p.letter === c.p.spanOf);
+                const nb = cells.find((o) => o.p.key === c.p.spanOf);
                 if (!nb) continue;
                 const ds = nb.slot.firstChild?.dataset ?? {};
                 const inset = Number(ds.axisInset ?? MARGIN_BOTTOM), top = Number(ds.plotTop ?? 12);
@@ -495,6 +531,11 @@ export function render(container, data, opts = {}) {
         resize(width, newHeight) {
             if (newHeight) panelHeight = newHeight;
             draw(width ? Math.max(MIN_PANEL, Math.floor(width)) : measureWidth());
+        },
+        stepCount: STEPS.steps.length,
+        setStep(i) {
+            stepIdx = Math.max(0, Math.min(STEPS.steps.length - 1, i | 0));
+            applyStep();
         },
         destroy() { root.remove(); },
     };
