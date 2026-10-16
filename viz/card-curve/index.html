@@ -16,6 +16,8 @@
     const params = new URLSearchParams(location.search);
     const id = params.get("dataset") ?? meta?.default ?? "s9-sweep";
     const data = await fetch(`./data/${id}.json`).then((r) => r.json());
-    const fig = render(slot, data, { mode: "slide" });
+    // ?panels=broad,broad+narrow,all (row steps; names from the data) and ?step=N preview a talk's build.
+    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? undefined });
+    fig.setStep(Number(params.get("step") ?? 0));
     new ResizeObserver(() => fig.resize()).observe(slot);
 </script>

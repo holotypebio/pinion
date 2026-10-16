@@ -9,16 +9,23 @@
 //   dataset, anchor,
 //   x: { key:"step", label, max, epochs, epoch_caption },
 //   metrics: [{ key, label, split, zero }],                      // 4, in column order
-//   levers:  [{ key, label, held, series:[{ key,label,color,anchor, step:[…], <metricKey>:[…] }] }],  // one per row
+//   levers:  [{ key, panel?, label, held, series:[{ key,label,color,anchor, step:[…], <metricKey>:[…] }] }],  // one per row
 // }
-// opts = { mode?: "inline"|"slide", width?, height? }
+// opts = { mode?: "inline"|"slide", width?, height?, panels? }
+//   panels: rows to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps, each a
+//   "+"-joined set of row names or "all". The data names its rows (each lever's `panel`, else its `key`; s9-sweep:
+//   broad, narrow, compare), so the component hard-codes none. E.g. panels="broad,broad+narrow,all" builds up the
+//   grid over three Reveal steps. The figure lays out every row any step uses and hides the others (keeping their
+//   space), so its size holds across steps; the column headers stay put, and panel letters show only for the full
+//   figure. Each column's y range is shared across the laid-out rows.
 //
 // Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
-// Returns { element, resize(width?, height?), destroy() }.
+// Returns { element, resize(width?, height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
 import { buildLegend } from "../lib/colors.js";
+import { parsePanelSteps } from "../lib/steps.js";
 
 const INK = "#1a1a1a";
 const MUTED = "#555";
@@ -34,8 +41,13 @@ export function render(container, data, opts = {}) {
     let panelHeight = opts.height ?? (mode === "slide" ? 180 : 155);
 
     const metrics = data.metrics;
-    const levers = data.levers;
     const nMetric = metrics.length;
+    // Rows (opts.panels): named by the data, each lever's `panel` or else its `key`.
+    const rowName = (lv) => String(lv.panel ?? lv.key).toLowerCase();
+    const STEPS = parsePanelSteps(opts.panels, data.levers.map(rowName));
+    const levers = data.levers.filter((lv) => STEPS.union.includes(rowName(lv)));   // the rows laid out
+    let stepIdx = 0;
+    let rowEls = [];
 
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: INK });
@@ -47,7 +59,7 @@ export function render(container, data, opts = {}) {
         return Math.max(MIN_PANEL, w || 900);
     }
 
-    // Shared y-domain for a metric (column) across every series in every lever (row), padded 8%;
+    // Shared y-domain for a metric (column) across every series in every laid-out lever (row), padded 8%;
     // DFE columns always include γ=0 so its gridline (the reference) is in view.
     function yDomain(metric) {
         let lo = Infinity, hi = -Infinity;
@@ -134,11 +146,14 @@ export function render(container, data, opts = {}) {
 
         const wrap = document.createElement("div");
         Object.assign(wrap.style, { position: "relative", minWidth: "0" });
-        const lab = document.createElement("div");
-        lab.textContent = letter;
-        Object.assign(lab.style, { position: "absolute", top: "0", left: "54px",
-            fontWeight: "700", fontSize: "12px", color: INK, pointerEvents: "none", zIndex: "2" });
-        wrap.append(el, lab);
+        wrap.append(el);
+        if (letter != null) {                                       // subsets carry no panel letters
+            const lab = document.createElement("div");
+            lab.textContent = letter;
+            Object.assign(lab.style, { position: "absolute", top: "0", left: "54px",
+                fontWeight: "700", fontSize: "12px", color: INK, pointerEvents: "none", zIndex: "2" });
+            wrap.append(lab);
+        }
         return wrap;
     }
 
@@ -192,8 +207,10 @@ export function render(container, data, opts = {}) {
 
         const domains = metrics.map((m) => yDomain(m));
 
+        rowEls = [];
         levers.forEach((lever, row) => {
-            root.appendChild(leverHeader(lever, stripWidth));
+            const head = leverHeader(lever, stripWidth);
+            root.appendChild(head);
 
             // Metric column headers appear once, above the first strip's panels (they align with every strip).
             if (row === 0 && sideBySide) {
@@ -208,18 +225,27 @@ export function render(container, data, opts = {}) {
                 gap: `${GAP}px`, alignItems: "flex-start", flexWrap: "nowrap",
                 marginBottom: `${STRIP_GAP}px` });
             metrics.forEach((metric, col) => {
-                const letter = LETTERS[row * nMetric + col];
+                const letter = STEPS.full ? LETTERS[row * nMetric + col] : null;
                 // When stacked (narrow), prefix each panel with its metric name since there's no header row.
                 if (!sideBySide) stripEl.appendChild(metricHeader(metric, panelWidth));
                 stripEl.appendChild(panel(lever, metric, { width: panelWidth, letter, domain: domains[col] }));
             });
             root.appendChild(stripEl);
+            // The step toggles a row's header and strip; the column headers above the first row stay visible.
+            rowEls.push({ name: rowName(lever), els: [head, stripEl] });
         });
 
         const cap = document.createElement("div");
         Object.assign(cap.style, { fontSize: "11.5px", color: MUTED, textAlign: "center", margin: "2px 0 0" });
         cap.textContent = `${data.x.label} — ${data.x.epoch_caption}`;
         root.appendChild(cap);
+        applyStep();
+    }
+
+    // Show the current step's rows; the rest keep their space (visibility), so the figure's size holds.
+    function applyStep() {
+        const shown = STEPS.steps[stepIdx];
+        for (const r of rowEls) for (const el of r.els) el.style.visibility = shown.includes(r.name) ? "" : "hidden";
     }
 
     draw(measureWidth());
@@ -230,6 +256,11 @@ export function render(container, data, opts = {}) {
         resize(width, newHeight) {
             if (newHeight) panelHeight = newHeight;
             draw(width ? Math.max(MIN_PANEL, Math.floor(width)) : measureWidth());
+        },
+        stepCount: STEPS.steps.length,
+        setStep(i) {
+            stepIdx = Math.max(0, Math.min(STEPS.steps.length - 1, i | 0));
+            applyStep();
         },
         destroy() { root.remove(); },
     };

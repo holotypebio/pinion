@@ -114,7 +114,8 @@ def build(sweep_dir: str) -> dict:
                 "step": c["step"],
                 **{m["key"]: c[m["key"]] for m in METRICS},
             })
-        levers_out.append({"key": lv["key"], "label": lv["label"], "held": lv["held"], "series": series})
+        levers_out.append({"key": lv["key"], **({"panel": lv["panel"]} if "panel" in lv else {}),
+                           "label": lv["label"], "held": lv["held"], "series": series})
 
     steps_max = max(max(s["step"]) for lv in levers_out for s in lv["series"])
     # 9,976 train records/epoch at batch 16 for the 159,620-train pool -> steps/epoch; epochs at steps_max.

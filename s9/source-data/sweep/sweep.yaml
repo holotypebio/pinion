@@ -44,16 +44,20 @@ shared_overrides:
   train.card_eval_dfe_train_limit: 4000
 
 # Column definitions: title, the held-fixed caption, and the series order (legend top→bottom = low→high level).
+# `panel` names the row for the card-curve component's `panels` option (e.g. panels="broad,broad+narrow,all").
 levers:
   - key: lambda
+    panel: broad
     label: "Co-train mix λ with broad MLM corpus"
     held: ""
     order: ["λ=0", "λ=0.5", "λ=1"]
   - key: lambda_narrow
+    panel: narrow
     label: "Co-train mix λ with narrow MLM corpus"
     held: ""
     order: ["λ=0", "λ=0.5", "λ=1"]
   - key: mlm
+    panel: compare
     label: "MLM corpus with co-train"
     held: ""
     order: ["broad", "narrow"]

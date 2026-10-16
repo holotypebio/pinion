@@ -200,7 +200,9 @@ runs dark → base → light purple for λ = 0 → 0.5 → 1, the narrow-λ row 
 pairs broad (purple) vs. narrow (blue), following the shared figure palette (`scripts/palette.py`); a dashed guide
 marks one epoch (10k steps) and a filled dot marks the primary checkpoint (narrow λ=0.5 at one epoch).
 `s9_card_curve_data`'s build asserts the anchor's final-step held-out IG and training DFE land in the expected bands
-(guards against a grossly wrong curve).
+(guards against a grossly wrong curve). Each lever's `panel` name in `sweep.yaml` (broad, narrow, compare) names its
+row for the component's `panels` option, which shows a subset or builds the grid over talk steps (e.g. in zoetrope,
+`panels="broad,broad+narrow,all"`).
 
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
 > its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.
