@@ -28,7 +28,7 @@
 
 import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
-import { buildLegend } from "../lib/colors.js";
+import { backdrop, buildLegend } from "../lib/colors.js";
 
 const FAMILY_NAME = { all: "combined", simple: "simple", complex: "complex" };
 const SUBSET_LABEL = { nonsyn: "nonsyn", all: "all" };
@@ -39,6 +39,7 @@ const TRANSITION_MS = 500;  // toggle glide duration
 export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const axisFont = mode === "slide" ? "14px" : "12px";
+    const bg = backdrop(container);                        // page color behind the figure (dot halos, toggles)
     let panelHeight = opts.height ?? (mode === "slide" ? 320 : 280);
     const famKey = opts.family === "combined" ? "all" : opts.family;
     let family = data.families.includes(famKey) ? famKey : (data.default_family ?? data.families[0]);
@@ -75,7 +76,7 @@ export function render(container, data, opts = {}) {
     function xOptions() {
         return ordinal
             ? { type: "point", domain: data.x.order, tickFormat: (lv) => data.x.labels[lv] ?? lv,
-                tickRotate: -40, label: null, grid: false }
+                tickRotate: -60, label: null, grid: false }     // steep enough that monospace ticks clear each other
             : { type: "linear", label: null, nice: true };
     }
 
@@ -111,7 +112,7 @@ export function render(container, data, opts = {}) {
                 Plot.ruleX(recs, { x, y1: (d) => d.mean - d.sd, y2: (d) => d.mean + d.sd,
                                    stroke: s.color, strokeOpacity: 0.55, strokeWidth: 1 }),
                 Plot.line(recs, { x, y: "mean", stroke: s.color, strokeWidth: 1.75, curve: "linear" }),
-                Plot.dot(recs, { x, y: "mean", fill: s.color, stroke: "white", strokeWidth: 0.6, r: 3.4 }),
+                Plot.dot(recs, { x, y: "mean", fill: s.color, stroke: bg, strokeWidth: 0.6, r: 3.4 }),
             );
         }
         const seriesOf = (r) => series.find((s) => inSeries(r, s));
@@ -151,6 +152,7 @@ export function render(container, data, opts = {}) {
     function segToggle(items, current, onPick) {
         const wrap = document.createElement("div");
         wrap.setAttribute("role", "radiogroup");
+        wrap.dataset.chrome = "control-group";  // themes restyle controls by these hooks and aria-checked
         Object.assign(wrap.style, { display: "inline-flex", flexWrap: "wrap", border: "1px solid #ccc",
             borderRadius: "5px", overflow: "hidden", fontSize: "12px" });
         items.forEach(({ key, label }, i) => {
@@ -159,10 +161,11 @@ export function render(container, data, opts = {}) {
             b.type = "button";
             b.setAttribute("role", "radio");
             b.setAttribute("aria-checked", active ? "true" : "false");
+            b.dataset.chrome = "control";
             b.textContent = label;
             Object.assign(b.style, { border: "none", borderLeft: i ? "1px solid #ccc" : "none",
                 padding: "4px 10px", cursor: active ? "default" : "pointer", font: "inherit",
-                background: active ? "#333" : "#fff", color: active ? "#fff" : "#555" });
+                background: active ? "#333" : bg, color: active ? "#fff" : "#555" });
             b.addEventListener("click", () => { if (!active) onPick(key); });
             wrap.appendChild(b);
         });

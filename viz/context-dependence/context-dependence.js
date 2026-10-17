@@ -27,7 +27,7 @@
 // Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
-import { buildLegend, colorScale } from "../lib/colors.js";
+import { backdrop, buildLegend, colorScale } from "../lib/colors.js";
 import { BLUE, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
 
@@ -53,6 +53,7 @@ export function render(container, data, opts = {}) {
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: "#1a1a1a" });
     container.appendChild(root);
+    const bg = backdrop(container);                        // page color behind the figure (halos, control fills)
     let lastWidth = 0;
 
     function measureWidth() {
@@ -111,8 +112,10 @@ export function render(container, data, opts = {}) {
             const b = document.createElement("button");
             b.textContent = label;
             const on = key === value;
+            b.dataset.chrome = "control";       // themes restyle controls by this hook and aria-pressed
+            b.setAttribute("aria-pressed", on ? "true" : "false");
             Object.assign(b.style, { font: "inherit", fontSize: "11.5px", padding: "1px 8px", cursor: "pointer",
-                borderRadius: "5px", border: `1px solid ${on ? INK : "#cdd0d6"}`, background: on ? INK : "#fff",
+                borderRadius: "5px", border: `1px solid ${on ? INK : "#cdd0d6"}`, background: on ? INK : bg,
                 color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
             b.onclick = () => onPick(key);
             bar.append(b);
@@ -189,8 +192,9 @@ export function render(container, data, opts = {}) {
         const svg = Plot.plot(b);
         svg.style.display = "block";
         const leg = legendEmbedding();
+        leg.dataset.chrome = "legend-panel";
         Object.assign(leg.style, { position: "absolute", left: `${b.marginLeft + 8}px`, top: `${b.marginTop + 6}px`,
-            padding: "3px 6px", background: "rgba(255, 255, 255, 0.85)", borderRadius: "3px" });
+            padding: "3px 6px", background: backdrop(container, 0.85), borderRadius: "3px" });
         wrap.append(svg, leg);
         return wrap;
     }
@@ -206,7 +210,8 @@ export function render(container, data, opts = {}) {
 
     // --- B, C: C3->C4 convergence of the full landscape, and the sites carrying it ---
     const CV = data.convergence;
-    const labelMargin = (labels) => Math.ceil(12 + 0.55 * parseFloat(axisFont) * Math.max(...labels.map((l) => l.length)));
+    // Row-label room, sized as monospace (~0.62 em per character in the figure font).
+    const labelMargin = (labels) => Math.ceil(12 + 0.62 * parseFloat(axisFont) * Math.max(...labels.map((l) => l.length)));
     // The site strip: 12 bars; angle the labels when they would collide at this width.
     const N_SITES_SHOWN = 12, SITES_MARGIN_LEFT = 46;
     function sitesLayout(width) {
@@ -230,14 +235,15 @@ export function render(container, data, opts = {}) {
         const fmtc = (x) => fmt(x, 2);
         return Plot.plot(base(width, {
             height: Math.max(panelHeight - 40, 30 + 21 * rows.length + 42), marginLeft: labelMargin(rows),
-            x: ax({ label: "Alignment with other families (cosine)", domain: [lo, 1], grid: true }),
+            // right-anchored, as in E: the family labels leave the plot narrower than this label
+            x: ax({ label: "Alignment with other families (cosine)", labelAnchor: "right", domain: [lo, 1], grid: true }),
             y: ax({ label: null, domain: rows, padding: 0.25 }),
             marks: [
                 Plot.frame({ anchor: "bottom", stroke: INK }),
                 Plot.ruleX([0], { stroke: INK, strokeOpacity: 0.6 }),
                 Plot.ruleY(band, { y: "y", x1: "q05", x2: "q95", stroke: MUTED, strokeOpacity: 0.35, strokeWidth: 7 }),
                 Plot.ruleY(band, { y: "y", x1: "q25", x2: "q75", stroke: MUTED, strokeOpacity: 0.75, strokeWidth: 7 }),
-                Plot.tickX(band, { y: "y", x: "q50", stroke: "#fff", strokeWidth: 1.5 }),
+                Plot.tickX(band, { y: "y", x: "q50", stroke: bg, strokeWidth: 1.5 }),
                 Plot.ruleY([{ y: ALL, x1: S.placebo_lo, x2: S.placebo_hi }], { y: "y", x1: "x1", x2: "x2",
                     stroke: MUTED, strokeWidth: 2.5, dy: 4 }),
                 Plot.dot([{ y: ALL, x: S.placebo }], { y: "y", x: "x", fill: MUTED, r: 3.5, dy: 4,
@@ -361,7 +367,7 @@ export function render(container, data, opts = {}) {
                     title: (d) => `${d.y.split(" ")[0]}→${d.x}: Δγ ${fmt(d.v)} (γ ${fmt(d.gp)} → ${fmt(d.gc)})` }),
                 Plot.cell(acc, { x: "x", y: "y", fill: "none", stroke: INK, strokeWidth: 1, inset: 0.5 }),
                 Plot.dot(refs, { x: "x", y: "y", r: 1.6, fill: INK }),
-                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: GRAY.ink, stroke: "#fff", strokeWidth: 0.8, dx: -3,
+                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: GRAY.ink, stroke: bg, strokeWidth: 0.8, dx: -3,
                     title: (d) => `later in subtree: ${d.n}×` }),
                 Plot.dot(sis, { x: "x", y: "y", r: 3.2, fill: "none", stroke: GRAY.ink, strokeWidth: 1.2, dx: 3,
                     title: (d) => `in sister lineage: ${d.n}×` }),
@@ -376,6 +382,7 @@ export function render(container, data, opts = {}) {
     }
     function controlsCase() {
         const sel = document.createElement("select");
+        sel.dataset.chrome = "control";
         Object.assign(sel.style, { font: "inherit", fontSize: "11.5px", padding: "0 2px", flex: "0 0 auto" });
         data.cases.forEach((c, i) => {
             const o = document.createElement("option");
@@ -428,7 +435,8 @@ export function render(container, data, opts = {}) {
         }
         return Plot.plot(base(width, {
             height, marginTop,
-            x: ax({ label: "Distance to the substitution in 8RUC (Å)", domain: [0, DIST_MAX], ticks: 8 }),
+            // right-anchored: the label is wider than this narrow panel, so it runs left under the y ticks
+            x: ax({ label: "Distance to the substitution in 8RUC (Å)", labelAnchor: "right", domain: [0, DIST_MAX], ticks: 8 }),
             y: ax({ label: "Shift at unchanged site (RMS Δγ)", type: "log", grid: true, tickFormat: "~g",
                 domain: [Math.min(...ys) / 1.12, Math.max(...ys) * 1.12] }),
             marks,

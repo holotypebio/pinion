@@ -9,6 +9,18 @@
 const DIM = 0.3;
 const DURATION = 350; // ms, matches Auspice's fastTransitionDuration
 
+// The color a figure sits on: the background of the nearest ancestor of `el` that has one, else white.
+// Halos, hollow markers and control fills use it so they blend into a tinted page rather than showing
+// as white patches. `alpha` < 1 returns it translucent (e.g. a legend panel over the plot).
+export function backdrop(el, alpha = 1) {
+    let rgb = ["255", "255", "255"];
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const c = getComputedStyle(n).backgroundColor.match(/[\d.]+/g);
+        if (c && (c.length < 4 || Number(c[3]) > 0)) { rgb = c.slice(0, 3); break; }
+    }
+    return alpha < 1 ? `rgba(${rgb.join(", ")}, ${alpha})` : `rgb(${rgb.join(", ")})`;
+}
+
 export function colorScale(colors) {
     const colorByVariant = new Map(colors.map((d) => [d.variant, d.color]));
     const displayName = new Map(colors.map((d) => [d.variant, d.display_name]));

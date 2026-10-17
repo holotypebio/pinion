@@ -3,9 +3,9 @@
  *
  * Link this from a component's index.html:
  *     <link rel="stylesheet" href="../lib/fonts.css" />
- * to both load the font and set --mono. The blotter theme (manuscript/theme/
- * tokens.css) maps --mono to a sans face; components that need a true monospace
- * (e.g. column-aligned amino-acid sequence readouts) opt into IBM Plex Mono here.
+ * to both load the font and set --mono for standalone previews. In the
+ * manuscript, press's holotype theme sets --mono to IBM Plex Mono as well, so
+ * components that read var(--mono) look the same there.
  *
  * url()s resolve relative to this file, so the woff2 live in ./fonts/ next to it.
  */

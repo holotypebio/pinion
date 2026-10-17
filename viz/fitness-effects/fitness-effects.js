@@ -39,7 +39,7 @@
 // Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
-import { buildLegend } from "../lib/colors.js";
+import { backdrop, buildLegend } from "../lib/colors.js";
 import { GRAY, strokeOf } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
 
@@ -145,6 +145,7 @@ export function render(container, data, opts = {}) {
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: "#1a1a1a" });
     container.appendChild(root);
+    const bg = backdrop(container);                        // page color behind the figure (halos, hollow rings)
     let lastWidth = 0;
 
     function measureWidth() {
@@ -155,7 +156,8 @@ export function render(container, data, opts = {}) {
     const base = (width, over = {}) => ({
         style: { fontSize: axisFont, background: "transparent" },
         width, height: panelHeight,
-        marginTop: 12, marginLeft: 58, marginBottom: 42, marginRight: 14,
+        // marginLeft fits a 6-character log tick (0.0001) beside the y label in the monospace figure font.
+        marginTop: 12, marginLeft: 70, marginBottom: 42, marginRight: 14,
         ...over,
     });
     // House style (cf. metrics.js): no Observable Plot label arrows; centered axis labels.
@@ -214,7 +216,7 @@ export function render(container, data, opts = {}) {
             const on = key === current;
             btn.setAttribute("aria-checked", on ? "true" : "false");
             Object.assign(btn.style, { border: `1px solid ${on ? INK : "#cdd0d6"}`,
-                background: on ? INK : "#fff", color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
+                background: on ? INK : bg, color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
         }
     }
     function modelToggle() {
@@ -232,6 +234,7 @@ export function render(container, data, opts = {}) {
             const b = document.createElement("button");
             b.type = "button";
             b.setAttribute("role", "radio");
+            b.dataset.chrome = "control";       // themes restyle controls by this hook and aria-checked
             b.textContent = v.label;
             Object.assign(b.style, { font: "inherit", fontSize: "12px", padding: "3px 10px", cursor: "pointer",
                 borderRadius: "5px" });
@@ -368,7 +371,7 @@ export function render(container, data, opts = {}) {
             Plot.line(phi, { x: "x", y: "y", stroke: p.kimuraColor, strokeWidth: 1.8, strokeDasharray: "5,4" }),
             Plot.ruleX(all.filter((d) => d.lo > 0 && d.hi > 0), { x: "x", y1: "lo", y2: "hi", stroke: p.color,
                 strokeWidth: 1.2, strokeOpacity: 0.8 }),
-            Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: "white", strokeWidth: 1.8, r: 3.4 }),
+            Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: bg, strokeWidth: 1.8, r: 3.4 }),
             Plot.dot(all, { x: "x", y: "y", fill: p.color, r: 2.4 }),
         ];
         return Plot.plot(base(width, {
@@ -414,23 +417,25 @@ export function render(container, data, opts = {}) {
                 ...axisFrame(),
                 ...(dom ? [Plot.line(dom, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
                 Plot.dot(pts, { x: "x", y: "y", r: "s", fill: (d) => color[d.c] ?? MUTED, fillOpacity: 0.55,
-                    stroke: "white", strokeWidth: 0.4, clip: true }),
+                    stroke: bg, strokeWidth: 0.4, clip: true }),
                 ...(L.rho != null ? [Plot.text([`ρ = ${fmtSigned(L.rho)}`], {
                     frameAnchor: "top-left", dx: 8, dy: 8, fontSize: 13, fill: INK,
-                    stroke: "white", strokeWidth: 3, paintOrder: "stroke" })] : []),
+                    stroke: bg, strokeWidth: 3, paintOrder: "stroke" })] : []),
             ],
         }));
         const rows = L.summary.filter((c) => c.emp != null);
         const summary = Plot.plot(base(w2, {
-            height, marginLeft: 128,
-            x: ax({ label: L.summaryLabel, type: "log", grid: true, tickFormat: "~g", ...tk(sdom) }),
+            // row labels sized as monospace (~0.62 em per character); the long x label right-anchored so it
+            // runs left under the row labels instead of past the panel's right edge
+            height, marginLeft: Math.ceil(12 + 0.62 * parseFloat(axisFont) * Math.max(...rows.map((c) => c.label.length))),
+            x: ax({ label: L.summaryLabel, labelAnchor: "right", type: "log", grid: true, tickFormat: "~g", ...tk(sdom) }),
             y: ax({ label: null, domain: rows.map((c) => c.label), tickSize: 0 }),
             marks: [
                 Plot.frame({ anchor: "bottom", stroke: INK }),
                 Plot.ruleY(rows.filter((c) => c.lo > 0 && c.hi > 0), { y: "label", x1: "lo", x2: "hi",
                     stroke: (c) => strokeOf(c.color), strokeWidth: 2 }),
                 Plot.tickX(rows.filter((c) => c.model > 0), { y: "label", x: "model", stroke: INK, strokeWidth: 2.2 }),
-                Plot.dot(rows, { y: "label", x: "emp", fill: (c) => c.color, stroke: "white", strokeWidth: 0.8, r: 5 }),
+                Plot.dot(rows, { y: "label", x: "emp", fill: (c) => c.color, stroke: bg, strokeWidth: 0.8, r: 5 }),
             ],
         }));
         const box = document.createElement("div");

@@ -3,9 +3,9 @@
 `press` (not yet publicly released) renders the Markdown-ish manuscript into a themed, self-contained HTML paper with inline interactive figures, math, and citations.
 
 - Entry: `next-step-prediction.md`
-- Config: `press.config.yaml` (entry, `figures_dir: ../viz`, `bib: next-step-prediction.bib`, `theme: ./theme`)
+- Config: `press.config.yaml` (entry, `figures_dir: ../viz`, `bib: next-step-prediction.bib`, `theme: holotype`)
 - Bibliography: `next-step-prediction.bib`
-- Theme: `theme/tokens.css` (blotter look — Museo via Adobe Typekit + warm grayscale chrome)
+- Theme: press's bundled `holotype` theme (`press/themes/holotype/`): Martina Plantijn text and headings, justified at 19/1.6 in a 660px column; IBM Plex Sans figures, captions and byline; IBM Plex Mono section numbers hanging in the margin, dates and code; a cool near-white page; ink links with the figures' blue underline. Martina Plantijn is a commercial Klim face that press doesn't ship: it loads from the git-ignored `themes/holotype/fonts/licensed/` in press, and without it the text falls back to IBM Plex Serif scaled to match. The static SVG figures label in embedded Plex Sans, residues in Plex Mono.
 - Interactive figure components live in `../viz/<component>/`
 
 ## Author locally (live preview)

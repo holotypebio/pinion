@@ -24,7 +24,7 @@
 
 import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
-import { buildLegend } from "../lib/colors.js";
+import { backdrop, buildLegend } from "../lib/colors.js";
 import { parsePanelSteps } from "../lib/steps.js";
 
 const INK = "#1a1a1a";
@@ -52,6 +52,7 @@ export function render(container, data, opts = {}) {
     const root = document.createElement("div");
     Object.assign(root.style, { font: "inherit", color: INK });
     container.appendChild(root);
+    const bg = backdrop(container);                        // page color behind the figure (marker halos)
     let lastWidth = 0;
 
     function measureWidth() {
@@ -116,7 +117,7 @@ export function render(container, data, opts = {}) {
             const pv = pi >= 0 ? ps[metric.key][pi] : null;
             if (pv != null && isFinite(pv))
                 marks.push(Plot.dot([{ step: ps.step[pi], y: pv }], { x: "step", y: "y",
-                    fill: ps.color, stroke: "#fff", strokeWidth: 2, r: 4.5 }));
+                    fill: ps.color, stroke: bg, strokeWidth: 2, r: 4.5 }));
         }
         marks.push(Plot.tip(seriesRows(lever, metric), Plot.pointer({
             x: "step", y: "y",

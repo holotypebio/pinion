@@ -1,6 +1,6 @@
 entry: next-step-prediction.md  # manuscript entry file
 figures_dir: ../viz             # portable component library (components at ../viz/<component>/)
 bib: next-step-prediction.bib   # BibTeX source
-theme: ./theme                  # dir containing tokens.css (+ vendored fonts)
+theme: holotype                 # press's bundled Holotype house style
 out_dir: dist
 csl: numeric                    # citation style; numeric [1] default

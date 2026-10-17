@@ -12,7 +12,8 @@
 //
 // Styled to the palette / "direct perception" visual system (../palette): color
 // belongs to data only (residue class + ligand); all chrome is achromatic ink;
-// IBM Plex Mono throughout; emphasis via ink contrast, never hue. Pure SVG, no
+// IBM Plex Mono for residues and readouts, the host's figure font (else mono)
+// for labels; emphasis via ink contrast, never hue. Pure SVG, no
 // dependencies.
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -27,6 +28,9 @@ const INK_MUTED = "var(--ink-muted, #686b6e)";
 const LINE = "var(--line, #d3d4d6)";
 const WASH = "var(--wash, #eaebec)";
 const MONO = "var(--mono, 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace)";
+// Captions and labels take the host theme's figure font when it sets one,
+// else mono; residue letters and the f readouts stay MONO as data.
+const FIGURE = `var(--figure-font, ${MONO})`;
 
 // Categorical data colors (picked from the palette spectrum).
 const HYDROPHOBIC_COLOR = "#ebbc00";
@@ -153,7 +157,7 @@ export function render(container, data, opts = {}) {
     const INTRO_STAGGER = 0.9;          // strong N-terminus stagger so the intro unspools
 
     const root = document.createElement("div");
-    Object.assign(root.style, { fontFamily: MONO, color: INK, fontSize: `${baseFont}px` });
+    Object.assign(root.style, { fontFamily: FIGURE, color: INK, fontSize: `${baseFont}px` });
     container.appendChild(root);
 
     let panels = [];        // per-panel handles for applyMode
@@ -276,6 +280,7 @@ export function render(container, data, opts = {}) {
             position: "relative", border: `1.5px solid ${LINE}`, borderRadius: "4px",
             padding: "8px 8px 6px", background: PAPER,
         });
+        wrap.dataset.chrome = "panel";      // non-data chrome a theme may restyle
 
         // readout: apo "f = …" (ligand off) and holo "f × (−BE) = …" (on)
         const readWrap = document.createElement("div");

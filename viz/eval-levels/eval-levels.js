@@ -19,6 +19,8 @@ const INK_FILL = "var(--ink-fill, #3e4144)";
 const INK_MUTED = "var(--ink-muted, #686b6e)";
 const LINE = "var(--line, #d3d4d6)";
 const MONO = "var(--mono, 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace)";
+// Labels take the host theme's figure font when it sets one, else mono.
+const FIGURE = `var(--figure-font, ${MONO})`;
 
 const VIEW_W = 1200;
 const VIEW_H = 660;
@@ -57,7 +59,7 @@ export function render(container, data, opts = {}) {
     const C = data.colors;
 
     const root = document.createElement("div");
-    Object.assign(root.style, { fontFamily: MONO, color: INK, maxWidth: "1080px", margin: "0 auto" });
+    Object.assign(root.style, { fontFamily: FIGURE, color: INK, maxWidth: "1080px", margin: "0 auto" });
     container.appendChild(root);
 
     const scene = svg("svg", { viewBox: `0 28 ${VIEW_W} 460`, preserveAspectRatio: "xMidYMid meet" });
@@ -66,7 +68,7 @@ export function render(container, data, opts = {}) {
 
     // --- primitives ----------------------------------------------------------
     const text = (x, y, s, { size = 14, weight = 400, fill = INK_FILL, anchor = "start", mid = false } = {}) => {
-        const t = svg("text", { x, y, "text-anchor": anchor, "font-size": size }, { fill, fontFamily: MONO, fontWeight: weight });
+        const t = svg("text", { x, y, "text-anchor": anchor, "font-size": size }, { fill, fontFamily: FIGURE, fontWeight: weight });
         if (mid) t.setAttribute("dominant-baseline", "central");
         t.textContent = s;
         return t;
@@ -170,9 +172,9 @@ export function render(container, data, opts = {}) {
             }
         }
 
-        // region cards (tight corners)
-        scene.appendChild(svg("rect", { x: 32, y: 70, width: 806, height: 410, rx: 5 }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
-        scene.appendChild(svg("rect", { x: 864, y: 70, width: 304, height: 410, rx: 5 }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
+        // region cards (tight corners); data-chrome lets a theme restyle non-data chrome
+        scene.appendChild(svg("rect", { x: 32, y: 70, width: 806, height: 410, rx: 5, "data-chrome": "panel" }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
+        scene.appendChild(svg("rect", { x: 864, y: 70, width: 304, height: 410, rx: 5, "data-chrome": "panel" }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
 
         // ---- LEFT: Ligand A (a seen ligand) ----
         const lg = tr.primaryLigand;
