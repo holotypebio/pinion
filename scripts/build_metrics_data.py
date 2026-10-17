@@ -1,32 +1,34 @@
 #!/usr/bin/env python
-"""Distill the contour report-card pile into render-ready JSON for the viz/metrics component.
+"""Distill the trellis lattice report cards into render-ready JSON for the viz/metrics component.
 
-Reads the committed report cards under ``metrics-analysis/cards/`` and writes one render-ready JSON per
-figure to ``viz/metrics/data/`` (+ ``meta.json``). Two figures share the metrics component:
+Reads the committed cards (``trellis/source-data/cards/trained/<arm>.json``) and the sweep definition
+(``trellis/source-data/sweep.yaml``: arm -> experiment / thinning level / λ / seed), and writes one JSON per figure to
+``viz/metrics/data/`` plus the component's ``viz/metrics/meta.json``. Three figures share the metrics component:
 
-  * ``thinning`` — Experiment A: pure-MLM (λ=0) trunks vs the MLM stream's protein-identity thinning
-    threshold. Ordinal x (``v2-mlm-*``).
-  * ``lambda``   — Experiment B: the co-train frontier vs the co-train proportion λ. Linear x
-    (``v2-cotrainB-*`` interior + the λ=0 endpoint ``v2-mlm-full-*`` + the λ=1 ``v2-cotrainB-subst``).
-    Each level is plotted at the mean ``card["lambda"]`` over its seeds — read straight from the cards
-    (contour stamps λ next to κ), so no λ-map / log-grep is needed.
+  * ``thinning``    — Experiment A: pure-MLM (λ=0) trunks vs the MLM stream's protein-identity thinning. Ordinal x.
+  * ``lambda``      — Experiment B: the co-train frontier vs the substitution weight λ (A's raw arms are λ=0).
+                      Linear x at each level's ``card["lambda"]``.
+  * ``interaction`` — Experiment C: MLM (λ=0) vs co-train (λ*) across the thinning axis (B's λ* arms are θ=raw).
+                      The colored series is the model.
 
+Metrics: information gain and recall at 10% (fraction of observed fixations among the model's top 10% of candidates),
+each over ALL fixations and over NONSYNONYMOUS fixations scored within the nonsynonymous candidate pool — the same
+pair the S9 / rubisco fitness-effects panels show — plus the nonsynonymous Spearman correlation with true fitness
+effects. Records carry ``subset`` ("all" | "nonsyn") for the subset metrics; the component's subset toggle picks one.
 All name-parsing / pooling / seed-aggregation lives here so the figure's ``render()`` stays pure. Arms
-``train_indep``+``train_phylo`` pool into ``train``; families ``simple``+``complex`` pool into a combined
-``all`` (kept alongside the split), weighted by each cell's ``n_ligands`` (a weighted mean of subgroup
-means is the exact grand mean). Ports the aggregation logic of ``contour/scripts/v2/aggregate_cards.py``.
+``train_indep``+``train_phylo`` pool into ``train``; families ``simple``+``complex`` pool into ``all`` (kept
+alongside the split), weighted by each cell's ``n_ligands``; then mean ± sd over seeds.
 
     python scripts/build_metrics_data.py
 """
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import pathlib
-import re
 
 import numpy as np
+import yaml
 
 from palette import BLUE_RAMP, GRAY, ROLE
 
@@ -35,264 +37,219 @@ from palette import BLUE_RAMP, GRAY, ROLE
 MLM_FAMILY_COLORS = {"all": ROLE["baseline"], "simple": GRAY["gray"], "complex": GRAY["fill"]}
 COTRAIN_FAMILY_COLORS = {"all": ROLE["primary"], "simple": BLUE_RAMP[6], "complex": BLUE_RAMP[1]}
 
-# --- thinning axis (Experiment A): identity% + Hamming d = round((1-θ)·18) per level ---
-THIN_LEVELS = [("full", None, None), ("id100", 100, 0), ("id94", 94, 1), ("id89", 89, 2),
-               ("id83", 83, 3), ("id72", 72, 5), ("id67", 67, 6), ("id61", 61, 7),
-               ("id56", 56, 8), ("id50", 50, 9)]
-THIN_ORDER = [k for k, _, _ in THIN_LEVELS]
-THIN_LABEL = {k: ("raw" if p is None else f"{p}%") for k, p, _ in THIN_LEVELS}
-THIN_D = {k: d for k, _, d in THIN_LEVELS}
-
-# --- lambda axis (Experiment B): level order low→high λ; x-position = mean card["lambda"] per level ---
-LAMBDA_ORDER = ["full", "r0p0625", "r0p125", "r0p25", "r0p5", "r1", "r2", "subst"]
-
-# --- pooled readout groups ---
 ARM_GROUPS = {"train": ["train_indep", "train_phylo"], "clade": ["clade"],
               "trajectory": ["trajectory"], "ligand": ["ligand"]}
 ARM_ORDER = ["train", "clade", "trajectory", "ligand"]
 FAMILY_GROUPS = {"all": ["simple", "complex"], "simple": ["simple"], "complex": ["complex"]}
 FAMILY_ORDER = ["all", "simple", "complex"]
+SUBSETS = ["nonsyn", "all"]
+DEFAULT_SUBSET = "nonsyn"
 
+# Figure metrics. ``card`` maps each subset to the report-card key (scripts/../trellis/scripts/card.py);
+# a metric without subsets (Spearman is nonsynonymous by definition) maps the single key under None.
 METRICS = [
-    {"key": "info_gain", "label": "Information gain (nats)", "dir": "up", "ceiling": True},
-    {"key": "rank_q", "label": "Rank quantile", "dir": "down", "ceiling": False},
-    {"key": "spearman", "label": "Nonsynonymous Spearman", "dir": "up", "ceiling": False},
+    {"key": "info_gain", "label": "Information gain (nats)", "dir": "up", "ceiling": True,
+     "card": {"all": "info_gain", "nonsyn": "info_gain_ns"}},
+    {"key": "recall10", "label": "Recall at 10%", "dir": "up", "ceiling": True,
+     "card": {"all": "recall10", "nonsyn": "recall10_ns"}},
+    {"key": "spearman", "label": "Nonsynonymous Spearman", "dir": "up", "ceiling": False,
+     "card": {None: "spearman"}},
 ]
 
-THIN_RE = re.compile(r"^v2-mlm-(?P<level>[a-z0-9]+)-s(?P<seed>\d+)$")
-LAMBDA_RE = re.compile(r"^v2-(?:cotrainB-(?P<lbl>[a-z0-9]+)|mlm-(?P<full>full))-s(?P<seed>\d+)$")
+
+def thin_axis(sweep):
+    order = list(sweep["levels"])
+    ident = sweep["level_identity"]
+    labels = {lv: ("raw" if ident[lv] is None else f"{round(100 * ident[lv])}%") for lv in order}
+    d = {lv: (None if ident[lv] is None else round((1 - ident[lv]) * 18)) for lv in order}
+    return order, labels, d
 
 
-def parse_thinning(model: str):
-    m = THIN_RE.match(model)
-    return (m["level"], int(m["seed"])) if m else None
+def sweep_sets(card_dir, sweep):
+    """The three figures' [(level, seed, card)] lists: A = thinning at λ=0; B = λ at θ=raw (A's raw arms are λ=0);
+    C = θ at λ* (B's λ* arms are θ=raw)."""
+    lam_star = float(sweep["interaction_lambda"])
+    a_cards, l_cards, c_cards = [], [], []
+    for arm in sweep["arms"]:
+        path = pathlib.Path(card_dir) / f"{arm['id']}.json"
+        if not path.exists():
+            continue
+        card = json.loads(path.read_text())
+        exp, lv, seed, lam = arm["exp"], arm["level"], int(arm["seed"]), float(arm["lambda"])
+        if exp == "A":
+            a_cards.append((lv, seed, card))
+            if lv == "full":
+                l_cards.append(("l0", seed, card))
+        elif exp == "B":
+            l_cards.append((f"l{lam:g}", seed, card))
+            if lam == lam_star:
+                c_cards.append(("full", seed, card))
+        elif exp == "C":
+            c_cards.append((lv, seed, card))
+    return {"thinning": a_cards, "lambda": l_cards, "interaction": (a_cards, c_cards)}
 
 
-def parse_lambda(model: str):
-    m = LAMBDA_RE.match(model)
-    if not m:
-        return None
-    return ("full" if m["full"] else m["lbl"], int(m["seed"]))
+def _pool(card, block, fams, arms, key):
+    """n_ligands-weighted pool of card[block][fam][arm][key].mean over the constituent cells."""
+    num = den = 0.0
+    for fam in fams:
+        for arm in arms:
+            cell = card.get(block, {}).get(fam, {}).get(arm)
+            n = (card.get("arms", {}).get(fam, {}).get(arm) or {}).get("n_ligands")
+            if not cell or not n:
+                continue
+            v = (cell.get(key) or {}).get("mean")
+            if v is None or not np.isfinite(v):
+                continue
+            num += float(v) * n
+            den += n
+    return (num / den) if den else None
 
 
-COTRAINC_RE = re.compile(r"^v2-cotrainC-(?P<level>[a-z0-9]+)-s(?P<seed>\d+)$")
-FULLCT_RE = re.compile(r"^v2-cotrainB-r0p25-s(?P<seed>\d+)$")   # co-train θ=full endpoint (reused from Exp B)
+def _cells(cards, model=None):
+    """{(family, arm, metric, subset, level, model): [per-seed pooled value]} and the oracle ceilings."""
+    vals, ceil = {}, {}
+    for lv, _seed, card in cards:
+        for fg, fams in FAMILY_GROUPS.items():
+            for ag, arms in ARM_GROUPS.items():
+                for m in METRICS:
+                    for subset, key in m["card"].items():
+                        v = _pool(card, "arms", fams, arms, key)
+                        if v is not None:
+                            vals.setdefault((fg, ag, m["key"], subset, lv, model), []).append(v)
+                        if m["ceiling"]:
+                            c = _pool(card, "oracle", fams, arms, key)
+                            if c is not None:
+                                ceil.setdefault((m["key"], subset, fg, ag), []).append(c)
+    return vals, ceil
 
 
-def parse_cotrain(model: str):
-    m = COTRAINC_RE.match(model)
-    if m:
-        return (m["level"], int(m["seed"]))
-    m = FULLCT_RE.match(model)
-    if m:
-        return ("full", int(m["seed"]))
-    return None
-
-
-def load_cards(globs, parse):
-    """[(level, seed, card)] for every card whose model name parses."""
+def _records(vals):
     out = []
-    for g in globs:
-        for path in sorted(glob.glob(g)):
-            card = json.loads(pathlib.Path(path).read_text())
-            p = parse(card.get("model", ""))
-            if p:
-                out.append((p[0], p[1], card))
+    for (fg, ag, met, subset, lv, model), sm in vals.items():
+        r = {"level": lv, "family": fg, "arm": ag, "metric": met, "mean": float(np.mean(sm)),
+             "sd": float(np.std(sm)), "n_seeds": len(sm)}
+        if subset is not None:
+            r["subset"] = subset
+        if model is not None:
+            r["model"] = model
+        out.append(r)
     return out
 
 
-def _pool(card, fams, arms, key):
-    """n_ligands-weighted pool of card[arms][fams][key].mean over the constituent cells."""
-    num = den = 0.0
-    for fam in fams:
-        for arm in arms:
-            cell = card.get("arms", {}).get(fam, {}).get(arm)
-            if not cell:
-                continue
-            v = (cell.get(key) or {}).get("mean")
-            w = cell.get("n_ligands")
-            if v is None or not w:
-                continue
-            num += float(v) * w
-            den += w
-    return (num / den) if den else None
-
-
-def _pool_ceiling(card, fams, arms):
-    num = den = 0.0
-    for fam in fams:
-        for arm in arms:
-            o = card.get("oracle", {}).get(fam, {}).get(arm)
-            cell = card.get("arms", {}).get(fam, {}).get(arm)
-            if not o or not cell:
-                continue
-            v = (o.get("info_gain") or {}).get("mean")
-            w = cell.get("n_ligands")
-            if v is None or not w:
-                continue
-            num += float(v) * w
-            den += w
-    return (num / den) if den else None
-
-
-def aggregate(cards):
-    """Pool + seed-aggregate. Returns (records, ceilings, lam_by_level).
-
-    ``lam_by_level[level]`` is the mean ``card["lambda"]`` over that level's seeds (the x-position for the
-    λ frontier); empty when the cards carry no λ (older cards / the thinning figure ignores it)."""
-    vals: dict = {}
-    ceil: dict = {}
-    lam: dict = {}
-    for level, _seed, card in cards:
-        if card.get("lambda") is not None:
-            lam.setdefault(level, []).append(float(card["lambda"]))
-        for fg, fams in FAMILY_GROUPS.items():
-            for ag, arms in ARM_GROUPS.items():
-                c = _pool_ceiling(card, fams, arms)
-                if c is not None:
-                    ceil.setdefault((fg, ag), []).append(c)
-                for m in METRICS:
-                    v = _pool(card, fams, arms, m["key"])
-                    if v is not None:
-                        vals.setdefault((fg, ag, m["key"], level), []).append(v)
-    records = [
-        {"level": lv, "family": fg, "arm": ag, "metric": met,
-         "mean": float(np.mean(sm)), "sd": float(np.std(sm)), "n_seeds": len(sm)}
-        for (fg, ag, met, lv), sm in vals.items()
-    ]
-    ceilings = {fg: {} for fg in FAMILY_ORDER}
-    for (fg, ag), cs in ceil.items():
-        ceilings[fg][ag] = float(np.mean(cs))
-    lam_by_level = {lv: float(np.mean(v)) for lv, v in lam.items()}
-    return records, ceilings, lam_by_level
+def _ceilings(ceil):
+    """{metric: {subset: {family: {arm: oracle mean}}}} (the oracle is model-independent: averaged over cards)."""
+    out = {}
+    for (met, subset, fg, ag), cs in ceil.items():
+        out.setdefault(met, {}).setdefault(subset, {}).setdefault(fg, {})[ag] = float(np.mean(cs))
+    return out
 
 
 def _common(records, ceilings):
-    return {"metrics": METRICS, "families": FAMILY_ORDER, "default_family": "all",
+    return {"metrics": [{k: m[k] for k in ("key", "label", "dir", "ceiling")} | {"subsets": None not in m["card"]}
+                        for m in METRICS],
+            "subsets": SUBSETS, "default_subset": DEFAULT_SUBSET,
+            "families": FAMILY_ORDER, "default_family": "all",
             "arms": ARM_ORDER, "default_arm": "clade", "ceilings": ceilings, "records": records}
 
 
-def build_thinning(card_dir):
-    cards = load_cards([str(pathlib.Path(card_dir) / "v2-mlm-*.json")], parse_thinning)
+def _sort_key(order):
+    return lambda r: (FAMILY_ORDER.index(r["family"]), ARM_ORDER.index(r["arm"]), r["metric"],
+                      r.get("subset") or "", order(r), r.get("model") or "")
+
+
+def build_thinning(cards, sweep):
     if not cards:
         return None
-    recs, ceilings, _ = aggregate(cards)
-    recs.sort(key=lambda r: (FAMILY_ORDER.index(r["family"]), ARM_ORDER.index(r["arm"]),
-                             r["metric"], THIN_ORDER.index(r["level"])))
-    present = [lv for lv in THIN_ORDER if any(r["level"] == lv for r in recs)]
+    order, labels, d = thin_axis(sweep)
+    vals, ceil = _cells(cards)
+    recs = sorted(_records(vals), key=_sort_key(lambda r: order.index(r["level"])))
+    present = [lv for lv in order if any(r["level"] == lv for r in recs)]
     return {
         "figure": "thinning",
-        "title": "Thinning recovers protein fitness (pure MLM, λ=0)",
-        "subtitle": "points = mean ± sd over seeds. x = per-ligand protein-identity clustering of the MLM "
-                    "stream, least→most thinned.",
+        "title": "Thinning the corpus for masked language modeling (λ=0)",
+        "subtitle": "points = mean ± sd over seeds. x = per-ligand protein-identity clustering of the MLM stream.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
-              "labels": {lv: THIN_LABEL[lv] for lv in present}, "d": {lv: THIN_D[lv] for lv in present}},
+              "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
         "familyColors": MLM_FAMILY_COLORS,
-        **_common(recs, ceilings),
+        **_common(recs, _ceilings(ceil)),
     }
 
 
-def build_lambda(card_dir):
-    cd = pathlib.Path(card_dir)
-    cards = load_cards([str(cd / "v2-cotrainB-*.json"), str(cd / "v2-mlm-full-*.json")], parse_lambda)
+def build_lambda(cards, sweep):
     if not cards:
         return None
-    recs, ceilings, lam = aggregate(cards)
-    recs = [r for r in recs if r["level"] in lam]                 # need a λ x-position for the level
-    if not recs:
-        return None
+    lam = {}
+    for lv, _s, card in cards:
+        lam.setdefault(lv, []).append(float(card["lambda"]))
+    lam = {lv: float(np.mean(v)) for lv, v in lam.items()}
+    vals, ceil = _cells(cards)
+    recs = _records(vals)
     for r in recs:
         r["x"] = round(lam[r["level"]], 4)
-    recs.sort(key=lambda r: (FAMILY_ORDER.index(r["family"]), ARM_ORDER.index(r["arm"]),
-                             r["metric"], r["x"]))
+    recs.sort(key=_sort_key(lambda r: r["x"]))
     return {
         "figure": "lambda",
-        "title": "Co-training with the next-substitution objective sharpens fitness prediction",
-        "subtitle": "points = mean ± sd over seeds; each level at its mean resolved λ. "
-                    "λ=0 pure MLM, λ=1 pure next-substitution.",
-        "x": {"kind": "linear", "label": "Substitution proportion (λ)"},
+        "title": "Co-training with the next-substitution objective",
+        "subtitle": "points = mean ± sd over seeds. λ=0 pure MLM, λ=1 pure next-substitution.",
+        "x": {"kind": "linear", "label": "Substitution weight (λ)"},
         "familyColors": COTRAIN_FAMILY_COLORS,
-        **_common(recs, ceilings),
+        **_common(recs, _ceilings(ceil)),
     }
 
 
-def build_interaction(card_dir):
-    """Experiment C: MLM (λ=0) vs co-train (λ*) overlaid across the thinning axis. Colored series = model."""
-    cd = pathlib.Path(card_dir)
-    mlm = [(lv, s, c, "mlm") for lv, s, c in load_cards([str(cd / "v2-mlm-*.json")], parse_thinning)]
-    ct = [(lv, s, c, "cotrain") for lv, s, c in
-          load_cards([str(cd / "v2-cotrainC-*.json"), str(cd / "v2-cotrainB-r0p25-*.json")], parse_cotrain)]
-    if not ct:
+def build_interaction(cards, sweep):
+    mlm_cards, ct_cards = cards
+    if not ct_cards:
         return None
-    vals: dict = {}
-    ceil: dict = {}
-    for lv, _s, card, model in mlm + ct:
-        for fg, fams in FAMILY_GROUPS.items():
-            for ag, arms in ARM_GROUPS.items():
-                if model == "mlm":                       # oracle ceiling is model-independent; count once
-                    c = _pool_ceiling(card, fams, arms)
-                    if c is not None:
-                        ceil.setdefault((fg, ag), []).append(c)
-                for m in METRICS:
-                    v = _pool(card, fams, arms, m["key"])
-                    if v is not None:
-                        vals.setdefault((fg, ag, m["key"], lv, model), []).append(v)
-    recs = [
-        {"level": lv, "family": fg, "arm": ag, "metric": met, "model": model,
-         "mean": float(np.mean(sm)), "sd": float(np.std(sm)), "n_seeds": len(sm)}
-        for (fg, ag, met, lv, model), sm in vals.items()
-    ]
-    recs.sort(key=lambda r: (FAMILY_ORDER.index(r["family"]), ARM_ORDER.index(r["arm"]),
-                             r["metric"], THIN_ORDER.index(r["level"]), r["model"]))
-    ceilings = {fg: {} for fg in FAMILY_ORDER}
-    for (fg, ag), cs in ceil.items():
-        ceilings[fg][ag] = float(np.mean(cs))
-    present = [lv for lv in THIN_ORDER if any(r["level"] == lv for r in recs)]
+    order, labels, d = thin_axis(sweep)
+    v_mlm, c_mlm = _cells(mlm_cards, "mlm")
+    v_ct, _ = _cells(ct_cards, "cotrain")
+    recs = sorted(_records({**v_mlm, **v_ct}), key=_sort_key(lambda r: order.index(r["level"])))
+    present = [lv for lv in order if any(r["level"] == lv for r in recs)]
     return {
         "figure": "interaction",
-        "title": "Co-training dissolves the need to thin the corpus",
-        "subtitle": "points = mean ± sd over seeds. MLM (λ=0) vs co-train (λ*≈0.3) across the thinning axis.",
+        "title": "Co-training and corpus thinning",
+        "subtitle": "points = mean ± sd over seeds. MLM (λ=0) vs co-train (λ*) across the thinning axis.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
-              "labels": {lv: THIN_LABEL[lv] for lv in present}, "d": {lv: THIN_D[lv] for lv in present}},
+              "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
         "series": {"field": "model", "order": ["mlm", "cotrain"],
-                   "labels": {"mlm": "MLM (λ=0)", "cotrain": "co-train (λ*)"},
+                   "labels": {"mlm": "MLM (λ=0)", "cotrain": f"co-train (λ={sweep['interaction_lambda']:g})"},
                    "colors": {"mlm": ROLE["baseline"], "cotrain": ROLE["primary"]}},
-        **_common(recs, ceilings),
+        **_common(recs, _ceilings(c_mlm)),
     }
 
 
 def _sanity(data):
-    """Print the simple-clade nonsyn-Spearman curve (a quick check vs the notes)."""
-    if data["x"]["kind"] == "ordinal":
-        levels = data["x"]["order"]
-    else:
-        xof = {r["level"]: r["x"] for r in data["records"]}
-        levels = sorted(xof, key=lambda lv: xof[lv])
-    ser = data.get("series", {})
-    models = ser["order"] if ser.get("field") == "model" else [None]
-    for model in models:
-        row = []
-        for lv in levels:
-            r = next((r for r in data["records"] if r["family"] == "simple" and r["arm"] == "clade"
-                      and r["metric"] == "spearman" and r["level"] == lv
-                      and (model is None or r.get("model") == model)), None)
-            row.append(f"{lv}={r['mean']:.3f}" if r else f"{lv}=—")
-        tag = f" [{model}]" if model else ""
-        print(f"   simple clade ρ{tag}:  " + "  ".join(row))
+    """Print the pooled held-out-ligand / held-out-clade nonsyn Spearman curves (a quick look)."""
+    levels = (data["x"]["order"] if data["x"]["kind"] == "ordinal"
+              else [lv for _, lv in sorted({(r["x"], r["level"]) for r in data["records"]})])
+    models = data["series"]["order"] if data.get("series") else [None]
+    for arm in ("clade", "ligand"):
+        for model in models:
+            row = []
+            for lv in levels:
+                r = next((r for r in data["records"] if r["family"] == "all" and r["arm"] == arm
+                          and r["metric"] == "spearman" and r["level"] == lv and r.get("model") == model), None)
+                row.append(f"{lv}={r['mean']:.3f}" if r else f"{lv}=—")
+            print(f"   {arm} ρ{' [' + model + ']' if model else ''}:  " + "  ".join(row))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cards", default="metrics-analysis/cards")
+    ap.add_argument("--cards", default="trellis/source-data/cards/trained")
+    ap.add_argument("--sweep", default="trellis/source-data/sweep.yaml")
     ap.add_argument("--out-dir", default="viz/metrics/data")
+    ap.add_argument("--meta", default="viz/metrics/meta.json")
     args = ap.parse_args()
 
+    sweep = yaml.safe_load(pathlib.Path(args.sweep).read_text())
+    sets = sweep_sets(args.cards, sweep)
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
     figs = []
-    for name, fn in (("thinning", build_thinning), ("lambda", build_lambda),
-                     ("interaction", build_interaction)):
-        data = fn(args.cards)
+    for name, fn in (("thinning", build_thinning), ("lambda", build_lambda), ("interaction", build_interaction)):
+        data = fn(sets[name], sweep)
         if data is None:
             print(f"skip {name}: no matching cards in {args.cards}")
             continue
@@ -302,8 +259,8 @@ def main():
         print(f"wrote {outdir}/{name}.json | {len(data['records'])} records | {n_lv} levels")
         _sanity(data)
     if figs:
-        (outdir / "meta.json").write_text(json.dumps({"datasets": figs, "default": "thinning"}, indent=2))
-        print(f"wrote {outdir}/meta.json | datasets: {[f['id'] for f in figs]}")
+        pathlib.Path(args.meta).write_text(json.dumps({"datasets": figs, "default": "thinning"}, indent=2) + "\n")
+        print(f"wrote {args.meta} | datasets: {[f['id'] for f in figs]}")
 
 
 if __name__ == "__main__":

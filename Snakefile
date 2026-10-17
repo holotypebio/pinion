@@ -1,13 +1,13 @@
-# Build the viz/metrics figure data for the manuscript.
+# Build the manuscript's figure data.
 #
-# The heavy analysis (trellis training + report_card scoring) lives in ../contour; this repo is the
-# figures+manuscript side. `metrics-analysis/cards/` holds the committed report cards (the canonical
-# per-cell outputs, copied from contour), and this workflow distills them into the render-ready JSON the
+# The lattice figures (viz/metrics: thinning, lambda, interaction) come from the trellis/ analysis: manifold
+# trains each sweep arm on a GPU host and trellis/scripts/report_card.py scores it; the committed cards
+# (trellis/source-data/cards/trained/) are the seam this workflow distills into the render-ready JSON the
 # viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
-# Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`) and are wired in via `include:`.
-# `rule all` stays the lattice-metrics build so the laptop default never triggers GPU work; run a
+# Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`) and are wired in via
+# `include:`. `rule all` stays the lattice-metrics build so the laptop default never triggers GPU work; run a
 # per-analysis target (e.g. `snakemake s9`, `snakemake rubisco`) explicitly.
 import glob
 
@@ -18,26 +18,28 @@ FIGURES = ["thinning", "lambda", "interaction"]
 
 include: "s9/s9.smk"
 include: "rubisco/rubisco.smk"
+include: "trellis/trellis.smk"
 
 
 rule all:
     default_target: True
     input:
         expand("viz/metrics/data/{fig}.json", fig=FIGURES),
-        "viz/metrics/data/meta.json",
+        "viz/metrics/meta.json",
 
 
 rule metrics_data:
-    """Distill the report-card pile into viz/metrics/data/<figure>.json (+ meta.json)."""
+    """Distill the trellis lattice cards into viz/metrics/data/<figure>.json (+ the component's meta.json)."""
     input:
         script="scripts/build_metrics_data.py",
         palette="scripts/palette.py",
-        cards=glob.glob("metrics-analysis/cards/*.json"),
+        sweep="trellis/source-data/sweep.yaml",
+        cards=glob.glob("trellis/source-data/cards/trained/*.json"),
     output:
         expand("viz/metrics/data/{fig}.json", fig=FIGURES),
-        "viz/metrics/data/meta.json",
+        "viz/metrics/meta.json",
     shell:
-        "python scripts/build_metrics_data.py"
+        "python scripts/build_metrics_data.py --cards trellis/source-data/cards/trained --sweep {input.sweep}"
 
 
 rule s9:
@@ -50,3 +52,10 @@ rule rubisco:
     """Build the rubisco figure data from the committed eval bundle (laptop seam). See rubisco/rubisco.smk."""
     input:
         rules.all_rubisco.input,
+
+
+rule trellis:
+    """Build the lattice figure data from the committed cards (laptop seam). See trellis/trellis.smk for the
+    data-prep and GPU-host rules."""
+    input:
+        rules.all_trellis.input,

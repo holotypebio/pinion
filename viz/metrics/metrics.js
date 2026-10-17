@@ -1,8 +1,10 @@
-// Model-metrics small multiples: one panel per metric (information gain, rank quantile,
-// nonsyn Spearman) sharing an x-axis of report-card cells, a line per shown model family with
-// ±sd-over-seeds error bars, and — on the info-gain panel — the oracle ceiling as a dashed line.
+// Model-metrics small multiples: one panel per metric (information gain, recall at 10%, nonsyn
+// Spearman) sharing an x-axis of report-card cells, a line per shown model family with
+// ±sd-over-seeds error bars, and — on the ceiling metrics — the oracle ceiling as a dashed line.
 // An arm toggle switches which rung is shown (train / held-out clade / trajectory / ligand); a
-// family toggle collapses simple+complex into one "combined" curve (default) or splits them.
+// family toggle collapses simple+complex into one "combined" curve (default) or splits them; a
+// subset toggle shows the subset metrics (info gain, recall) over nonsynonymous fixations (scored
+// within the nonsynonymous candidate pool) or over all fixations, as the S9 / rubisco panels do.
 //
 // The x-axis is generic: `data.x.kind === "ordinal"` (Experiment A's thinning levels) uses a
 // point scale over `data.x.order`; a future `"linear"` figure (Experiment B's λ frontier) would use
@@ -11,13 +13,14 @@
 // data = {
 //   figure, title, subtitle,
 //   x: { kind:"ordinal", label, order:[levelKey...], labels:{levelKey->tick}, d:{levelKey->hamming} },
-//   metrics: [{ key, label, dir:"up"|"down", ceiling:bool }],
+//   metrics: [{ key, label, dir:"up"|"down", ceiling:bool, subsets:bool }],
+//   subsets?: ["nonsyn","all"], default_subset?,
 //   families: ["all","simple","complex"], default_family, arms:[...], default_arm,
 //   familyColors?: { all, simple, complex },   // hue = training objective, shade = family (builder-chosen)
-//   ceilings: { family: { arm: number } },
-//   records: [{ level, family, arm, metric, mean, sd, n_seeds }],
+//   ceilings: { metric: { subset: { family: { arm: number } } } },
+//   records: [{ level, family, arm, metric, subset?, mean, sd, n_seeds }],   // subset only on subset metrics
 // }
-// opts = { mode?: "inline"|"slide", arm?, family?: "combined"|"split", width?, height? }
+// opts = { mode?: "inline"|"slide", arm?, family?: "combined"|"split", subset?: "nonsyn"|"all", width?, height? }
 //
 // Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
 // Returns { element, resize(width?, height?), destroy() }.
@@ -30,6 +33,7 @@ import { BLUE_RAMP, GRAY, ROLE } from "../lib/palette.js";
 // Fallback family colors when the data carries none (data.familyColors): the co-train hue, shaded by family.
 const FAMILY_COLOR = { all: ROLE.primary, simple: BLUE_RAMP[6], complex: BLUE_RAMP[1] };
 const FAMILY_NAME = { all: "combined", simple: "simple", complex: "complex" };
+const SUBSET_LABEL = { nonsyn: "nonsyn", all: "all" };
 const ARM_LABEL = {
     train: "train",
     clade: "held-out clade",
@@ -48,6 +52,8 @@ export function render(container, data, opts = {}) {
     let famMode = opts.family === "split" || opts.family === "by-family" ? "split"
         : opts.family === "combined" ? "combined"
         : (data.default_family === "all" ? "combined" : "split");
+    const subsets = data.subsets ?? [];
+    let subset = subsets.includes(opts.subset) ? opts.subset : (data.default_subset ?? subsets[0]);
 
     const ordinal = data.x.kind !== "linear";
     const series = data.series;                                 // {field, order, labels, colors} or undefined
@@ -70,9 +76,15 @@ export function render(container, data, opts = {}) {
         return Math.max(MIN_PANEL, w || 900);
     }
 
+    // A record is shown when it is the current arm + metric, in the current subset (subset-free metrics carry
+    // none), and — when the colored series is the model — in the pooled family.
+    function shown(r, metricKey) {
+        return r.arm === arm && r.metric === metricKey && (r.subset == null || r.subset === subset)
+            && (seriesField === "family" || r.family === famFilter);
+    }
+
     function recordsFor(metricKey, key) {
-        return data.records.filter((r) => r.arm === arm && r.metric === metricKey
-            && r[seriesField] === key && (seriesField === "family" || r.family === famFilter));
+        return data.records.filter((r) => shown(r, metricKey) && r[seriesField] === key);
     }
 
     function xOptions() {
@@ -85,8 +97,7 @@ export function render(container, data, opts = {}) {
     // y-axis scaled to the plotted points (mean ± sd), NOT the oracle ceiling — so the curve fills the panel.
     function yDomain(metric) {
         const keys = seriesKeys();
-        const recs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
-            && keys.includes(r[seriesField]) && (seriesField === "family" || r.family === famFilter));
+        const recs = data.records.filter((r) => shown(r, metric.key) && keys.includes(r[seriesField]));
         const lo = d3.min(recs, (r) => r.mean - r.sd);
         const hi = d3.max(recs, (r) => r.mean + r.sd);
         if (lo == null || hi == null) return undefined;
@@ -104,7 +115,7 @@ export function render(container, data, opts = {}) {
         if (metric.ceiling) {
             const ceilFams = seriesField === "family" ? seriesKeys() : [famFilter];
             for (const f of ceilFams) {
-                const c = data.ceilings?.[f]?.[arm];
+                const c = data.ceilings?.[metric.key]?.[metric.subsets ? subset : "null"]?.[f]?.[arm];
                 const col = seriesField === "family" ? seriesColor(f) : "#333";
                 if (c != null && (!dom || c <= dom[1])) marks.push(Plot.ruleY([c], { stroke: col,
                     strokeOpacity: 0.45, strokeDasharray: "3,3" }));
@@ -120,13 +131,13 @@ export function render(container, data, opts = {}) {
             );
         }
         const keys = seriesKeys();
-        const tipRecs = data.records.filter((r) => r.arm === arm && r.metric === metric.key
-            && keys.includes(r[seriesField]) && (seriesField === "family" || r.family === famFilter));
+        const tipRecs = data.records.filter((r) => shown(r, metric.key) && keys.includes(r[seriesField]));
         marks.push(Plot.tip(tipRecs, Plot.pointer({
             x, y: "mean",
             title: (d) => `${seriesName(d[seriesField])}\n` +
                 `${ordinal ? (data.x.labels[d.level] ?? d.level) : d.x}\n` +
-                `${metric.label} ${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
+                `${metric.label}${d.subset ? ` (${SUBSET_LABEL[d.subset] ?? d.subset})` : ""} ` +
+                `${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
         })));
         const arrow = metric.dir === "down" ? "  (↓ better)" : metric.dir === "up" ? "  (↑ better)" : "";
         const el = Plot.plot({
@@ -197,6 +208,10 @@ export function render(container, data, opts = {}) {
         if (seriesField === "family") {                        // combined/split family toggle (family-series only)
             toggles.append(segToggle([{ key: "combined", label: "combined" }, { key: "split", label: "by family" }],
                 famMode, (k) => { famMode = k; animatedRedraw(); }));
+        }
+        if (subsets.length > 1) {                              // nonsyn / all fixations (info gain, recall)
+            toggles.append(segToggle(subsets.map((k) => ({ key: k, label: SUBSET_LABEL[k] ?? k })), subset,
+                (k) => { subset = k; animatedRedraw(); }));
         }
         controls.append(legendHolder, toggles);
         root.appendChild(controls);

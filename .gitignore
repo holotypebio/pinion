@@ -21,6 +21,7 @@ logs/
 # analysis's source-data/ (versioned). Add one line per analysis.
 s9/data/
 rubisco/data/
+trellis/data/
 
 # wandb run dirs written by manifold train-card (WANDB_MODE=offline) in the run cwd
 wandb/
