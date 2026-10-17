@@ -3,7 +3,7 @@
 # the seam has no producing rule, so a laptop build never re-runs the GPU chain. Run from the repo root after
 # syncing trellis/data/cards/ back from the GPU host:
 #
-#   rsync -a conatus:nsp-trellis/trellis/data/cards/ trellis/data/cards/
+#   rsync -a HOST:nsp/trellis/data/cards/ trellis/data/cards/
 #   bash trellis/scripts/promote_cards.sh
 #
 # Refuses to promote a partial sweep: every arm in sweep.yaml must have a card on every draw.

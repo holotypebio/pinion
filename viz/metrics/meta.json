@@ -1,0 +1,17 @@
+{
+  "datasets": [
+    {
+      "id": "thinning",
+      "label": "Thinning the corpus for masked language modeling (\u03bb=0)"
+    },
+    {
+      "id": "lambda",
+      "label": "Co-training with the next-substitution objective"
+    },
+    {
+      "id": "interaction",
+      "label": "Co-training and corpus thinning"
+    }
+  ],
+  "default": "thinning"
+}
