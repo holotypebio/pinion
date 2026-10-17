@@ -9,15 +9,19 @@ Reads the committed cards (``trellis/source-data/cards/trained/<arm>.json``) and
   * ``lambda``      — Experiment B: the co-train frontier vs the substitution weight λ (A's raw arms are λ=0).
                       Linear x at each level's ``card["lambda"]``.
   * ``interaction`` — Experiment C: MLM (λ=0) vs co-train (λ*) across the thinning axis (B's λ* arms are θ=raw).
-                      The colored series is the model.
+                      The series are model × arm.
 
 Metrics: information gain and recall at 10% (fraction of observed fixations among the model's top 10% of candidates),
 each over ALL fixations and over NONSYNONYMOUS fixations scored within the nonsynonymous candidate pool — the same
 pair the S9 / rubisco fitness-effects panels show — plus the nonsynonymous Spearman correlation with true fitness
 effects. Records carry ``subset`` ("all" | "nonsyn") for the subset metrics; the component's subset toggle picks one.
-All name-parsing / pooling / seed-aggregation lives here so the figure's ``render()`` stays pure. Arms
-``train_indep``+``train_phylo`` pool into ``train``; families ``simple``+``complex`` pool into ``all`` (kept
-alongside the split), weighted by each cell's ``n_ligands``; then mean ± sd over seeds.
+All name-parsing / pooling / seed-aggregation lives here so the figure's ``render()`` stays pure. Families
+``simple``+``complex`` pool into ``all`` (kept alongside the split, which the component's family toggle picks between),
+weighted by each cell's ``n_ligands``; then mean ± sd over seeds.
+
+Only the held-out clade and held-out trajectory evaluation arms are emitted, and every figure draws the two together:
+they generalize differently (shared ancestry with the training trees vs not), so each figure's ``series`` is one line
+per arm (× model in ``interaction``), the arm shaded within the hue of the training objective.
 
     python scripts/build_metrics_data.py
 """
@@ -33,13 +37,14 @@ import yaml
 from palette import BLUE_RAMP, GRAY, ROLE
 
 # Hue = training objective (shared palette, scripts/palette.py): MLM-only (λ=0) is the baseline grey, co-training
-# the primary blue. Shade = ligand family in the "by family" view: simple lighter, complex darker.
-MLM_FAMILY_COLORS = {"all": ROLE["baseline"], "simple": GRAY["gray"], "complex": GRAY["fill"]}
-COTRAIN_FAMILY_COLORS = {"all": ROLE["primary"], "simple": BLUE_RAMP[6], "complex": BLUE_RAMP[1]}
+# the primary blue. Shade = evaluation arm: held-out clade the base shade, held-out trajectory the lighter one.
+ARM_COLORS = {"mlm": {"clade": ROLE["baseline"], "trajectory": GRAY["gray"]},
+              "cotrain": {"clade": ROLE["primary"], "trajectory": BLUE_RAMP[6]}}
 
-ARM_GROUPS = {"train": ["train_indep", "train_phylo"], "clade": ["clade"],
-              "trajectory": ["trajectory"], "ligand": ["ligand"]}
-ARM_ORDER = ["train", "clade", "trajectory", "ligand"]
+# The card's other arms (train_indep + train_phylo, ligand) are not drawn.
+ARM_GROUPS = {"clade": ["clade"], "trajectory": ["trajectory"]}
+ARM_ORDER = ["clade", "trajectory"]
+ARM_LABEL = {"clade": "held-out clade", "trajectory": "held-out trajectory"}
 FAMILY_GROUPS = {"all": ["simple", "complex"], "simple": ["simple"], "complex": ["complex"]}
 FAMILY_ORDER = ["all", "simple", "complex"]
 SUBSETS = ["nonsyn", "all"]
@@ -145,12 +150,20 @@ def _ceilings(ceil):
     return out
 
 
-def _common(records, ceilings):
+def _series(model, group=None):
+    """One line per evaluation arm, colored by the training objective's arm shades; ``model`` (and the legend row
+    ``group``) only when the figure's records carry one."""
+    return [{"key": f"{model}-{arm}" if group else arm, "arm": arm, "label": ARM_LABEL[arm],
+             "color": ARM_COLORS[model][arm]} | ({"model": model, "group": group} if group else {})
+            for arm in ARM_ORDER]
+
+
+def _common(records, ceilings, series):
     return {"metrics": [{k: m[k] for k in ("key", "label", "dir", "ceiling")} | {"subsets": None not in m["card"]}
                         for m in METRICS],
             "subsets": SUBSETS, "default_subset": DEFAULT_SUBSET,
             "families": FAMILY_ORDER, "default_family": "all",
-            "arms": ARM_ORDER, "default_arm": "clade", "ceilings": ceilings, "records": records}
+            "arms": ARM_ORDER, "series": series, "ceilings": ceilings, "records": records}
 
 
 def _sort_key(order):
@@ -171,8 +184,7 @@ def build_thinning(cards, sweep):
         "subtitle": "points = mean ± sd over seeds. x = per-ligand protein-identity clustering of the MLM stream.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
               "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
-        "familyColors": MLM_FAMILY_COLORS,
-        **_common(recs, _ceilings(ceil)),
+        **_common(recs, _ceilings(ceil), _series("mlm")),
     }
 
 
@@ -193,8 +205,7 @@ def build_lambda(cards, sweep):
         "title": "Co-training with the next-substitution objective",
         "subtitle": "points = mean ± sd over seeds. λ=0 pure MLM, λ=1 pure next-substitution.",
         "x": {"kind": "linear", "label": "Substitution weight (λ)"},
-        "familyColors": COTRAIN_FAMILY_COLORS,
-        **_common(recs, _ceilings(ceil)),
+        **_common(recs, _ceilings(ceil), _series("cotrain")),
     }
 
 
@@ -213,19 +224,17 @@ def build_interaction(cards, sweep):
         "subtitle": "points = mean ± sd over seeds. MLM (λ=0) vs co-train (λ*) across the thinning axis.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
               "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
-        "series": {"field": "model", "order": ["mlm", "cotrain"],
-                   "labels": {"mlm": "MLM (λ=0)", "cotrain": f"co-train (λ={sweep['interaction_lambda']:g})"},
-                   "colors": {"mlm": ROLE["baseline"], "cotrain": ROLE["primary"]}},
-        **_common(recs, _ceilings(c_mlm)),
+        **_common(recs, _ceilings(c_mlm),
+                  _series("mlm", "MLM (λ=0)") + _series("cotrain", f"co-train (λ={sweep['interaction_lambda']:g})")),
     }
 
 
 def _sanity(data):
-    """Print the pooled held-out-ligand / held-out-clade nonsyn Spearman curves (a quick look)."""
+    """Print the pooled held-out-clade / held-out-trajectory nonsyn Spearman curves (a quick look)."""
     levels = (data["x"]["order"] if data["x"]["kind"] == "ordinal"
               else [lv for _, lv in sorted({(r["x"], r["level"]) for r in data["records"]})])
-    models = data["series"]["order"] if data.get("series") else [None]
-    for arm in ("clade", "ligand"):
+    models = list(dict.fromkeys(s.get("model") for s in data["series"]))
+    for arm in ARM_ORDER:
         for model in models:
             row = []
             for lv in levels:
