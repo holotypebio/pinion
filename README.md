@@ -1,12 +1,13 @@
 # Next substitution modeling recovers protein fitness and enables evolutionary forecasting
 
-This repo is for the manuscript and adjacent analyses. The heavy model training and scoring 
-live in the companion `contour` repo. This repo distills the committed report cards 
-(`metrics-analysis/cards/`) into the render-ready figure data the manuscript consumes.
+This repo is for the manuscript and the analyses behind it. Model training and scoring run through
+[`manifold`](https://github.com/pegasus-research/manifold) on a GPU host. Each analysis commits a small seam of its
+results (report cards or eval bundles), and this repo distills them into the render-ready figure data the
+manuscript uses.
 
 ## Reproduce
 
-The repo data is regenerated from the committed cards by a Snakemake workflow with `snakemake -c1`.
+`snakemake -c1` regenerates the figure data from the committed seams.
 
 ## Analyses
 
@@ -22,6 +23,9 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
   S9 primary recipe applied unchanged to one rbcL phylogeny. Same layout and reproducibility tiers as `s9/`;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
+- [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ and
+  interaction figures. An 88-arm sweep trained with manifold `train-card`; the committed report cards
+  (`trellis/source-data/cards/trained/`) are what the figures are built from.
 
 Analysis-agnostic helpers shared by the analyses (pin verification, checkpoint selection, the narrow MLM
 corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build_substitutions.py`) live in

@@ -1,0 +1,61 @@
+# Trellis lattice-protein substitution analysis — contour's v4 lattice trunk run through manifold's train-card path.
+#
+# One epoch over all 950 train-split trellis-v2 ligands. Same trunk, objective and optimizer as the contour runs
+# behind the original lattice cards (contour scripts/train_substitution.py, 5e98948): a
+# from-scratch d256/L6 amino-acid trunk (model.kind: small), ligand-blind (z = 0), one global κ, the contextual
+# DNA μ head q_ψ, batch 2048, with the MLM term drawn from a SEPARATE stream (data.mlm_data; full = every
+# training parent, idXX = dereplicated per ligand) mixed in by λ: L = (1-λ)·L_MLM + λ·L_subst. contour trained
+# 8 epochs over a 100-ligand subset; a pilot showed one pass over all 950 landscapes at matched compute (5,003 vs 4,213 steps) generalizes better beyond the
+# training landscapes, never repeats an example, and gives stronger MLM baselines. The final checkpoint is the
+# model (fixed compute; no validation-based selection). Sweep arms (source-data/sweep.yaml) override
+# loss.lambda_subst, data.mlm_data, model.mu_head and train.seed.
+#
+# Paths are relative to the run cwd, the analysis dir (`trellis/`):
+#   cd trellis && manifold train-card --config configs/trellis.yaml train.run_name=<run> ...
+#
+# Consumed by CardRunConfig (manifold trellis-small: src/manifold/train_native/config_card.py).
+model:
+  kind: small                               # from-scratch contour MaskedAAModel geometry (models/small_mlm.py)
+  d_model: 256
+  n_layers: 6
+  n_heads: 4
+  mlp_ratio: 4
+  seq_len: 18
+  dim_z: 16
+  pin_z: true
+  z_source: none                            # ligand-blind: z = 0, no parameters (contour --pin-z NullConditioner)
+  mu_head: contextual                       # q_ψ over the 54-nt parent (contour --mu-head); λ=0 arms use global
+data:
+  corpus: data/corpus/substitutions.jsonl.zst
+  mlm_data: data/mlm/full.faa.zst           # contour --mlm-stream full; thinned arms swap in data/mlm/idXX.faa.zst
+  group: trellis-v2                         # one group -> one global κ
+  lazy: true                                # 10.2M records: parse on access (manifold data.lazy)
+loss:
+  lambda_subst: 0.3
+  parent_dropout: 0
+  dropout: 0
+  mlm_mask_only: false                      # BERT 80/10/10 at 0.15, >=1 selected per row (small_mlm.mask_8010)
+  label_smooth: 0.0
+  mlm_max_len: 18
+optim:
+  lr: 2.8284271247461903e-3                 # contour MLMConfig.lr_for(2048) = 1e-3·sqrt(2048/256)
+  backbone_lr: 2.8284271247461903e-3        # from scratch: no pretrained backbone group
+  weight_decay: 1.0e-4
+  warmup: 0
+  lr_scheduler: constant                    # contour: constant LR, no warmup
+  kappa_lr: 3.0e-4                          # contour --kappa-lr: κ in its own no-decay group
+train:
+  run_name: trellis
+  out_dir: data/runs
+  batch_size: 2048
+  steps: 5003                               # 1 epoch: round(10,245,294 train instances / 2048)
+  save_steps: 1000                          # checkpoints kept for along-run curves (the final one is the model)
+  save_limit: 10
+  card_eval_steps: 500                      # validation info gain -> card_curve.jsonl (monitoring only)
+  card_eval_train_limit: 2000
+  card_eval_batch: 2048
+  num_workers: 8
+  bf16: false                               # fp32, as contour
+  report_to: none
+  seed: 0
+  project: manifold-trellis
