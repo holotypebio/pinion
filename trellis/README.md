@@ -166,7 +166,7 @@ fine-tune's best-validation checkpoint (below).
   from every later run (its long-budget runs were stopped). It is the one size with a clear held-out-clade
   (memorization) gain over 4.9M at n ≥ 476 (+0.1 nats). At n ≤ 100 it takes the earliest saved checkpoint (step
   1,000; 26M does at n = 50), so its true peak may be earlier. Best-validation checkpoints on core50 (50 held-out
-  ligands), mean ± sd over seeds 0–2 (CPU-scored ahead of the pipeline's cards, which supersede them when promoted):
+  ligands), mean ± sd over seeds 0–2:
 
   | arm | metric | n = 50 | 100 | 200 | 476 | 950 |
   |---|---|---|---|---|---|---|
@@ -213,6 +213,54 @@ fine-tune's best-validation checkpoint (below).
   still taken at its best-validation checkpoint (training to convergence with early stopping).
 - **Throughput** (A100-SXM4 40 GB, TF32, one arm per GPU, per 5,003-step stage): m1 ≈ 11 min, m5 ≈ 13 min, m26 ≈
   30 min, m86 ≈ 70 min (1.3 it/s at 1024 × 2), including the along-run validation every 500 steps.
+
+### Scaling results (2026-10-18, 5,003 steps per stage)
+
+Best-validation checkpoints on core50 (50 landscapes for clade / trajectory, 50 held-out ligands), nonsyn info gain
+and nonsyn Spearman, mean ± sd over seeds 0–2. Oracle nonsyn info gain (the exact next-substitution distribution):
+clade 2.66, trajectory 2.34, ligand 2.43.
+
+| arm | metric | trunk | n = 50 | 100 | 200 | 476 | 950 |
+|---|---|---|---|---|---|---|---|
+| trajectory | info gain | 0.85M | 0.62 ± 0.07 | 0.75 ± 0.02 | 0.75 ± 0.05 | 0.83 ± 0.01 | 0.94 ± 0.02 |
+| trajectory | info gain | 4.9M | 0.64 ± 0.04 | 0.76 ± 0.09 | 0.84 ± 0.06 | 0.91 ± 0.06 | 1.00 ± 0.02 |
+| trajectory | info gain | 26M | 0.47 ± 0.12 | 0.80 ± 0.00 | 0.87 ± 0.03 | 0.95 ± 0.03 | 0.99 ± 0.04 |
+| trajectory | ρ | 0.85M | 0.403 ± 0.015 | 0.445 ± 0.006 | 0.452 ± 0.005 | 0.495 ± 0.003 | 0.532 ± 0.007 |
+| trajectory | ρ | 4.9M | 0.423 ± 0.017 | 0.481 ± 0.008 | 0.484 ± 0.012 | 0.498 ± 0.010 | 0.550 ± 0.004 |
+| trajectory | ρ | 26M | 0.448 ± 0.004 | 0.462 ± 0.019 | 0.507 ± 0.016 | 0.509 ± 0.013 | 0.540 ± 0.010 |
+| ligand | info gain | 0.85M | 0.70 ± 0.04 | 0.78 ± 0.01 | 0.79 ± 0.04 | 0.87 ± 0.05 | 0.99 ± 0.03 |
+| ligand | info gain | 4.9M | 0.70 ± 0.02 | 0.80 ± 0.05 | 0.86 ± 0.07 | 0.92 ± 0.03 | 1.05 ± 0.03 |
+| ligand | info gain | 26M | 0.46 ± 0.16 | 0.84 ± 0.01 | 0.87 ± 0.06 | 0.97 ± 0.04 | 1.05 ± 0.05 |
+| ligand | ρ | 0.85M | 0.388 ± 0.015 | 0.439 ± 0.006 | 0.447 ± 0.003 | 0.494 ± 0.005 | 0.535 ± 0.006 |
+| ligand | ρ | 4.9M | 0.408 ± 0.014 | 0.470 ± 0.009 | 0.478 ± 0.011 | 0.497 ± 0.011 | 0.550 ± 0.004 |
+| ligand | ρ | 26M | 0.417 ± 0.007 | 0.451 ± 0.018 | 0.498 ± 0.014 | 0.506 ± 0.013 | 0.539 ± 0.008 |
+| clade | info gain | 0.85M | 1.90 ± 0.02 | 1.92 ± 0.02 | 1.82 ± 0.02 | 1.62 ± 0.07 | 1.46 ± 0.05 |
+| clade | info gain | 4.9M | 1.94 ± 0.02 | 1.99 ± 0.04 | 2.03 ± 0.04 | 1.93 ± 0.06 | 1.78 ± 0.07 |
+| clade | info gain | 26M | 1.90 ± 0.05 | 2.02 ± 0.01 | 2.08 ± 0.05 | 1.99 ± 0.06 | 1.79 ± 0.16 |
+| clade | ρ | 0.85M | 0.712 ± 0.007 | 0.720 ± 0.005 | 0.676 ± 0.014 | 0.628 ± 0.020 | 0.612 ± 0.013 |
+| clade | ρ | 4.9M | 0.729 ± 0.009 | 0.758 ± 0.012 | 0.744 ± 0.010 | 0.695 ± 0.019 | 0.690 ± 0.013 |
+| clade | ρ | 26M | 0.743 ± 0.005 | 0.743 ± 0.017 | 0.748 ± 0.027 | 0.699 ± 0.029 | 0.678 ± 0.037 |
+
+- **Held-out trajectory and ligand are data-limited.** Both rise with n at every size (4.9M: about +0.06–0.09
+  nats per doubling, no flattening at 950), and at n = 950 the sizes converge (0.94 / 1.00 / 0.99 on trajectory,
+  86M 1.01) at ~43% of the oracle. A bigger trunk helps a little at n = 100–476 (26M ≥ 4.9M by about a seed sd)
+  and not at 950.
+- **Held-out clade tracks the fit to the training trees.** It falls with n beyond 100–200 at every size, in step
+  with the card's own `train_phylo` arm (the core ligands' training-tree branches): fixed steps spread updates over
+  more ligands, and 0.85M falls furthest (capacity, or lower sample efficiency; the long-budget control separates
+  them). Independent trajectories, trained-on or held out, show almost no size effect, so what larger trunks hold
+  is lineage-specific context. The best clade cells reach ~78% of the oracle.
+- **Small n overfits at fixed steps** (19 passes at n = 50). Best checkpoints (`best-checkpoints.tsv`): 0.85M at
+  steps 1k–4k for n ≤ 200; 4.9M 1k at n = 50, 3k–4k at 100; 26M 1k at n = 50, 1k–2k at 100; every other cell takes
+  its last checkpoint (5k), still improving. Large trunks at n = 50 take the earliest saved checkpoint, so their
+  true peak may be earlier and those points are lower bounds. Final checkpoints at n = 50 score −3.4 (4.9M) and
+  −18 to −21 nats (26M, 86M) on trajectory / ligand info gain; Spearman drops for the large trunks too (26M
+  trajectory 0.45 → 0.34) but not for 4.9M (0.42 best, 0.46 final), which ranks well while badly overconfident.
+- **Plateau.** Every S base leaves the MLM validation plateau (first eval above 0.3 nats: median step 1,500 / 2,500
+  / 3,500 for 0.85M / 4.9M / 26M) except one 86M base (n = 950, seed 1; its fine-tune matches the other seeds).
+- **TF32 check** (`cards/trained/`): the 4.9M / n = 950 S fine-tunes (TF32, final checkpoint) against the λ
+  figure's fp32 id94 λ = 0.4 arms, clade / trajectory / ligand: info gain 1.784 / 1.023 / 1.055 vs 1.793 / 1.033 /
+  1.043, ρ 0.677 / 0.542 / 0.544 vs 0.680 / 0.548 / 0.552, all within one seed sd.
 
 ## Reproduce
 

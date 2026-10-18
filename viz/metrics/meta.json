@@ -11,6 +11,10 @@
     {
       "id": "interaction",
       "label": "Co-training and corpus thinning"
+    },
+    {
+      "id": "scaling",
+      "label": "Scaling training ligands and model size"
     }
   ],
   "default": "thinning"
