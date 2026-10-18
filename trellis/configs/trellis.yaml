@@ -8,7 +8,9 @@
 # 8 epochs over a 100-ligand subset; a pilot showed one pass over all 950 landscapes at matched compute (5,003 vs 4,213 steps) generalizes better beyond the
 # training landscapes, never repeats an example, and gives stronger MLM baselines. The final checkpoint is the
 # model (fixed compute; no validation-based selection). Sweep arms (source-data/sweep.yaml) override
-# loss.lambda_subst, data.mlm_data, model.mu_head and train.seed.
+# loss.lambda_subst, data.mlm_data, model.mu_head and train.seed; fine-tune arms also set model.init_from (the MLM
+# base's trunk; fresh μ head / readout / optimizer), so the same recipe runs once from scratch (the MLM bases) and
+# once more on top of a base.
 #
 # Paths are relative to the run cwd, the analysis dir (`trellis/`):
 #   cd trellis && manifold train-card --config configs/trellis.yaml train.run_name=<run> ...
