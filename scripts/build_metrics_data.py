@@ -5,11 +5,11 @@ Reads the committed cards (``trellis/source-data/cards/trained/<arm>.json``) and
 (``trellis/source-data/sweep.yaml``: arm -> experiment / thinning level / λ / seed), and writes one JSON per figure to
 ``viz/metrics/data/`` plus the component's ``viz/metrics/meta.json``. Three figures share the metrics component:
 
-  * ``thinning``    — Experiment A: pure-MLM (λ=0) trunks vs the MLM stream's protein-identity thinning. Ordinal x.
-  * ``lambda``      — Experiment B: the co-train frontier vs the substitution weight λ (A's raw arms are λ=0).
-                      Linear x at each level's ``card["lambda"]``.
-  * ``interaction`` — Experiment C: MLM (λ=0) vs co-train (λ*) across the thinning axis (B's λ* arms are θ=raw).
-                      The series are model × arm.
+  * ``thinning``    — Experiment A: the pure-MLM (λ=0) bases vs the MLM stream's protein-identity thinning. Ordinal x.
+  * ``lambda``      — Experiment B: fine-tunes of the ``base_level`` MLM bases vs the substitution weight λ (λ=0 is
+                      continued MLM at matched compute). Linear x at each level's ``card["lambda"]``.
+  * ``interaction`` — Experiments B+C: the λ=0 vs λ* (``interaction_lambda``) fine-tunes of every level's bases,
+                      across the thinning axis. The series are model × arm.
 
 Metrics: information gain and recall at 10% (fraction of observed fixations among the model's top 10% of candidates),
 each over ALL fixations and over NONSYNONYMOUS fixations scored within the nonsynonymous candidate pool — the same
@@ -71,10 +71,11 @@ def thin_axis(sweep):
 
 
 def sweep_sets(card_dir, sweep):
-    """The three figures' [(level, seed, card)] lists: A = thinning at λ=0; B = λ at θ=raw (A's raw arms are λ=0);
-    C = θ at λ* (B's λ* arms are θ=raw)."""
-    lam_star = float(sweep["interaction_lambda"])
-    a_cards, l_cards, c_cards = [], [], []
+    """The three figures' [(level, seed, card)] lists: thinning = the A bases; lambda = the B fine-tunes across λ;
+    interaction = (λ=0 fine-tunes, λ* fine-tunes) across θ — the C arms plus B's base-level arms at those λ."""
+    lam_star = sweep.get("interaction_lambda")
+    lam_star = None if lam_star is None else float(lam_star)
+    a_cards, l_cards, mlm_cards, ft_cards = [], [], [], []
     for arm in sweep["arms"]:
         path = pathlib.Path(card_dir) / f"{arm['id']}.json"
         if not path.exists():
@@ -83,15 +84,14 @@ def sweep_sets(card_dir, sweep):
         exp, lv, seed, lam = arm["exp"], arm["level"], int(arm["seed"]), float(arm["lambda"])
         if exp == "A":
             a_cards.append((lv, seed, card))
-            if lv == "full":
-                l_cards.append(("l0", seed, card))
-        elif exp == "B":
+            continue
+        if exp == "B":
             l_cards.append((f"l{lam:g}", seed, card))
-            if lam == lam_star:
-                c_cards.append(("full", seed, card))
-        elif exp == "C":
-            c_cards.append((lv, seed, card))
-    return {"thinning": a_cards, "lambda": l_cards, "interaction": (a_cards, c_cards)}
+        if lam == 0:
+            mlm_cards.append((lv, seed, card))
+        elif lam == lam_star:
+            ft_cards.append((lv, seed, card))
+    return {"thinning": a_cards, "lambda": l_cards, "interaction": (mlm_cards, ft_cards)}
 
 
 def _pool(card, block, fams, arms, key):
@@ -203,7 +203,8 @@ def build_lambda(cards, sweep):
     return {
         "figure": "lambda",
         "title": "Co-training with the next-substitution objective",
-        "subtitle": "points = mean ± sd over seeds. λ=0 pure MLM, λ=1 pure next-substitution.",
+        "subtitle": (f"points = mean ± sd over seeds. Fine-tunes of the {sweep.get('base_level')} MLM bases: λ=0 "
+                     "continued MLM, λ=1 pure next-substitution."),
         "x": {"kind": "linear", "label": "Substitution weight (λ)"},
         **_common(recs, _ceilings(ceil), _series("cotrain")),
     }
@@ -218,14 +219,16 @@ def build_interaction(cards, sweep):
     v_ct, _ = _cells(ct_cards, "cotrain")
     recs = sorted(_records({**v_mlm, **v_ct}), key=_sort_key(lambda r: order.index(r["level"])))
     present = [lv for lv in order if any(r["level"] == lv for r in recs)]
+    lam = float(sweep["interaction_lambda"])
+    ft_label = "substitution (λ=1)" if lam == 1 else f"co-train (λ={lam:g})"
     return {
         "figure": "interaction",
         "title": "Co-training and corpus thinning",
-        "subtitle": "points = mean ± sd over seeds. MLM (λ=0) vs co-train (λ*) across the thinning axis.",
+        "subtitle": ("points = mean ± sd over seeds. Fine-tunes of each level's MLM bases: continued MLM (λ=0) vs "
+                     f"{ft_label}, across the thinning axis."),
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
               "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
-        **_common(recs, _ceilings(c_mlm),
-                  _series("mlm", "MLM (λ=0)") + _series("cotrain", f"co-train (λ={sweep['interaction_lambda']:g})")),
+        **_common(recs, _ceilings(c_mlm), _series("mlm", "MLM (λ=0)") + _series("cotrain", ft_label)),
     }
 
 

@@ -43,12 +43,12 @@ rubisco:
   aws_no_sign_request: false
 
 # Trellis: lattice-protein (trellis-v2) next-substitution modeling — the three lattice figures (thinning, lambda,
-# interaction), replicating contour's Experiments A/B/C through manifold's kind=small train-card path.
+# interaction): MLM bases trained from scratch, then fine-tuned on top, through manifold's kind=small train-card path.
 trellis:
-  manifold_ref: "916e247"                          # manifold branch trellis-small (model.kind: small in train-card + data.lazy);
-                                                   # trellis only — s9/rubisco keep manifold.ref above
+  manifold_ref: "9a9d958"                          # manifold branch trellis-small (model.kind: small in train-card, data.lazy,
+                                                   # model.init_from); trellis only — s9/rubisco keep manifold.ref above
   trellis_ref: "ca3c480"                           # trellis-protein (genetic code + fold oracle) used by data prep
-  sweep: "trellis/source-data/sweep.yaml"          # the 88 arms (single source of truth, also read by the figure build)
+  sweep: "trellis/source-data/sweep.yaml"          # the arms (single source of truth, also read by the figure build)
   model_pin: "trellis/source-data/model.pin.yaml"  # per-arm selected weights on S3 (written by trellis_publish_weights)
   weights_s3: "s3://pegasus-model-weights/next-step-prediction/trellis"
   prep_python: "python"                            # env with trellis-protein + numba + zstandard (data prep)

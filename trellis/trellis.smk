@@ -4,7 +4,8 @@
 # Data prep (CPU; trellis package + AWS creds for the fetch): fetch the pinned trellis-v2 upstream objects -> build
 # the 950-ligand mixed substitution corpus + the full / thinned MLM streams -> build the report-card eval set
 # (folded Δg + exact ceiling for the 100 eval ligands and every ood_test ligand). GPU host: per sweep arm, manifold
-# train-card (one epoch) -> export the final checkpoint -> score it (report_card.py). Cards are promoted by hand
+# train-card (one epoch; a fine-tune arm starts from its MLM base arm's trunk) -> export the final checkpoint ->
+# score it (report_card.py). Cards are promoted by hand
 # (scripts/promote_cards.sh) into source-data/cards/<draw>/, the committed seam (no producing rule), from which the
 # laptop builds the figure data (Snakefile: metrics_data). See trellis/README.md.
 #
@@ -14,7 +15,9 @@ import os
 import yaml
 
 TRELLIS = config["trellis"]
-TRELLIS_RETRAIN = bool(config.get("retrain", True))
+_trellis_true = lambda v: str(v).lower() not in ("false", "0", "no")  # noqa: E731  (`--config k=false` is a string)
+TRELLIS_RETRAIN = _trellis_true(config.get("retrain", True))
+TRELLIS_RETRAIN_BASES = _trellis_true(TRELLIS.get("retrain_bases", True))  # false: adopt / fetch the MLM bases
 TRELLIS_PREP_PY = TRELLIS.get("prep_python", "python")          # numpy + numba + zstandard + trellis-protein
 TRELLIS_MANIFOLD_PY = TRELLIS.get("manifold_python", "python")  # the manifold env (torch), for report_card.py
 TRELLIS_MANIFOLD = TRELLIS.get("manifold_bin", "manifold")
@@ -25,6 +28,12 @@ TRELLIS_GPU = f"bash {os.path.abspath('trellis/scripts/with_gpu.sh')}"  # a comm
 with open(TRELLIS["sweep"]) as _fh:
     _TRELLIS_SWEEP = yaml.safe_load(_fh)
 TRELLIS_ARMS = {a["id"]: a for a in _TRELLIS_SWEEP["arms"]}
+# Fine-tune arms carry `init` (the MLM base they start from). retrain=true trains every arm (bases first); with
+# trellis.retrain_bases=false only the fine-tunes train and the bases take the fetch path (weights pinned on S3, or
+# already copied onto the host); retrain=false fetches every arm's weights.
+TRELLIS_TRAINED = sorted(r for r, a in TRELLIS_ARMS.items()
+                         if TRELLIS_RETRAIN and (TRELLIS_RETRAIN_BASES or a.get("init")))
+TRELLIS_FETCHED = sorted(set(TRELLIS_ARMS) - set(TRELLIS_TRAINED))
 TRELLIS_DRAWS = list(_TRELLIS_SWEEP["draws"])
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
@@ -145,20 +154,31 @@ rule trellis_verify_derived:
 
 def _trellis_overrides(wc):
     a = TRELLIS_ARMS[wc.run]
+    init = f" model.init_from=data/weights/{a['init']}" if a.get("init") else ""
     return (f"train.run_name={wc.run} train.seed={a['seed']} loss.lambda_subst={a['lambda']} "
-            f"model.mu_head={a['mu_head']} data.mlm_data=data/mlm/{a['level']}.faa.zst")
+            f"model.mu_head={a['mu_head']} data.mlm_data=data/mlm/{a['level']}.faa.zst{init}")
 
 
-if TRELLIS_RETRAIN:
+def _trellis_init(wc):
+    """A fine-tune's MLM base weights (ancient: a re-exported base never re-triggers its fine-tunes)."""
+    init = TRELLIS_ARMS[wc.run].get("init")
+    return [ancient(f"trellis/data/weights/{init}/model.safetensors")] if init else []
+
+
+if TRELLIS_TRAINED:
 
     rule trellis_train:
         """manifold train-card for one sweep arm (kind=small, one epoch) on one GPU slot. `--resources gpu=N` caps
-        concurrent arms; with_gpu.sh pins each to a single device (HF Trainer would otherwise DataParallel)."""
+        concurrent arms; with_gpu.sh pins each to a single device (HF Trainer would otherwise DataParallel). A
+        fine-tune arm starts its trunk from its base's weights (model.init_from)."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_TRAINED),
         input:
             verified="trellis/data/.derived-verified",
             corpus=TRELLIS_CORPUS,
             mlm=lambda wc: TRELLIS_MLM[TRELLIS_ARMS[wc.run]["level"]],
             config=TRELLIS_CONFIG,
+            init=_trellis_init,
         output:
             curve="trellis/data/runs/{run}/card_curve.jsonl",
             model="trellis/data/runs/{run}/model.safetensors",
@@ -180,6 +200,8 @@ if TRELLIS_RETRAIN:
     rule trellis_weights:
         """The model is the FINAL checkpoint (fixed compute): export it to data/weights/<run>/. Intermediate
         checkpoints' weights are kept (optimizer / scheduler state dropped) for along-run curves."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_TRAINED),
         input:
             model="trellis/data/runs/{run}/model.safetensors",
         output:
@@ -197,10 +219,13 @@ if TRELLIS_RETRAIN:
                   {params.rundir}/checkpoint-*/rng_state.pth
             """
 
-else:
+if TRELLIS_FETCHED:
 
     rule trellis_fetch_weights:
-        """Download one arm's pinned weights from S3 and verify the sha (retrain=false)."""
+        """Download one arm's pinned weights from S3 and verify the sha (retrain=false; with
+        trellis.retrain_bases=false, the MLM bases). Weights already present (e.g. copied onto a GPU host) are kept."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_FETCHED),
         output:
             weights="trellis/data/weights/{run}/model.safetensors",
             config="trellis/data/weights/{run}/config.json",
@@ -222,7 +247,7 @@ else:
 
 
 def _trellis_mu_from(wc):
-    """λ = 0 arms never train a μ head: score them with the reference co-train's."""
+    """λ = 0 arms never train a μ head: score them with the reference arm's."""
     return [] if TRELLIS_ARMS[wc.run]["lambda"] != 0 else [f"trellis/data/weights/{TRELLIS_REF_MU}/model.safetensors"]
 
 

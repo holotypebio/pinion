@@ -1,35 +1,41 @@
 # Trellis lattice sweep — the single source of truth for the three lattice figures' training arms.
 #
 # Read by trellis/trellis.smk (one train-card -> final checkpoint -> report-card chain per arm) and by
-# scripts/build_metrics_data.py (arm -> figure / level / seed). The design follows contour's Experiments A/B/C
-# (contour scripts/v2/exp{A,B,C}_sweep.sh), trained with configs/trellis.yaml (one epoch over all 950
-# train-split trellis-v2 ligands; the final checkpoint is the model):
+# scripts/build_metrics_data.py (arm -> figure / level / λ / seed). Every arm trains with configs/trellis.yaml (one
+# epoch over all 950 train-split trellis-v2 ligands, constant LR; the final checkpoint is the model). Two stages:
 #
-#   A  thinning     λ = 0, the MLM stream dereplicated per ligand at protein identity θ (full = raw), 36 trunks
-#   B  lambda       full MLM stream, λ ∈ {0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1}, 23 trunks; λ = 0 is A full
-#   C  interaction  λ = λ* = 0.3 across the thinning levels, 29 trunks; θ = full is B's λ = 0.3
+#   A  MLM bases    λ = 0 from scratch, the MLM stream dereplicated per ligand at protein identity θ (full = raw).
+#                   The thinning figure. 36 trunks.
+#   B  λ sweep      fine-tunes (model.init_from = `init`, the A base's trunk; fresh μ head / readout / optimizer) of
+#                   the `base_level` bases over `lambda_grid`; λ = 0 is continued MLM at matched compute. The λ figure.
+#   C  interaction  fine-tunes of every other level's bases at λ = 0 and λ = `interaction_lambda`; with B's base-level
+#                   arms at those λ, the interaction figure.
 #
-# Seeds 0-2 everywhere, plus 3-4 at A full/id83/id89, B λ=0.3 and C id83. Each arm's MLM stream is
-# data/mlm/<level>.faa.zst. λ = 0 arms train no μ head (mu_head: global, flat and untrained) and are carded with
-# the FIXED μ head of `reference_mu_arm`. Cards (scripts/report_card.py on data/eval/trained.npz: the held-out
-# levels of the 100 eval ligands, all in the training set, plus every ood_test ligand) report info gain,
-# recall@10% and nonsyn Spearman, each over all fixations and over nonsynonymous fixations in the nonsynonymous
-# pool where defined (plus rank quantile). The committed cards in source-data/cards/<draw>/ are the seam
-# (promoted by hand by trellis/scripts/promote_cards.sh; no producing rule).
+# Why fine-tunes: trained from scratch, co-train arms escape a validation plateau (~1.12 nats) at a seed-dependent
+# step or not at all within one epoch (4/5 at λ = 0.3, 0/6 at λ >= 0.8), so λ figures mixed escaped and stuck seeds.
+# A converged MLM trunk is past that plateau; fine-tunes from it are reproducible across seeds (budget test,
+# 2026-10-17: clade nonsyn info gain sd 0.035 vs 0.26 from scratch). See trellis/README.md.
+#
+# base_level: the A level with the best held-out-trajectory nonsyn Spearman (μ-free), also best on trajectory nonsyn
+#   info gain (tied) and recall@10. interaction_lambda: the B λ with the best mean held-out-trajectory nonsyn info gain.
+# Seeds 0-2 everywhere; a fine-tune's seed is its base's. λ = 0 arms train no μ head (mu_head: global, flat and
+# untrained) and are carded with the FIXED μ head of `reference_mu_arm`. Cards (scripts/report_card.py on
+# data/eval/trained.npz: the held-out levels of the 100 eval ligands, all in the training set, plus every ood_test
+# ligand) report info gain, recall@10% and nonsyn Spearman, each over all fixations and over nonsynonymous fixations
+# in the nonsynonymous pool where defined (plus rank quantile). The committed cards in source-data/cards/<draw>/ are
+# the seam (promoted by hand by trellis/scripts/promote_cards.sh; no producing rule).
 
 base_config: configs/trellis.yaml
 ligands: source-data/ligands.txt            # the 950 training ligands
 eval_ligands: source-data/eval-ligands.txt  # the trained draw's seen ligands (a 100-ligand subset of the above)
 draws: [trained]
-reference_mu_arm: lam-0p3-s0
-interaction_lambda: 0.3
+reference_mu_arm: ft-id94-lam-1-s0
+base_level: id94
+lambda_grid: [0, 0.2, 0.4, 0.6, 0.8, 1]
+interaction_lambda: null                    # set from the B cards before the C arms are added
 levels: [full, id100, id94, id89, id83, id72, id67, id61, id56, id50]
 level_identity: {full: null, id100: 1.00, id94: 0.94, id89: 0.89, id83: 0.83, id72: 0.72, id67: 0.67, id61: 0.61,
                  id56: 0.56, id50: 0.50}
-figures:
-  thinning: {arms: [A]}                         # λ = 0 across θ
-  lambda: {arms: [A-full, B]}                   # θ = full across λ
-  interaction: {mlm: [A], cotrain: [B-0.3, C]}  # λ = 0 vs λ* across θ
 
 arms:
   - {id: mlm-full-s0, exp: A, level: full, lambda: 0.0, mu_head: global, seed: 0}
@@ -68,55 +74,21 @@ arms:
   - {id: mlm-id50-s0, exp: A, level: id50, lambda: 0.0, mu_head: global, seed: 0}
   - {id: mlm-id50-s1, exp: A, level: id50, lambda: 0.0, mu_head: global, seed: 1}
   - {id: mlm-id50-s2, exp: A, level: id50, lambda: 0.0, mu_head: global, seed: 2}
-  - {id: lam-0p1-s0, exp: B, level: full, lambda: 0.1, mu_head: contextual, seed: 0}
-  - {id: lam-0p1-s1, exp: B, level: full, lambda: 0.1, mu_head: contextual, seed: 1}
-  - {id: lam-0p1-s2, exp: B, level: full, lambda: 0.1, mu_head: contextual, seed: 2}
-  - {id: lam-0p2-s0, exp: B, level: full, lambda: 0.2, mu_head: contextual, seed: 0}
-  - {id: lam-0p2-s1, exp: B, level: full, lambda: 0.2, mu_head: contextual, seed: 1}
-  - {id: lam-0p2-s2, exp: B, level: full, lambda: 0.2, mu_head: contextual, seed: 2}
-  - {id: lam-0p3-s0, exp: B, level: full, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: lam-0p3-s1, exp: B, level: full, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: lam-0p3-s2, exp: B, level: full, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: lam-0p3-s3, exp: B, level: full, lambda: 0.3, mu_head: contextual, seed: 3}
-  - {id: lam-0p3-s4, exp: B, level: full, lambda: 0.3, mu_head: contextual, seed: 4}
-  - {id: lam-0p4-s0, exp: B, level: full, lambda: 0.4, mu_head: contextual, seed: 0}
-  - {id: lam-0p4-s1, exp: B, level: full, lambda: 0.4, mu_head: contextual, seed: 1}
-  - {id: lam-0p4-s2, exp: B, level: full, lambda: 0.4, mu_head: contextual, seed: 2}
-  - {id: lam-0p6-s0, exp: B, level: full, lambda: 0.6, mu_head: contextual, seed: 0}
-  - {id: lam-0p6-s1, exp: B, level: full, lambda: 0.6, mu_head: contextual, seed: 1}
-  - {id: lam-0p6-s2, exp: B, level: full, lambda: 0.6, mu_head: contextual, seed: 2}
-  - {id: lam-0p8-s0, exp: B, level: full, lambda: 0.8, mu_head: contextual, seed: 0}
-  - {id: lam-0p8-s1, exp: B, level: full, lambda: 0.8, mu_head: contextual, seed: 1}
-  - {id: lam-0p8-s2, exp: B, level: full, lambda: 0.8, mu_head: contextual, seed: 2}
-  - {id: lam-1-s0, exp: B, level: full, lambda: 1.0, mu_head: contextual, seed: 0}
-  - {id: lam-1-s1, exp: B, level: full, lambda: 1.0, mu_head: contextual, seed: 1}
-  - {id: lam-1-s2, exp: B, level: full, lambda: 1.0, mu_head: contextual, seed: 2}
-  - {id: cot-id100-s0, exp: C, level: id100, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id100-s1, exp: C, level: id100, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id100-s2, exp: C, level: id100, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id94-s0, exp: C, level: id94, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id94-s1, exp: C, level: id94, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id94-s2, exp: C, level: id94, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id89-s0, exp: C, level: id89, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id89-s1, exp: C, level: id89, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id89-s2, exp: C, level: id89, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id83-s0, exp: C, level: id83, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id83-s1, exp: C, level: id83, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id83-s2, exp: C, level: id83, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id83-s3, exp: C, level: id83, lambda: 0.3, mu_head: contextual, seed: 3}
-  - {id: cot-id83-s4, exp: C, level: id83, lambda: 0.3, mu_head: contextual, seed: 4}
-  - {id: cot-id72-s0, exp: C, level: id72, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id72-s1, exp: C, level: id72, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id72-s2, exp: C, level: id72, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id67-s0, exp: C, level: id67, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id67-s1, exp: C, level: id67, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id67-s2, exp: C, level: id67, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id61-s0, exp: C, level: id61, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id61-s1, exp: C, level: id61, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id61-s2, exp: C, level: id61, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id56-s0, exp: C, level: id56, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id56-s1, exp: C, level: id56, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id56-s2, exp: C, level: id56, lambda: 0.3, mu_head: contextual, seed: 2}
-  - {id: cot-id50-s0, exp: C, level: id50, lambda: 0.3, mu_head: contextual, seed: 0}
-  - {id: cot-id50-s1, exp: C, level: id50, lambda: 0.3, mu_head: contextual, seed: 1}
-  - {id: cot-id50-s2, exp: C, level: id50, lambda: 0.3, mu_head: contextual, seed: 2}
+  - {id: ft-id94-lam-0-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 0, mu_head: global, seed: 0}
+  - {id: ft-id94-lam-0-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 0, mu_head: global, seed: 1}
+  - {id: ft-id94-lam-0-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 0, mu_head: global, seed: 2}
+  - {id: ft-id94-lam-0p2-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 0.2, mu_head: contextual, seed: 0}
+  - {id: ft-id94-lam-0p2-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 0.2, mu_head: contextual, seed: 1}
+  - {id: ft-id94-lam-0p2-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 0.2, mu_head: contextual, seed: 2}
+  - {id: ft-id94-lam-0p4-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 0.4, mu_head: contextual, seed: 0}
+  - {id: ft-id94-lam-0p4-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 0.4, mu_head: contextual, seed: 1}
+  - {id: ft-id94-lam-0p4-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 0.4, mu_head: contextual, seed: 2}
+  - {id: ft-id94-lam-0p6-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 0.6, mu_head: contextual, seed: 0}
+  - {id: ft-id94-lam-0p6-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 0.6, mu_head: contextual, seed: 1}
+  - {id: ft-id94-lam-0p6-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 0.6, mu_head: contextual, seed: 2}
+  - {id: ft-id94-lam-0p8-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 0.8, mu_head: contextual, seed: 0}
+  - {id: ft-id94-lam-0p8-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 0.8, mu_head: contextual, seed: 1}
+  - {id: ft-id94-lam-0p8-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 0.8, mu_head: contextual, seed: 2}
+  - {id: ft-id94-lam-1-s0, exp: B, init: mlm-id94-s0, level: id94, lambda: 1, mu_head: contextual, seed: 0}
+  - {id: ft-id94-lam-1-s1, exp: B, init: mlm-id94-s1, level: id94, lambda: 1, mu_head: contextual, seed: 1}
+  - {id: ft-id94-lam-1-s2, exp: B, init: mlm-id94-s2, level: id94, lambda: 1, mu_head: contextual, seed: 2}
