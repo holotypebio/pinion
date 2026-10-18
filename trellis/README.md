@@ -30,15 +30,26 @@ scripts/
   heldout_curve.py          # card every checkpoint along a run (diagnostic)
   publish_weights.py        # weights -> S3 + model.pin.yaml                     (rule trellis_publish_weights)
   promote_cards.sh          # GPU-host cards -> source-data/cards/ (the seam; by hand)
+  scaling_ligands.py        # the scaling sweep's nested training-ligand subsets (run once; lists committed)
+  subset_ligands.py         # a subset's corpus + MLM stream, ligand filters     (rule trellis_scaling_data)
+  subset_eval.py            # a derived eval draw (core50), a ligand filter      (rule trellis_derived_eval)
+  lr_pilot.py               # read out the scaling lr pilot, apply its rule
+  best_checkpoint.py        # a scaling fine-tune's best-validation checkpoint    (rule trellis_best_weights)
   run_arms.sh               # train arms outside Snakemake, one lane per call (fallback)
 source-data/                # VERSIONED
   ligands.txt               # the 950 training ligands (every train-split ligand of the v2 manifest)
   eval-ligands.txt          # the 100 eval ligands (contour's 100-ligand subset; 50 simple + 50 complex)
-  sweep.yaml                # the 108 arms: single source of truth for the rules AND the figure build
+  ligands-n{50,200,476}.txt # the scaling sweep's nested subsets (n50 = the eval core)
+  sweep.yaml                # every arm (A/B/C lattice figures; P/S scaling): single source of truth for the rules
+                            # AND the figure build
   upstream.sha256           # sha256 of every fetched trellis-v2 object
   derived.sha256            # content digests of the corpus, MLM streams and eval set
+  upstream-oodval.sha256    # the 15 ood_val ligands' test shards (the scaling figure's extra held-out ligands)
+  derived-oodval.sha256     # content digest of eval/oodval.npz
   model.pin.yaml            # per-arm weights on S3
-  cards/trained/            # committed report cards: THE SEAM (no producing rule)
+  cards/{trained,core50}/   # committed report cards, one dir per eval draw: THE SEAM (no producing rule)
+  cards-best/core50/        # the scaling fine-tunes' best-validation cards (the scaling figure; same seam)
+  best-checkpoints.tsv      # their chosen steps and validation values (written by promote_cards.sh)
 data/                       # GITIGNORED: upstream mirror, tables, corpus, MLM streams, eval set, runs, weights, cards
 ```
 
@@ -108,6 +119,101 @@ A fine-tune's seed is its base's. The design is sequential:
 
 The C arms were added only after the B cards had fixed λ\*.
 
+## Scaling (`exp: P`, `exp: S`)
+
+How do the held-out metrics scale with training data and with parameters? Each cell of the scaling figure is the
+recipe above: an id94 MLM base, then a λ = 0.4 fine-tune, 5,003 steps per stage, seeds 0–2; the figure plots each
+fine-tune's best-validation checkpoint (below).
+
+- **Training ligands** n ∈ {50, 100, 200, 476, 950}: nested, family-balanced subsets
+  (`scripts/scaling_ligands.py`, seed 0; family from the pinned manifest).
+  - n = 50 is half of each family's eval ligands, the **eval core**; 100 is `eval-ligands.txt`; larger n add, per
+    family, a prefix of one seeded permutation of the other training ligands. 476 = 238 + 238 (475 can't split).
+  - A subset's corpus and MLM stream are ligand filters of the full ones (`rule trellis_scaling_data`). The streams
+    are thinned per ligand, so the filtered id94 stream is exactly the thinned stream of the subset. Validation
+    (`split: test`) keeps its 33 rows per ligand.
+  - Steps are fixed, so small n repeats its data:
+
+    | n | train rows | passes (5,003 × 2,048) | id94 MLM rows | MLM passes |
+    |---|---|---|---|---|
+    | 50 | 539,471 | 19.0 | 108,582 | 94 |
+    | 100 | 1,078,483 | 9.5 | 215,601 | 48 |
+    | 200 | 2,156,273 | 4.8 | 433,842 | 24 |
+    | 476 | 5,134,657 | 2.0 | 1,035,186 | 9.9 |
+    | 950 | 10,245,294 | 1.0 | 2,068,293 | 5.0 |
+- **Best-validation checkpoint** (`scaling.best_draws`, `scripts/best_checkpoint.py`): at 19 passes the small-n
+  fine-tunes overfit. m5 at n = 50 peaks at validation nonsyn info gain ≈ 1.57 by step 1,000 and ends at 0.35–0.81;
+  its final checkpoint scores −3.4 nats on held-out trajectory and ligand (n = 100: +0.65), though Spearman holds
+  (0.46). So the figure plots, per fine-tune, the saved checkpoint (every 1,000 steps) with the highest validation
+  nonsyn info gain, the training ligands' held-out rows (never the eval arms), chosen after training
+  (`rule trellis_best_weights` → `data/weights-best/<run>/`, carded into `cards-best/core50/`; the chosen steps are
+  `source-data/best-checkpoints.tsv`). Runs that don't overfit pick a late step, so the large-n points barely move.
+  The final-checkpoint cards are kept in `cards/core50/` (and `cards/trained/` at n = 950).
+- **Eval core** (`derived_draws: core50`, `scripts/subset_eval.py`): `trained.npz`'s segments for the 50 core
+  ligands plus every held-out-ligand segment, copied keyframe for keyframe. Every n trains on all 50, so held-out
+  clade and trajectory are measured on the same landscapes at every n (κ is refit on the core's train segments). The
+  figure reads `cards-best/core50/`, so its 4.9M / 950 point averages 50 landscapes, not the lattice figures' 100.
+  Held-out ligand is all 50 non-training ligands (25 simple + 25 complex): the 35 ood_test ligands of
+  `trained.npz` plus the 15 ood_val ligands (8 + 7), which nothing here selects on. Those are their own chain
+  (`rule trellis_fetch_oodval`, pin `upstream-oodval.sha256`; `rule trellis_build_oodval` → `eval/oodval.npz`,
+  content pin `derived-oodval.sha256`), appended by `add: [oodval]`, so `trained.npz` and the lattice figures'
+  cards are untouched.
+- **Trunk sizes** (`scaling.sizes`, head dim 64): m1 d128/L4 (0.85M), m5 d256/L6 (4.9M), m26 d512/L8 (25.7M), m86
+  d768/L12 (86.0M). The μ head (d128/L2, 0.59M) is the same for every size; `init_from` requires matching geometry,
+  so each size has its own bases. The figure draws `scaling.figure_sizes` (m1, m5, m26); m86 is a record (below).
+- **86M, recorded but not drawn** (2026-10-18): its S cells are trained and carded like the others, but on held-out
+  trajectory and ligand it is indistinguishable from 26M and 4.9M at n = 950, so it was dropped from the figure and
+  from every later run (its long-budget runs were stopped). It is the one size with a clear held-out-clade
+  (memorization) gain over 4.9M at n ≥ 476 (+0.1 nats). At n ≤ 100 it takes the earliest saved checkpoint (step
+  1,000; 26M does at n = 50), so its true peak may be earlier. Best-validation checkpoints on core50 (50 held-out
+  ligands), mean ± sd over seeds 0–2 (CPU-scored ahead of the pipeline's cards, which supersede them when promoted):
+
+  | arm | metric | n = 50 | 100 | 200 | 476 | 950 |
+  |---|---|---|---|---|---|---|
+  | held-out trajectory | nonsyn IG | 0.46 ± 0.16 | 0.80 ± 0.01 | 0.78 ± 0.09 | 1.00 ± 0.00 | 1.01 ± 0.02 |
+  | held-out trajectory | ρ | 0.436 ± 0.025 | 0.460 ± 0.007 | 0.511 ± 0.031 | 0.523 ± 0.009 | 0.548 ± 0.006 |
+  | held-out ligand | nonsyn IG | 0.47 ± 0.21 | 0.86 ± 0.01 | 0.82 ± 0.08 | 1.04 ± 0.02 | 1.06 ± 0.01 |
+  | held-out ligand | ρ | 0.413 ± 0.015 | 0.448 ± 0.007 | 0.503 ± 0.025 | 0.520 ± 0.009 | 0.546 ± 0.005 |
+  | held-out clade | nonsyn IG | 1.83 ± 0.02 | 2.02 ± 0.02 | 1.98 ± 0.11 | 2.09 ± 0.01 | 1.88 ± 0.06 |
+  | held-out clade | ρ | 0.740 ± 0.020 | 0.743 ± 0.012 | 0.750 ± 0.043 | 0.739 ± 0.005 | 0.710 ± 0.014 |
+- **TF32** (`scaling.overrides: train.tf32=true`, manifold `0248110`): fp32 storage, TF32 matmuls, for every S and
+  P arm, including the 4.9M cells. Those 4.9M / 950 fine-tunes rerun the λ figure's id94 λ = 0.4 arms and are also
+  carded on `trained`, to compare.
+- **Memory**: m86 at batch 2048 runs out of memory on a 40 GB A100 (fp32; both streams' graphs live), so it trains
+  at batch 1024 × 2 gradient accumulation, the same effective batch (the MLM batch is drawn per micro-step).
+- **Learning rate** (`exp: P`, `scripts/lr_pilot.py`): `optim.lr` is the only trunk rate (`backbone_lr` does
+  nothing for kind=small). Per size, an MLM base on all 950 ligands, seed 0, at ×{½, 1, 2} around the width-scaled
+  2.83e-3·256/d. Rule, fixed beforehand: the best final validation nonsyn info gain (`card_curve.jsonl`
+  `test_nonsyn_ig`, the training ligands' held-out rows; never the eval arms); within 0.01 nats of the best, the
+  rate nearest ×1 wins; a best at the grid edge takes one more rate beyond it (×¼ runs were started early, while ×½
+  led mid-run). The fine-tune uses its base's rate, at every n.
+
+  | size | ×¼ | ×½ | ×1 | ×2 | lr (×) |
+  |---|---|---|---|---|---|
+  | m1 | — | 0.4523 | **0.4525** | 0.3706 | 5.66e-3 (×1) |
+  | m5 | — | 0.4846 | **0.4849** | 0.4342 | 2.83e-3 (×1, the lattice recipe) |
+  | m26 | 0.2376 | **0.3003** | 0.1872 | 0.2307 | 7.07e-4 (×½; edge, so ×¼ joined) |
+  | m86 | — | 0.3153 | **0.4553** | 0.4056 | 9.43e-4 (×1) |
+
+  Final validation nonsyn info gain (nats), seed 0. The pilot bases show the same validation plateau (~0.2 nats) as
+  the lattice sweep's from-scratch runs: m1 and m5 leave it by step ~2,000–2,500 at every rate, m86 by ~3,000 at ×1
+  and ×2. m26 is the outlier: ×1 never left it in 5,003 steps, ×½ left at ~3,500 and ×¼ at ~4,500. So the escape is
+  rate- and seed-dependent rather than monotone in size, and the S bases (3 seeds per cell) are checked for it
+  (their `card_curve.jsonl`); each fine-tune trains the trunk 5,003 more steps.
+- **Long-budget control** (`exp: L`, `rule trellis_long`): at n ≥ 476 (and n = 200 for 4.9M, 26M and 86M) every
+  fine-tune's best checkpoint is its last, with validation still rising 0.02–0.10 nats per 1,000 steps (fastest for
+  86M), so the high end of the figure may be compute-limited rather than converged. The control reruns n = 950 for
+  the three figure sizes (m1, m5, m26) × 3 seeds at 3× the steps per stage (`steps: 15009`, 3 epochs, every 1,000-step checkpoint kept)
+  and cards every fine-tune checkpoint on core50 (`heldout_curve.py` → `data/curves/core50/`). The LR is constant,
+  so a long run's prefix stands in for a shorter one: the best-validation rule applied within 5,000 / 10,000 /
+  15,000 steps reads out 1×, 2× and 3× budgets, and 3× base + ≤5,000-step fine-tune separates the base's
+  contribution. Rule, fixed beforehand: the high end is compute-limited if, for any size, the 3× cell beats the
+  current one on held-out trajectory or ligand nonsyn info gain by more than ~2 seed sd (~0.05 nats), or the size
+  ordering changes; then every figure cell whose best checkpoint was its last gets the same budget, each model
+  still taken at its best-validation checkpoint (training to convergence with early stopping).
+- **Throughput** (A100-SXM4 40 GB, TF32, one arm per GPU, per 5,003-step stage): m1 ≈ 11 min, m5 ≈ 13 min, m26 ≈
+  30 min, m86 ≈ 70 min (1.3 it/s at 1024 × 2), including the along-run validation every 500 steps.
+
 ## Reproduce
 
 **Laptop (figure data from the committed cards):**
@@ -133,19 +239,21 @@ bash trellis/scripts/adopt_prepared.sh
 NGPU=8 GPU_SLOTS=1 snakemake trellis_cards --resources gpu=8 -j 12 --configfile config.yaml <host overlay>
 ```
 
-The host overlay sets `trellis.{manifold_python,manifold_bin,prep_python}` and `trellis.retrain_bases: false`. With
-that, only the fine-tunes train; the copied bases are adopted (otherwise they are fetched from S3 by their pin).
+The host overlay sets `trellis.{manifold_python,manifold_bin,prep_python}` and `trellis.train_exps: [B, C]`. With
+that, only the fine-tunes train. Every other arm takes the fetch path, which keeps weights already on the host, so the
+copied bases are adopted (otherwise they are fetched from S3 by their pin).
 
 Throughput:
 - One arm per GPU runs at about 4 it/s on an A100-SXM4 in fp32 (about 21 min per arm); two arms on one GPU split
   it.
 - The 72 fine-tunes took about 4 h on 8×A100 in two passes: B, then C once λ\* was set.
-- Re-training the 36 bases too (`retrain_bases: true`, the default) adds about 1.7 h.
+- Re-training the 36 bases too (no `train_exps`, the default) adds about 1.7 h.
 
 Then, on the laptop:
 
 ```
 rsync -a HOST:nsp/trellis/data/cards/ trellis/data/cards/ && bash trellis/scripts/promote_cards.sh
+# scaling: also rsync data/cards-best/ and data/weights-best/ (select.json) before promoting
 snakemake trellis_publish_weights     # after syncing trellis/data/weights/ back; needs AWS credentials
 ```
 

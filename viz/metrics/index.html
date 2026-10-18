@@ -17,6 +17,7 @@
         mode: "slide",
         family: params.get("family") ?? undefined,
         subset: params.get("subset") ?? undefined,
+        arm: params.get("arm") ?? undefined,
     });
     new ResizeObserver(() => fig.resize()).observe(slot);
 </script>

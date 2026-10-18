@@ -3,6 +3,7 @@
 
 Usage:
     fetch_upstream.py --ligands <ligands.txt> --root <dir> --pin <upstream.sha256> [--jobs 16]
+    fetch_upstream.py --split ood_val --root <dir> --pin <upstream-oodval.sha256>
 
 Mirrors ``s3://$S3_BUCKET/trellis-trajectories-v2/`` into ``--root`` for exactly the ligands the analysis
 needs, resolved from ``parameters.json``:
@@ -10,6 +11,9 @@ needs, resolved from ``parameters.json``:
 - the trained ligands (``ligands.txt``) and the faithful-draw seen ligands (contour's ``default_rng(0)`` pick of
   32 train-split ligands per family): ``<q>-indep/forwards-{train,test}-000.tar.zst`` + ``<q>-phylo/auspice.json``
 - every ood_test ligand: ``<q>-indep/forwards-test-000.tar.zst`` (ood ligands have no train shard or tree)
+
+``--split`` instead mirrors only that split's test shards (+ ``parameters.json``) against its own pin: the 15
+ood_val ligands, which join the ood_test ligands in the scaling figure's held-out-ligand arm (25 + 25).
 
 Every file's sha256 is checked against ``--pin`` (``shasum -a 256`` format, paths relative to ``--root``). A
 missing pin is written on first fetch; afterwards any mismatch, or an unpinned file, fails. Needs the AWS CLI
@@ -53,9 +57,14 @@ def needed(man: dict, trained: list, seen: int, heldout: int, seed: int) -> list
     return rel
 
 
+def needed_split(man: dict, split: str) -> list:
+    return [f"{man[i].dir_name('indep')}/forwards-test-000.tar.zst" for i in sorted(lt.manifest_ids(man, split=split))]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ligands", required=True)
+    ap.add_argument("--ligands", help="the trained ligands (default mode)")
+    ap.add_argument("--split", help="mirror only this split's test shards (e.g. ood_val)")
     ap.add_argument("--root", required=True)
     ap.add_argument("--pin", required=True, help="committed sha256 list (written on first fetch)")
     ap.add_argument("--seen", type=int, default=32)
@@ -79,8 +88,13 @@ def main():
 
     cp("parameters.json")
     man = lt.load_manifest(root / "parameters.json")
-    trained = [l.strip() for l in Path(args.ligands).read_text().split() if l.strip()]
-    rel = ["parameters.json"] + needed(man, trained, args.seen, args.heldout, args.seed)
+    if args.split:
+        rel = ["parameters.json"] + needed_split(man, args.split)
+    else:
+        if not args.ligands:
+            ap.error("--ligands is required unless --split is given")
+        trained = [l.strip() for l in Path(args.ligands).read_text().split() if l.strip()]
+        rel = ["parameters.json"] + needed(man, trained, args.seen, args.heldout, args.seed)
     with ThreadPoolExecutor(args.jobs) as ex:
         list(ex.map(cp, rel[1:]))
 

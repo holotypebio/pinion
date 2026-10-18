@@ -13,7 +13,9 @@ import glob
 
 configfile: "config.yaml"
 
-FIGURES = ["thinning", "lambda", "interaction"]
+# The scaling figure joins once its cards are promoted (the builder skips a figure without cards).
+FIGURES = ["thinning", "lambda", "interaction"] + (
+    ["scaling"] if glob.glob("trellis/source-data/cards-best/core50/sc-*.json") else [])
 
 
 include: "s9/s9.smk"
@@ -34,12 +36,13 @@ rule metrics_data:
         script="scripts/build_metrics_data.py",
         palette="scripts/palette.py",
         sweep="trellis/source-data/sweep.yaml",
-        cards=glob.glob("trellis/source-data/cards/trained/*.json"),
+        cards=glob.glob("trellis/source-data/cards/*/*.json") + glob.glob("trellis/source-data/cards-best/*/*.json"),
     output:
         expand("viz/metrics/data/{fig}.json", fig=FIGURES),
         "viz/metrics/meta.json",
     shell:
-        "python scripts/build_metrics_data.py --cards trellis/source-data/cards/trained --sweep {input.sweep}"
+        ("python scripts/build_metrics_data.py --cards-root trellis/source-data/cards"
+         " --best-root trellis/source-data/cards-best --sweep {input.sweep}")
 
 
 rule s9:

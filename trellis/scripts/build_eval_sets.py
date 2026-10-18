@@ -3,6 +3,7 @@
 
 Usage:
     build_eval_sets.py --upstream <dir> --tables <dir> --ligands <ligands.txt> --out-dir <dir> [--cores N]
+    build_eval_sets.py --upstream <dir> --draws oodval --out-dir <dir> [--cores N]
 
 Two draws, 64 sense keyframes per (ligand, arm), seed 0 (contour ``report_card_v2 --n-keyframes 64 --seed 0``):
 
@@ -13,6 +14,9 @@ Two draws, 64 sense keyframes per (ligand, arm), seed 0 (contour ``report_card_v
 - ``trained``: the manuscript's draw. Seen arms use every trained ligand (50 per family); the train arms
   sample the instances the model actually trained on (in-sample), the clade / trajectory arms are the
   held-out clades / independent test walks of those landscapes; the ligand arm uses every ood_test ligand.
+- ``oodval``: only a held-out-ligand arm, for every ood_val ligand (8 simple + 7 complex), built like the trained
+  draw's. The scaling figure's core50 draw appends it (subset_eval.py --add), so its held-out-ligand arm is all 50
+  non-training ligands (25 + 25); nothing here selects on ood_val.
 
 Writes ``<out-dir>/<draw>.npz`` (concatenated per-keyframe arrays + a segment table per (family, arm,
 ligand)) and caches each segment's fold at ``<out-dir>/folds/<q>-<arm>-n64-s0-<sha1(keyframes)[:16]>.npz``,
@@ -67,6 +71,15 @@ def segments_for(draw, man, args, tables):
                 out.append((fam, "ligand", lp, lt.faithful_arm_pairs(args.upstream, lp, "ligand", args.n, args.seed),
                             False))
         return out, {fam: {k: [man[i].key for i in v] for k, v in picks[fam].items()} for fam in picks}
+    if draw == "oodval":
+        picks = {}
+        for fam in lt.FAMILIES:
+            ood = [man[i] for i in lt.manifest_ids(man, split="ood_val", family=fam)]
+            picks[fam] = {"seen": [], "ood": [lp.key for lp in ood]}
+            for lp in ood:
+                out.append((fam, "ligand", lp, lt.faithful_arm_pairs(args.upstream, lp, "ligand", args.n, args.seed),
+                            False))
+        return out, picks
     trained = [lt.by_key(man, k) for k in args.lig_order]
     picks = {}
     for fam in lt.FAMILIES:
@@ -86,8 +99,8 @@ def segments_for(draw, man, args, tables):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--upstream", required=True)
-    ap.add_argument("--tables", required=True, help="build_corpus.py tables/ dir (trained-draw train arms)")
-    ap.add_argument("--ligands", required=True)
+    ap.add_argument("--tables", help="build_corpus.py tables/ dir (trained-draw train arms)")
+    ap.add_argument("--ligands", help="the trained draw's seen ligands")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--draws", default="faithful,trained")
     ap.add_argument("--n", type=int, default=64, help="keyframes per (ligand, arm)")
@@ -96,13 +109,16 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--cores", type=int, default=8)
     args = ap.parse_args()
-    args.lig_order = [l.strip() for l in Path(args.ligands).read_text().split() if l.strip()]
+    need_tables = "trained" in args.draws.split(",")
+    if need_tables and not (args.tables and args.ligands):
+        ap.error("the trained draw needs --tables and --ligands")
+    args.lig_order = [l.strip() for l in Path(args.ligands).read_text().split() if l.strip()] if args.ligands else []
 
     out = Path(args.out_dir)
     folds = out / "folds"
     folds.mkdir(parents=True, exist_ok=True)
     man = lt.load_manifest(Path(args.upstream) / "parameters.json")
-    tables = {k: load_table(Path(args.tables) / f"{k}.npz") for k in args.lig_order}
+    tables = {k: load_table(Path(args.tables) / f"{k}.npz") for k in args.lig_order} if need_tables else {}
 
     draws = {}
     for draw in args.draws.split(","):
