@@ -24,7 +24,31 @@ TODO
 
 # Introduction
 
-TODO
+Gould's classic thought experiment of "replaying the tape of life" emphasized the role of historical contingency in shaping evolutionary outcomes [@gould1989wonderful].
+Yet at the molecular scale, adaptation often follows constrained or repeated paths.
+Experiments on β-lactamase show that only a small subset of mutational paths to increased antibiotic resistance are accessible to selection [@weinreich2006darwinian], while distantly related insects have independently evolved parallel amino acid changes in ATPα associated with resistance to plant toxins [@zhen2012parallel].
+However, repeated functional adaptation does not always involve the same molecular changes.
+In high-altitude birds, increases in hemoglobin oxygen affinity have evolved repeatedly through different amino acid substitutions whose effects depend on the genetic background [@natarajan2016predictable].
+These observations suggest that evolutionary change may be predictable, but that predictability depends on the genetic and environmental context in which mutations arise.
+
+Fitness landscapes provide a conceptual basis for evolutionary prediction by describing how genetic variation affects fitness in a given environment [@wright1932roles; @devisser2014empirical].
+Epistasis makes these effects dependent on genetic background, so the same mutation can be favored in one background and disfavored in another [@starr2016epistasis].
+Under a model of successive fixations, the probability of each next substitution is proportional to its mutation rate multiplied by its fixation probability, which depends on its selective effect and effective population size [@kimura1962probability].
+This defines a concrete forecasting task: given a current sequence, assign probabilities to its possible next substitutions.
+The challenge is to infer context-dependent fitness effects and translate them into substitution probabilities.
+
+Protein language models learn patterns of sequence variation and functional constraints from the diversity of naturally occurring proteins [@rives2021biological; @elnaggar2021prottrans; @madani2023large].
+In masked language modeling, models learn the conditional probability of an amino acid given its surrounding sequence.
+The log-odds of a variant residue relative to the reference are commonly used to score mutations, and these scores correlate with functional measurements from deep mutational scanning without requiring experimental labels during training [@meier2021language].
+This success suggests that models trained on sequence variation recover information about the constraints imposed by selection.
+However, correlation with an experimental phenotype does not establish that model scores are calibrated estimates of selective effects in natural populations.
+Connecting these scores to evolutionary forecasts requires both a population genetic interpretation and evaluation against substitutions that actually occur.
+
+Here, we develop a framework grounded in population genetics to learn from and predict evolutionary substitutions.
+We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
+This likelihood provides both a forecasting criterion and a training objective that can be combined with masked language modeling, without requiring experimental fitness labels.
+Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
+Applications to ribosomal protein S9 and rubisco demonstrate improved prediction of held-out substitutions and allow us to examine how genetic background shapes selective effects and evolutionary rates.
 
 # Results and discussion
 
