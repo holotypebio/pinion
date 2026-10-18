@@ -13,7 +13,8 @@
 //
 // data = {
 //   figure, title, subtitle,
-//   x: { kind:"ordinal", label, order:[levelKey...], labels:{levelKey->tick}, d:{levelKey->hamming} },
+//   x: { kind:"ordinal", label, order:[levelKey...], labels:{levelKey->tick}, d:{levelKey->hamming},
+//        marker? },   // marker: a chosen x value (the base level; λ*) drawn as a dashed vertical rule
 //   metrics: [{ key, label, dir:"up"|"down", ceiling:bool, subsets:bool }],
 //   subsets?: ["nonsyn","all"], default_subset?,
 //   families: ["all","simple","complex"], default_family, arms:[...],
@@ -29,6 +30,7 @@
 import * as Plot from "../lib/plot.js";
 import * as d3 from "../lib/d3.js";
 import { backdrop, buildLegend } from "../lib/colors.js";
+import { GRAY } from "../lib/palette.js";
 
 const FAMILY_NAME = { all: "combined", simple: "simple", complex: "complex" };
 const SUBSET_LABEL = { nonsyn: "nonsyn", all: "all" };
@@ -49,6 +51,8 @@ export function render(container, data, opts = {}) {
     const ordinal = data.x.kind !== "linear";
     const series = data.series;
     const x = (d) => (ordinal ? d.level : d.x);
+    // A linear x ticks at the sampled values themselves (e.g. the λ grid 0, 0.2, …, 1) when there are few of them.
+    const xValues = ordinal ? [] : [...new Set(data.records.map((r) => r.x))].sort((a, b) => a - b);
     const seriesName = (s) => (s.group ? `${s.group}, ${s.label}` : s.label);
 
     const root = document.createElement("div");
@@ -77,7 +81,8 @@ export function render(container, data, opts = {}) {
         return ordinal
             ? { type: "point", domain: data.x.order, tickFormat: (lv) => data.x.labels[lv] ?? lv,
                 tickRotate: -60, label: null, grid: false }     // steep enough that monospace ticks clear each other
-            : { type: "linear", label: null, nice: true };
+            : { type: "linear", label: null, nice: true,
+                ...(xValues.length <= 12 ? { ticks: xValues, tickFormat: d3.format(".1f") } : {}) };
     }
 
     // y-axis scaled to the plotted points (mean ± sd), NOT the oracle ceiling — so the curve fills the panel.
@@ -96,6 +101,11 @@ export function render(container, data, opts = {}) {
             Plot.frame({ anchor: "left", stroke: "#333" }),
             Plot.frame({ anchor: "bottom", stroke: "#333" }),
         ];
+        // The chosen x value (the thinning figure's base level, the λ figure's λ*), behind the data.
+        if (data.x.marker != null) {
+            marks.push(Plot.ruleX([data.x.marker], { stroke: GRAY.ink, strokeOpacity: 0.5, strokeWidth: 1,
+                                                     strokeDasharray: "4,3" }));
+        }
         // Draw the oracle ceiling (model-independent: one per arm, in its first series' color) only when it falls
         // within the point-scaled view (off-scale by default).
         if (metric.ceiling) {

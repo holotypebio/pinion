@@ -178,12 +178,14 @@ def build_thinning(cards, sweep):
     vals, ceil = _cells(cards)
     recs = sorted(_records(vals), key=_sort_key(lambda r: order.index(r["level"])))
     present = [lv for lv in order if any(r["level"] == lv for r in recs)]
+    base = sweep.get("base_level")                      # the level the fine-tunes start from: marked on the axis
     return {
         "figure": "thinning",
         "title": "Thinning the corpus for masked language modeling (λ=0)",
         "subtitle": "points = mean ± sd over seeds. x = per-ligand protein-identity clustering of the MLM stream.",
         "x": {"kind": "ordinal", "label": "Thinning (protein-identity threshold)", "order": present,
-              "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}},
+              "labels": {lv: labels[lv] for lv in present}, "d": {lv: d[lv] for lv in present}}
+             | ({"marker": base} if base in present else {}),
         **_common(recs, _ceilings(ceil), _series("mlm")),
     }
 
@@ -205,7 +207,8 @@ def build_lambda(cards, sweep):
         "title": "Co-training with the next-substitution objective",
         "subtitle": (f"points = mean ± sd over seeds. Fine-tunes of the {sweep.get('base_level')} MLM bases: λ=0 "
                      "continued MLM, λ=1 pure next-substitution."),
-        "x": {"kind": "linear", "label": "Substitution weight (λ)"},
+        "x": {"kind": "linear", "label": "Substitution weight (λ)"}       # λ*, carried into the interaction figure
+             | ({"marker": float(sweep["interaction_lambda"])} if sweep.get("interaction_lambda") is not None else {}),
         **_common(recs, _ceilings(ceil), _series("cotrain")),
     }
 
