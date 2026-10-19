@@ -234,6 +234,20 @@ Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
+### Scaling with data and model size
+
+:::figure{#fig:scaling component=metrics dataset=scaling}
+**Scaling of model performance with training data and model size at fixed compute.**
+Held-out performance of the $\lambda = 0.4$ co-training runs as a function of the number of training ligands and model size measured as parameter count.
+Training ligands are nested subsets scaling from 50 to 950, where 950 ligands represents 3.1M distinct amino acid sequences and 10.2M realized DNA substitutions.
+Every training stage runs for the same number of steps at each ligand count, and each run is scored at its best-validation checkpoint.
+Held-out clades and trajectories are evaluated on the 50 ligands shared by every subset.
+Held-out ligands are evaluated on 50 ligands never seen during training.
+Panels show information gain over a uniform baseline and Spearman correlation to true fitness of nonsynonymous mutations.
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
+Controls switch between evaluation groups and between showing nonsynonymous or all substitutions.
+:::
+
 ## Empirical analyses
 
 ### Purifying selection and nearly neutral substitutions in ribosomal protein S9
