@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A derived report-card eval draw: a built draw's segments restricted to a ligand subset (scaling sweep, exp S).
+"""A derived report-card eval draw: a built draw's segments restricted to a ligand subset (scaling sweep, exp L).
 
 Usage:
     subset_eval.py --eval trellis/data/eval/trained.npz --ligands trellis/source-data/ligands-n50.txt \

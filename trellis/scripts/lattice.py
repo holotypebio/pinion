@@ -1,11 +1,11 @@
 """Trellis-v2 lattice primitives for the trellis/ analysis (numpy + the ``trellis`` package; no torch).
 
-A faithful port of the contour code paths that produced the committed lattice report cards (contour
-``5e98948``: ``contour/{manifest_v2,data,phylo,genealogy,substitution,mlm_stream,cluster,readout}.py`` and the
-keyframe sampling + fold of ``scripts/report_card_v2.py`` / ``scripts/fit_readout.py``), so this repo rebuilds
-the training corpus, the thinned MLM corpora and the eval sets without the contour research repo. Every RNG
-call, iteration order and tie-break is kept as contour has it; ``check_against_contour.py`` asserts the outputs
-equal contour's caches.
+A port of the contour code paths behind the original lattice report cards (contour ``5e98948``:
+``contour/{manifest_v2,data,phylo,genealogy,substitution,mlm_stream,cluster,readout}.py`` and the keyframe sampling
++ fold of ``scripts/report_card_v2.py`` / ``scripts/fit_readout.py``), so this repo rebuilds the training corpus,
+the thinned MLM corpora and the eval sets without the contour research repo. Every RNG call, iteration order and
+tie-break is kept as contour has it; the port was validated against contour's caches
+(notes/2026-10-17-trellis-lattice-port.md).
 
 Inputs are a local mirror of ``s3://pegasus-training-data/trellis-trajectories-v2/`` (``parameters.json`` plus
 ``<dir_name>/{auspice.json, forwards-{train,test}-000.tar.zst}``), fetched by ``fetch_upstream.py``.
@@ -34,10 +34,8 @@ MUT_ORDER = ("AC", "AG", "AT", "CA", "CG", "CT", "GA", "GC", "GT", "TA", "TC", "
 _MUT_INDEX = {m: i for i, m in enumerate(MUT_ORDER)}
 NONSENSE, SYNONYMOUS, NONSYN = -2, -1, 0    # candidate role classes
 TEMPERATURE = 1.0
-V2_PREFIX = "trellis-trajectories-v2"
 FAMILIES = ("simple", "complex")
 SEEN_ARMS = ("train_indep", "train_phylo", "clade", "trajectory")
-ARMS = SEEN_ARMS + ("ligand",)
 
 
 # --- trellis (genetic code + the fold oracle) -------------------------------------------------------------
@@ -528,18 +526,6 @@ def trained_arm_pairs(root, lp: Ligand, table: Table, arm: str, n: int, seed: in
     return faithful_arm_pairs(root, lp, arm, n, seed)
 
 
-def pick_faithful(man: dict, seen: int, heldout: int, seed: int = 0) -> dict:
-    """contour's ligand draw: ONE ``default_rng(seed)`` over (simple seen, simple ood, complex seen, complex
-    ood), each from the manifest's full train / ood_test split (NOT the trained subset)."""
-    rng = np.random.default_rng(seed)
-
-    def pick(fam, split, k):
-        ids = manifest_ids(man, split=split, family=fam)
-        return [ids[i] for i in sorted(rng.choice(len(ids), min(k, len(ids)), replace=False))]
-
-    return {fam: {"seen": pick(fam, "train", seen), "ood": pick(fam, "ood_test", heldout)} for fam in FAMILIES}
-
-
 def keyframe_hash(kfs: list) -> str:
     """contour's fold-cache key: sha1 of the concatenated keyframes, first 16 hex."""
     return hashlib.sha1("".join(kfs).encode()).hexdigest()[:16]
@@ -586,22 +572,6 @@ def selection_coefficients(dna: str, key: str) -> np.ndarray:
     dg = np.where(st.sense_index == NONSENSE, -np.inf,
                   np.where(st.sense_index == SYNONYMOUS, 0.0, scores[np.maximum(st.sense_index, 0)] - scores[0]))
     return dg.astype(np.float32)
-
-
-def _fold_one(task):
-    dna, key = task
-    return selection_coefficients(dna, key)
-
-
-def fold_dg(kfs: list, key: str, cores: int) -> np.ndarray:
-    """(K,162) Δg, fork-pooled like contour ``fit_readout._true_dg`` (the ligand DB is warmed before forking)."""
-    tasks = [(k, key) for k in kfs]
-    if cores > 1 and len(tasks) > 1:
-        import multiprocessing as mp
-        _db(key); _mj()
-        with mp.get_context("fork").Pool(cores) as pool:
-            return np.stack(pool.map(_fold_one, tasks, chunksize=max(1, len(tasks) // (cores * 8))))
-    return np.stack([_fold_one(t) for t in tasks])
 
 
 def p_true(lp: Ligand, kf: str, dg: np.ndarray) -> np.ndarray:

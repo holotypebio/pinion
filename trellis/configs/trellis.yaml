@@ -1,16 +1,16 @@
 # Trellis lattice-protein substitution analysis — contour's v4 lattice trunk run through manifold's train-card path.
 #
-# One epoch over all 950 train-split trellis-v2 ligands. Same trunk, objective and optimizer as the contour runs
-# behind the original lattice cards (contour scripts/train_substitution.py, 5e98948): a
-# from-scratch d256/L6 amino-acid trunk (model.kind: small), ligand-blind (z = 0), one global κ, the contextual
-# DNA μ head q_ψ, batch 2048, with the MLM term drawn from a SEPARATE stream (data.mlm_data; full = every
-# training parent, idXX = dereplicated per ligand) mixed in by λ: L = (1-λ)·L_MLM + λ·L_subst. contour trained
-# 8 epochs over a 100-ligand subset; a pilot showed one pass over all 950 landscapes at matched compute (5,003 vs 4,213 steps) generalizes better beyond the
-# training landscapes, never repeats an example, and gives stronger MLM baselines. The final checkpoint is the
-# model (fixed compute; no validation-based selection). Sweep arms (source-data/sweep.yaml) override
-# loss.lambda_subst, data.mlm_data, model.mu_head and train.seed; fine-tune arms also set model.init_from (the MLM
-# base's trunk; fresh μ head / readout / optimizer), so the same recipe runs once from scratch (the MLM bases) and
-# once more on top of a base.
+# One epoch over all 950 train-split trellis-v2 ligands (5,003 steps). Same trunk, objective and optimizer as the
+# contour runs behind the original lattice cards (contour scripts/train_substitution.py, 5e98948): a from-scratch
+# d256/L6 amino-acid trunk (model.kind: small), ligand-blind (z = 0), one global κ, the contextual DNA μ head q_ψ,
+# batch 2048, with the MLM term drawn from a SEPARATE stream (data.mlm_data; full = every training parent, idXX =
+# dereplicated per ligand) mixed in by λ: L = (1-λ)·L_MLM + λ·L_subst. One pass over all 950 landscapes replaces
+# contour's 8 epochs over 100 ligands (notes/2026-10-17-trellis-lattice-port.md). Sweep arms
+# (source-data/sweep.yaml) override loss.lambda_subst, data.mlm_data, model.mu_head and train.seed; fine-tune arms
+# also set model.init_from (the MLM base's trunk; fresh μ head / readout / optimizer), so the same recipe runs once
+# from scratch (the MLM bases) and once more on top of a base. Scaling arms also set the trunk geometry, the
+# learning rate, train.tf32, a training-ligand subset (data.corpus / data.mlm_data) and train.steps / save_limit.
+# A lattice arm's model is its final checkpoint; a scaling arm's is its best-validation one (card_curve.jsonl).
 #
 # Paths are relative to the run cwd, the analysis dir (`trellis/`):
 #   cd trellis && manifold train-card --config configs/trellis.yaml train.run_name=<run> ...
@@ -51,9 +51,9 @@ train:
   out_dir: data/runs
   batch_size: 2048
   steps: 5003                               # 1 epoch: round(10,245,294 train instances / 2048)
-  save_steps: 1000                          # checkpoints kept for along-run curves (the final one is the model)
+  save_steps: 1000                          # checkpoints kept (scaling arms select among them)
   save_limit: 10
-  card_eval_steps: 500                      # validation info gain -> card_curve.jsonl (monitoring only)
+  card_eval_steps: 500                      # validation info gain -> card_curve.jsonl (best-validation selection)
   card_eval_train_limit: 2000
   card_eval_batch: 2048
   num_workers: 8

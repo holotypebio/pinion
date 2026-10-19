@@ -8,8 +8,7 @@ Usage:
 Mirrors ``s3://$S3_BUCKET/trellis-trajectories-v2/`` into ``--root`` for exactly the ligands the analysis
 needs, resolved from ``parameters.json``:
 
-- the trained ligands (``ligands.txt``) and the faithful-draw seen ligands (contour's ``default_rng(0)`` pick of
-  32 train-split ligands per family): ``<q>-indep/forwards-{train,test}-000.tar.zst`` + ``<q>-phylo/auspice.json``
+- the trained ligands (``ligands.txt``): ``<q>-indep/forwards-{train,test}-000.tar.zst`` + ``<q>-phylo/auspice.json``
 - every ood_test ligand: ``<q>-indep/forwards-test-000.tar.zst`` (ood ligands have no train shard or tree)
 
 ``--split`` instead mirrors only that split's test shards (+ ``parameters.json``) against its own pin: the 15
@@ -43,9 +42,8 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def needed(man: dict, trained: list, seen: int, heldout: int, seed: int) -> list:
-    picks = lt.pick_faithful(man, seen, heldout, seed)
-    full = {lt.by_key(man, k).id for k in trained} | {i for f in picks.values() for i in f["seen"]}
+def needed(man: dict, trained: list) -> list:
+    full = {lt.by_key(man, k).id for k in trained}
     ood = set(lt.manifest_ids(man, split="ood_test"))
     rel = []
     for i in sorted(full):
@@ -67,9 +65,6 @@ def main():
     ap.add_argument("--split", help="mirror only this split's test shards (e.g. ood_val)")
     ap.add_argument("--root", required=True)
     ap.add_argument("--pin", required=True, help="committed sha256 list (written on first fetch)")
-    ap.add_argument("--seen", type=int, default=32)
-    ap.add_argument("--heldout", type=int, default=16)
-    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=16)
     args = ap.parse_args()
 
@@ -94,7 +89,7 @@ def main():
         if not args.ligands:
             ap.error("--ligands is required unless --split is given")
         trained = [l.strip() for l in Path(args.ligands).read_text().split() if l.strip()]
-        rel = ["parameters.json"] + needed(man, trained, args.seen, args.heldout, args.seed)
+        rel = ["parameters.json"] + needed(man, trained)
     with ThreadPoolExecutor(args.jobs) as ex:
         list(ex.map(cp, rel[1:]))
 

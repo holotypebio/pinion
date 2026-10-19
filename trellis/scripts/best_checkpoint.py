@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Export a run's best-validation checkpoint: the early-stopped model the scaling figure plots (sweep.yaml exp S).
+"""Export a run's best-validation checkpoint: the early-stopped model of a scaling arm (sweep.yaml exp L).
 
 Usage:
     python3 trellis/scripts/best_checkpoint.py --run trellis/data/runs/<id> --out trellis/data/weights-best/<id>
 
-At fixed steps the small training-ligand subsets are passed over many times and their fine-tunes overfit (e.g. m5 at
-n=50: validation nonsyn information gain peaks near step 1500, then falls by more than half). The candidates are the
+The small training-ligand subsets are passed over many times and overfit, so each stage early-stops: the fine-tunes
+the scaling figure plots, and the bases an `init_select: best` fine-tune starts from. The candidates are the
 saved checkpoints (checkpoint-<step>/, every 1000 steps) whose step has a validation row in card_curve.jsonl; the pick
 is the highest `test_nonsyn_ig` (the training ligands' held-out rows, never the report card's eval arms), the earliest
 on a tie. Copies its model.safetensors + config.json to --out and writes select.json there (the step, its validation

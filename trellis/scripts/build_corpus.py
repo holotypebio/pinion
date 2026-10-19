@@ -15,7 +15,7 @@ trajectory validation; train branches sharing a keyframe with a test branch drop
   (excluded from both). One ``group`` → one κ. Held-out clade instances are not in the corpus at all.
 - ``mlm/full.faa.zst``              contour's full MLM stream: every training keyframe, instance-weighted
 - ``mlm/id<θ>.faa.zst``             the stream dereplicated per ligand at protein Hamming d = round((1-θ)·18)
-- ``corpus/summary.json``           counts per ligand + N_θ per thinning level (the G1/G2 gate inputs)
+- ``corpus/summary.json``           counts per ligand + N_θ per thinning level
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A training-ligand subset's corpus and MLM stream: ligand filters of the full ones (scaling sweep, exp S).
+"""A training-ligand subset's corpus and MLM stream: ligand filters of the full ones (scaling sweep, exp L).
 
 Usage:
     subset_ligands.py --ligands <ligands-n<n>.txt> --corpus <substitutions.jsonl.zst> --mlm <idXX.faa.zst> \

@@ -6,7 +6,7 @@ folded Δg + the exact v2 ceiling, so no trellis import is needed here) exactly 
 
     ℓ   = wildtype-marginal log-odds from one unmasked forward (z = 0)
     μ   = q_ψ(kf_dna) gathered by mutation type (``exp(u - mean u)``), the trunk's own μ head or a fixed
-          external one (``--mu-head-from``, Exp A's λ=0 cells), else flat
+          external one (``--mu-head-from``, the λ=0 arms), else flat
     κ   = one global κ refit by golden-section NLL on the train rung (train_indep + train_phylo keyframes)
     P   ∝ μ·φ(κℓ) over the 162 candidates, synonymous at γ=0, nonsense at 0
 

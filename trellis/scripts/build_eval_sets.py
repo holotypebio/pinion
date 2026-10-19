@@ -7,11 +7,7 @@ Usage:
 
 Two draws, 64 sense keyframes per (ligand, arm), seed 0 (contour ``report_card_v2 --n-keyframes 64 --seed 0``):
 
-- ``faithful``: contour's exact draw (``--seen 32 --heldout 16``): one ``default_rng(0)`` picks 32 train-split
-  and 16 ood_test ligands per family from the WHOLE manifest — so the seen arms are mostly ligands the
-  trained trunk never saw. Arms read each ligand's shards / labeled tree directly, as contour does. Used
-  only to validate the replication against the committed contour cards.
-- ``trained``: the manuscript's draw. Seen arms use every trained ligand (50 per family); the train arms
+- ``trained``: the lattice figures' draw. Seen arms use every trained ligand (50 per family); the train arms
   sample the instances the model actually trained on (in-sample), the clade / trajectory arms are the
   held-out clades / independent test walks of those landscapes; the ligand arm uses every ood_test ligand.
 - ``oodval``: only a held-out-ligand arm, for every ood_val ligand (8 simple + 7 complex), built like the trained
@@ -20,7 +16,7 @@ Two draws, 64 sense keyframes per (ligand, arm), seed 0 (contour ``report_card_v
 
 Writes ``<out-dir>/<draw>.npz`` (concatenated per-keyframe arrays + a segment table per (family, arm,
 ligand)) and caches each segment's fold at ``<out-dir>/folds/<q>-<arm>-n64-s0-<sha1(keyframes)[:16]>.npz``,
-contour's fold-cache name, so overlapping segments fold once and G3 can compare against contour's cache.
+contour's fold-cache name, so overlapping segments fold once.
 """
 from __future__ import annotations
 
@@ -58,19 +54,6 @@ def _fold_ligand(task):
 def segments_for(draw, man, args, tables):
     """[(family, arm, Ligand, [(parent, child)...], kappa_rung)] for one draw."""
     out = []
-    if draw == "faithful":
-        picks = lt.pick_faithful(man, args.seen, args.heldout, args.seed)
-        for fam in lt.FAMILIES:
-            for i in picks[fam]["seen"]:
-                lp = man[i]
-                for arm in lt.SEEN_ARMS:
-                    out.append((fam, arm, lp, lt.faithful_arm_pairs(args.upstream, lp, arm, args.n, args.seed),
-                                arm.startswith("train_")))
-            for i in picks[fam]["ood"]:
-                lp = man[i]
-                out.append((fam, "ligand", lp, lt.faithful_arm_pairs(args.upstream, lp, "ligand", args.n, args.seed),
-                            False))
-        return out, {fam: {k: [man[i].key for i in v] for k, v in picks[fam].items()} for fam in picks}
     if draw == "oodval":
         picks = {}
         for fam in lt.FAMILIES:
@@ -102,10 +85,8 @@ def main():
     ap.add_argument("--tables", help="build_corpus.py tables/ dir (trained-draw train arms)")
     ap.add_argument("--ligands", help="the trained draw's seen ligands")
     ap.add_argument("--out-dir", required=True)
-    ap.add_argument("--draws", default="faithful,trained")
+    ap.add_argument("--draws", default="trained", help="comma-separated: trained, oodval")
     ap.add_argument("--n", type=int, default=64, help="keyframes per (ligand, arm)")
-    ap.add_argument("--seen", type=int, default=32, help="faithful draw: seen ligands per family")
-    ap.add_argument("--heldout", type=int, default=16, help="faithful draw: ood ligands per family")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--cores", type=int, default=8)
     args = ap.parse_args()

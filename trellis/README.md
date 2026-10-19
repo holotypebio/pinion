@@ -277,5 +277,3 @@ Deviations from contour's recipe:
   steps, which for pure-MLM arms selects early, noisy checkpoints. (The scaling sweep early-stops by validation on
   purpose: its small subsets overfit.)
 - manifold's HF Trainer draws shuffled epochs; contour drew each batch independently.
-
-Known leftover: the prep scripts still carry the contour-faithful draw used for the replication (unused by any rule).
