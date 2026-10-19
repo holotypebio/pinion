@@ -17,11 +17,13 @@
 #                   size × nested training-ligand subset `n` (`scaling.ligand_sets`), at the same 5,003 steps per
 #                   stage (fixed compute: small n repeats its data). The scaling figure plots each fine-tune's
 #                   best-validation checkpoint (`scaling.best_draws`: small n overfits by the final step).
-#   L  long budget  the S recipe at n = 950 with 3x the steps per stage (`steps`: 15,009, 3 epochs; every 1,000-step
-#                   checkpoint kept) for the figure's three sizes (m86 dropped 2026-10-18: its long runs were
-#                   stopped): is the high end of the scaling figure compute-limited? Read out by carding every
-#                   fine-tune checkpoint on core50 (rule trellis_long_curve) and applying the best-validation rule
-#                   within 5,000 / 10,000 / 15,000 steps (constant LR: a long run's prefix is a shorter run).
+#   L  long budget  the scaling figure (2026-10-18): the S design at up to 3x the steps per stage (`steps`: 15,009,
+#                   3 epochs of the full corpus; every 1,000-step checkpoint kept), the figure's three sizes (m86
+#                   dropped), every n. Each fine-tune starts from its base's best-validation checkpoint
+#                   (`init_select: best`) and is scored at its own (cards-best/); training to convergence with early
+#                   stopping. The n = 950 arms ran first as a control (fine-tunes from the final base: its best-
+#                   validation checkpoint for 8/9 seeds, the ninth 0.01 nats off) and are carded at every checkpoint
+#                   (`curve: true`, rule trellis_long_curve). The 1x S sweep stays as a record.
 #
 # Why fine-tunes: trained from scratch, co-train arms escape a validation plateau (~1.12 nats) at a seed-dependent
 # step or not at all within one epoch (4/5 at λ = 0.3, 0/6 at λ >= 0.8), so λ figures mixed escaped and stuck seeds.
@@ -59,6 +61,7 @@ scaling:
   overrides: train.tf32=true                  # fp32 storage, TF32 matmuls: every S / P arm
   figure_sizes: [m1, m5, m26]                 # the figure's lines; m86's S cells are trained and carded (a record in
                                               # the README) but redundant with m26 and dropped from further runs
+  figure_exp: L                               # the figure's arms: the long-budget sweep (exp L), not the 1x S record
   best_draws: [core50]                        # each fine-tune's best-validation checkpoint (scripts/best_checkpoint.py,
                                               # from checkpoint-1000..5000), carded into cards-best/<draw>/: the figure
   ligand_sets:                                # nested, family-balanced (scripts/scaling_ligands.py, seed 0)
@@ -320,20 +323,92 @@ arms:
   - {id: sc-m86-n950-mlm-s2, exp: S, size: m86, n: 950, level: id94, lambda: 0, mu_head: global, seed: 2, draws: [core50]}
   - {id: sc-m86-n950-lam-0p4-s2, exp: S, init: sc-m86-n950-mlm-s2, size: m86, n: 950, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: [core50, trained]}
   - {id: sl-m1-n950-mlm-s0, exp: L, size: m1, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
-  - {id: sl-m1-n950-lam-0p4-s0, exp: L, init: sl-m1-n950-mlm-s0, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m1-n950-lam-0p4-s0, exp: L, curve: true, init: sl-m1-n950-mlm-s0, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
   - {id: sl-m1-n950-mlm-s1, exp: L, size: m1, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
-  - {id: sl-m1-n950-lam-0p4-s1, exp: L, init: sl-m1-n950-mlm-s1, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m1-n950-lam-0p4-s1, exp: L, curve: true, init: sl-m1-n950-mlm-s1, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
   - {id: sl-m1-n950-mlm-s2, exp: L, size: m1, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
-  - {id: sl-m1-n950-lam-0p4-s2, exp: L, init: sl-m1-n950-mlm-s2, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m1-n950-lam-0p4-s2, exp: L, curve: true, init: sl-m1-n950-mlm-s2, size: m1, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
   - {id: sl-m5-n950-mlm-s0, exp: L, size: m5, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
-  - {id: sl-m5-n950-lam-0p4-s0, exp: L, init: sl-m5-n950-mlm-s0, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m5-n950-lam-0p4-s0, exp: L, curve: true, init: sl-m5-n950-mlm-s0, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
   - {id: sl-m5-n950-mlm-s1, exp: L, size: m5, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
-  - {id: sl-m5-n950-lam-0p4-s1, exp: L, init: sl-m5-n950-mlm-s1, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m5-n950-lam-0p4-s1, exp: L, curve: true, init: sl-m5-n950-mlm-s1, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
   - {id: sl-m5-n950-mlm-s2, exp: L, size: m5, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
-  - {id: sl-m5-n950-lam-0p4-s2, exp: L, init: sl-m5-n950-mlm-s2, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m5-n950-lam-0p4-s2, exp: L, curve: true, init: sl-m5-n950-mlm-s2, size: m5, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
   - {id: sl-m26-n950-mlm-s0, exp: L, size: m26, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
-  - {id: sl-m26-n950-lam-0p4-s0, exp: L, init: sl-m26-n950-mlm-s0, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m26-n950-lam-0p4-s0, exp: L, curve: true, init: sl-m26-n950-mlm-s0, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
   - {id: sl-m26-n950-mlm-s1, exp: L, size: m26, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
-  - {id: sl-m26-n950-lam-0p4-s1, exp: L, init: sl-m26-n950-mlm-s1, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m26-n950-lam-0p4-s1, exp: L, curve: true, init: sl-m26-n950-mlm-s1, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
   - {id: sl-m26-n950-mlm-s2, exp: L, size: m26, n: 950, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
-  - {id: sl-m26-n950-lam-0p4-s2, exp: L, init: sl-m26-n950-mlm-s2, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m26-n950-lam-0p4-s2, exp: L, curve: true, init: sl-m26-n950-mlm-s2, size: m26, n: 950, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m1-n50-mlm-s0, exp: L, size: m1, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m1-n50-lam-0p4-s0, exp: L, init: sl-m1-n50-mlm-s0, init_select: best, size: m1, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m1-n50-mlm-s1, exp: L, size: m1, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m1-n50-lam-0p4-s1, exp: L, init: sl-m1-n50-mlm-s1, init_select: best, size: m1, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m1-n50-mlm-s2, exp: L, size: m1, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m1-n50-lam-0p4-s2, exp: L, init: sl-m1-n50-mlm-s2, init_select: best, size: m1, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m1-n100-mlm-s0, exp: L, size: m1, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m1-n100-lam-0p4-s0, exp: L, init: sl-m1-n100-mlm-s0, init_select: best, size: m1, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m1-n100-mlm-s1, exp: L, size: m1, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m1-n100-lam-0p4-s1, exp: L, init: sl-m1-n100-mlm-s1, init_select: best, size: m1, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m1-n100-mlm-s2, exp: L, size: m1, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m1-n100-lam-0p4-s2, exp: L, init: sl-m1-n100-mlm-s2, init_select: best, size: m1, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m1-n200-mlm-s0, exp: L, size: m1, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m1-n200-lam-0p4-s0, exp: L, init: sl-m1-n200-mlm-s0, init_select: best, size: m1, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m1-n200-mlm-s1, exp: L, size: m1, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m1-n200-lam-0p4-s1, exp: L, init: sl-m1-n200-mlm-s1, init_select: best, size: m1, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m1-n200-mlm-s2, exp: L, size: m1, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m1-n200-lam-0p4-s2, exp: L, init: sl-m1-n200-mlm-s2, init_select: best, size: m1, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m1-n476-mlm-s0, exp: L, size: m1, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m1-n476-lam-0p4-s0, exp: L, init: sl-m1-n476-mlm-s0, init_select: best, size: m1, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m1-n476-mlm-s1, exp: L, size: m1, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m1-n476-lam-0p4-s1, exp: L, init: sl-m1-n476-mlm-s1, init_select: best, size: m1, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m1-n476-mlm-s2, exp: L, size: m1, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m1-n476-lam-0p4-s2, exp: L, init: sl-m1-n476-mlm-s2, init_select: best, size: m1, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m5-n50-mlm-s0, exp: L, size: m5, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m5-n50-lam-0p4-s0, exp: L, init: sl-m5-n50-mlm-s0, init_select: best, size: m5, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m5-n50-mlm-s1, exp: L, size: m5, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m5-n50-lam-0p4-s1, exp: L, init: sl-m5-n50-mlm-s1, init_select: best, size: m5, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m5-n50-mlm-s2, exp: L, size: m5, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m5-n50-lam-0p4-s2, exp: L, init: sl-m5-n50-mlm-s2, init_select: best, size: m5, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m5-n100-mlm-s0, exp: L, size: m5, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m5-n100-lam-0p4-s0, exp: L, init: sl-m5-n100-mlm-s0, init_select: best, size: m5, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m5-n100-mlm-s1, exp: L, size: m5, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m5-n100-lam-0p4-s1, exp: L, init: sl-m5-n100-mlm-s1, init_select: best, size: m5, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m5-n100-mlm-s2, exp: L, size: m5, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m5-n100-lam-0p4-s2, exp: L, init: sl-m5-n100-mlm-s2, init_select: best, size: m5, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m5-n200-mlm-s0, exp: L, size: m5, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m5-n200-lam-0p4-s0, exp: L, init: sl-m5-n200-mlm-s0, init_select: best, size: m5, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m5-n200-mlm-s1, exp: L, size: m5, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m5-n200-lam-0p4-s1, exp: L, init: sl-m5-n200-mlm-s1, init_select: best, size: m5, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m5-n200-mlm-s2, exp: L, size: m5, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m5-n200-lam-0p4-s2, exp: L, init: sl-m5-n200-mlm-s2, init_select: best, size: m5, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m5-n476-mlm-s0, exp: L, size: m5, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m5-n476-lam-0p4-s0, exp: L, init: sl-m5-n476-mlm-s0, init_select: best, size: m5, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m5-n476-mlm-s1, exp: L, size: m5, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m5-n476-lam-0p4-s1, exp: L, init: sl-m5-n476-mlm-s1, init_select: best, size: m5, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m5-n476-mlm-s2, exp: L, size: m5, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m5-n476-lam-0p4-s2, exp: L, init: sl-m5-n476-mlm-s2, init_select: best, size: m5, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m26-n50-mlm-s0, exp: L, size: m26, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m26-n50-lam-0p4-s0, exp: L, init: sl-m26-n50-mlm-s0, init_select: best, size: m26, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m26-n50-mlm-s1, exp: L, size: m26, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m26-n50-lam-0p4-s1, exp: L, init: sl-m26-n50-mlm-s1, init_select: best, size: m26, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m26-n50-mlm-s2, exp: L, size: m26, n: 50, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m26-n50-lam-0p4-s2, exp: L, init: sl-m26-n50-mlm-s2, init_select: best, size: m26, n: 50, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m26-n100-mlm-s0, exp: L, size: m26, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m26-n100-lam-0p4-s0, exp: L, init: sl-m26-n100-mlm-s0, init_select: best, size: m26, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m26-n100-mlm-s1, exp: L, size: m26, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m26-n100-lam-0p4-s1, exp: L, init: sl-m26-n100-mlm-s1, init_select: best, size: m26, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m26-n100-mlm-s2, exp: L, size: m26, n: 100, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m26-n100-lam-0p4-s2, exp: L, init: sl-m26-n100-mlm-s2, init_select: best, size: m26, n: 100, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m26-n200-mlm-s0, exp: L, size: m26, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m26-n200-lam-0p4-s0, exp: L, init: sl-m26-n200-mlm-s0, init_select: best, size: m26, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m26-n200-mlm-s1, exp: L, size: m26, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m26-n200-lam-0p4-s1, exp: L, init: sl-m26-n200-mlm-s1, init_select: best, size: m26, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m26-n200-mlm-s2, exp: L, size: m26, n: 200, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m26-n200-lam-0p4-s2, exp: L, init: sl-m26-n200-mlm-s2, init_select: best, size: m26, n: 200, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}
+  - {id: sl-m26-n476-mlm-s0, exp: L, size: m26, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 0, draws: []}
+  - {id: sl-m26-n476-lam-0p4-s0, exp: L, init: sl-m26-n476-mlm-s0, init_select: best, size: m26, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 0, draws: []}
+  - {id: sl-m26-n476-mlm-s1, exp: L, size: m26, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 1, draws: []}
+  - {id: sl-m26-n476-lam-0p4-s1, exp: L, init: sl-m26-n476-mlm-s1, init_select: best, size: m26, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 1, draws: []}
+  - {id: sl-m26-n476-mlm-s2, exp: L, size: m26, n: 476, steps: 15009, level: id94, lambda: 0, mu_head: global, seed: 2, draws: []}
+  - {id: sl-m26-n476-lam-0p4-s2, exp: L, init: sl-m26-n476-mlm-s2, init_select: best, size: m26, n: 476, steps: 15009, level: id94, lambda: 0.4, mu_head: contextual, seed: 2, draws: []}

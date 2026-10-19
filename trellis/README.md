@@ -200,21 +200,41 @@ fine-tune's best-validation checkpoint (below).
   and ×2. m26 is the outlier: ×1 never left it in 5,003 steps, ×½ left at ~3,500 and ×¼ at ~4,500. So the escape is
   rate- and seed-dependent rather than monotone in size, and the S bases (3 seeds per cell) are checked for it
   (their `card_curve.jsonl`); each fine-tune trains the trunk 5,003 more steps.
-- **Long-budget control** (`exp: L`, `rule trellis_long`): at n ≥ 476 (and n = 200 for 4.9M, 26M and 86M) every
-  fine-tune's best checkpoint is its last, with validation still rising 0.02–0.10 nats per 1,000 steps (fastest for
-  86M), so the high end of the figure may be compute-limited rather than converged. The control reruns n = 950 for
-  the three figure sizes (m1, m5, m26) × 3 seeds at 3× the steps per stage (`steps: 15009`, 3 epochs, every 1,000-step checkpoint kept)
-  and cards every fine-tune checkpoint on core50 (`heldout_curve.py` → `data/curves/core50/`). The LR is constant,
-  so a long run's prefix stands in for a shorter one: the best-validation rule applied within 5,000 / 10,000 /
-  15,000 steps reads out 1×, 2× and 3× budgets, and 3× base + ≤5,000-step fine-tune separates the base's
-  contribution. Rule, fixed beforehand: the high end is compute-limited if, for any size, the 3× cell beats the
-  current one on held-out trajectory or ligand nonsyn info gain by more than ~2 seed sd (~0.05 nats), or the size
-  ordering changes; then every figure cell whose best checkpoint was its last gets the same budget, each model
-  still taken at its best-validation checkpoint (training to convergence with early stopping).
+- **Long-budget control** (`exp: L` at n = 950, `curve: true`): at n ≥ 476 (and n = 200 for 4.9M, 26M and 86M)
+  every 1× fine-tune's best checkpoint was its last, validation still rising 0.02–0.10 nats per 1,000 steps. The
+  control reran n = 950 for the three figure sizes × 3 seeds at 3× the steps per stage (`steps: 15009`, 3 epochs,
+  every 1,000-step checkpoint kept) and carded every fine-tune checkpoint on core50 (`heldout_curve.py` →
+  `data/curves/core50/`). The LR is constant, so a long run's prefix is a shorter run (the long bases' validation
+  over the first 5,000 steps reproduces the 1× bases' exactly): the best-validation rule within 5,000 / 15,000
+  fine-tune steps reads out the budgets. Nonsyn info gain on trajectory / ligand / clade, mean over seeds:
+
+  | trunk | 1× base, 1× fine-tune | 3× base, ≤5k fine-tune | 3× base, 3× fine-tune |
+  |---|---|---|---|
+  | 0.85M | 0.94 / 0.99 / 1.46 | 0.97 / 1.00 / 1.55 | 0.96 / 0.99 / 1.62 |
+  | 4.9M | 1.00 / 1.05 / 1.78 | 1.09 / 1.12 / 1.90 | 1.11 / 1.14 / 1.98 |
+  | 26M | 0.99 / 1.05 / 1.79 | 1.12 / 1.15 / 2.07 | 1.13 / 1.16 / 2.16 |
+
+  The rule fixed beforehand (compute-limited if any size gains > ~2 seed sd on trajectory or ligand, or the size
+  order changes) tripped on both counts: 4.9M +0.11 / +0.09, and the order became 26M ≥ 4.9M > 0.85M (Spearman 0.589 /
+  0.566 / 0.533). Most of the gain is the MLM base (validation 0.52 → 0.82 for 4.9M, 0.40 → 0.84 for 26M, still
+  rising at 15k); 0.85M does not gain on trajectory / ligand (capacity) but recovers on clade (+0.16: part of the
+  clade decline with n was fixed-step dilution). With a constant LR, two long fine-tunes went unstable (0.85M s0:
+  NaN from step 6,500; 4.9M s0: collapses at 5k and 14k); early stopping takes their pre-collapse checkpoints.
+- **The figure: the long-budget sweep** (`exp: L`, `scaling.figure_exp: L`, `rule trellis_long`): every cell trains
+  up to 15,009 steps per stage with early stopping by validation on both stages: each fine-tune starts from its
+  base's best-validation checkpoint (`init_select: best` → `data/weights-best/<base>`) and is scored at its own. The
+  n = 950 control arms are its n = 950 cells (they started from the final base, which is the best-validation one for
+  8/9 seeds, the ninth 0.01 nats off). The 1× S sweep stays as the record below.
+- **Checkpoint agreement** (diagnostic, not selection; every checkpoint carded on core50): on info gain each arm's
+  own best checkpoint matches the validation pick in 40 / 81 run-arm pairs of the 1× sweep at n ≤ 200, and the pick
+  costs at most 0.04 nats (mostly < 0.02; held-out ligand peaks a checkpoint or two earlier); for the n = 950 long
+  runs it costs ≤ 0.045. Spearman keeps improving after info gain peaks, so at n ≤ 100 the info-gain pick costs the
+  larger trunks up to ~0.06 ρ (26M n = 100 trajectory: 0.462 at the pick vs ~0.53 at its own Spearman-best).
+  Selection stays on info gain, pre-registered: it scores the whole predicted distribution, overconfidence included.
 - **Throughput** (A100-SXM4 40 GB, TF32, one arm per GPU, per 5,003-step stage): m1 ≈ 11 min, m5 ≈ 13 min, m26 ≈
   30 min, m86 ≈ 70 min (1.3 it/s at 1024 × 2), including the along-run validation every 500 steps.
 
-### Scaling results (2026-10-18, 5,003 steps per stage)
+### Scaling results: the 1× sweep (5,003 steps per stage; the record, not the figure)
 
 Best-validation checkpoints on core50 (50 landscapes for clade / trajectory, 50 held-out ligands), nonsyn info gain
 and nonsyn Spearman, mean ± sd over seeds 0–2. Oracle nonsyn info gain (the exact next-substitution distribution):

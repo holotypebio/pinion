@@ -11,7 +11,8 @@ figure to ``viz/metrics/data/`` plus the component's ``viz/metrics/meta.json``. 
                       continued MLM at matched compute). Linear x at each level's ``card["lambda"]``.
   * ``interaction`` — Experiments B+C: the λ=0 vs λ* (``interaction_lambda``) fine-tunes of every level's bases,
                       across the thinning axis. The series are model × arm.
-  * ``scaling``     — Experiment S (``core50`` draw): the ``scaling.lambda`` fine-tunes at their best-validation
+  * ``scaling``     — Experiment L (``scaling.figure_exp``; ``core50`` draw): the ``scaling.lambda`` fine-tunes of the
+                      long-budget sweep (up to 15,009 steps per stage, early-stopped) at their best-validation
                       checkpoints vs the number of training ligands (log x), one line per trunk size; the evaluation
                       arm (held-out clade / trajectory / ligand) is a toggle. Both ligand families are pooled (no
                       family toggle).
@@ -110,13 +111,14 @@ def sweep_sets(card_dir, sweep):
 
 
 def scaling_set(card_dir, sweep):
-    """[(size, n, seed, card)] for the scaling figure: the exp-S fine-tunes at ``scaling.lambda`` (core50 cards of
-    their best-validation checkpoints)."""
+    """[(size, n, seed, card)] for the scaling figure: the ``scaling.figure_exp`` fine-tunes (exp L, the long-budget
+    sweep; S, the 1x record, by default) at ``scaling.lambda`` (core50 cards of their best-validation checkpoints)."""
     lam = float(sweep["scaling"]["lambda"])
     shown = set(sweep["scaling"].get("figure_sizes") or sweep["scaling"]["sizes"])   # the figure's lines
+    exp = sweep["scaling"].get("figure_exp", "S")
     out = []
     for arm in sweep["arms"]:
-        if arm["exp"] != "S" or float(arm["lambda"]) != lam or arm["size"] not in shown:
+        if arm["exp"] != exp or float(arm["lambda"]) != lam or arm["size"] not in shown:
             continue
         path = pathlib.Path(card_dir) / f"{arm['id']}.json"
         if path.exists():
@@ -285,12 +287,15 @@ def build_scaling(cards, sweep):
     recs.sort(key=_sort_key(lambda r: r["x"], SCALING_ARMS))
     series = [{"key": z, "model": z, "label": str(sc["sizes"][z]["params"]), "group": "Parameters",
                "color": shades[i]} for i, z in enumerate(sizes)]
+    exp = sc.get("figure_exp", "S")
+    steps = max(int(a.get("steps") or 5003) for a in sweep["arms"] if a["exp"] == exp)
     return {
         "figure": "scaling",
         "title": "Scaling training ligands and model size",
         "subtitle": (f"points = mean ± sd over seeds. Co-train fine-tunes (λ={float(sc['lambda']):g}) of "
-                     f"{sc['level']} MLM bases at their best-validation checkpoints, the same steps at every n; "
-                     "held-out clade and trajectory scored on the 50 landscapes every n trains on."),
+                     f"{sc['level']} MLM bases; each stage trains up to {steps:,} steps and keeps its "
+                     "best-validation checkpoint. Held-out clade and trajectory are scored on the 50 landscapes "
+                     "every n trains on, held-out ligand on 50 ligands no n trains on."),
         "x": {"kind": "log", "label": "Training ligands"},
         "default_arm": "trajectory",
         **_common(recs, _ceilings(ceil), series, SCALING_METRICS, SCALING_ARMS, families=["all"]),

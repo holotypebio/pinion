@@ -54,6 +54,14 @@ TRELLIS_SUBSETS = {int(n): f"trellis/{p}" for n, p in (TRELLIS_SCALING.get("liga
 TRELLIS_BEST_DRAWS = list(TRELLIS_SCALING.get("best_draws") or [])
 TRELLIS_BEST = sorted(r for r, a in TRELLIS_ARMS.items() if TRELLIS_BEST_DRAWS and a["exp"] == "S"
                       and float(a["lambda"]) == float(TRELLIS_SCALING["lambda"]))
+# The long-budget sweep (exp L, the figure since 2026-10-18): every fine-tune is carded at its best-validation
+# checkpoint like the S ones; with `init_select: best` a fine-tune starts from its base's best-validation checkpoint
+# (data/weights-best/<base>); arms with `curve: true` are also carded at every checkpoint (trellis_long_curve).
+TRELLIS_LONG_FT = sorted(r for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and float(a["lambda"]) > 0)
+TRELLIS_LONG_CURVE = sorted(r for r in TRELLIS_LONG_FT if TRELLIS_ARMS[r].get("curve"))
+TRELLIS_BEST_BASES = sorted({a["init"] for a in TRELLIS_ARMS.values() if a.get("init_select") == "best"})
+TRELLIS_BEST_CARDS = sorted(set(TRELLIS_BEST) | set(TRELLIS_LONG_FT)) if TRELLIS_BEST_DRAWS else []
+TRELLIS_BEST_WEIGHTS = sorted(set(TRELLIS_BEST_CARDS) | set(TRELLIS_BEST_BASES))
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
 TRELLIS_LIGANDS = f"trellis/{_TRELLIS_SWEEP['ligands']}"
@@ -287,7 +295,8 @@ def _trellis_data(a):
 def _trellis_overrides(wc):
     a = TRELLIS_ARMS[wc.run]
     corpus, mlm = _trellis_data(a)
-    init = f" model.init_from=data/weights/{a['init']}" if a.get("init") else ""
+    wdir = "weights-best" if a.get("init_select") == "best" else "weights"   # the base's best-validation ckpt
+    init = f" model.init_from=data/{wdir}/{a['init']}" if a.get("init") else ""
     o = (f"train.run_name={wc.run} train.seed={a['seed']} loss.lambda_subst={a['lambda']} "
          f"model.mu_head={a['mu_head']} data.mlm_data={mlm}{init}")
     if corpus != TRELLIS_CORPUS.removeprefix("trellis/"):
@@ -308,9 +317,11 @@ def _trellis_overrides(wc):
 
 
 def _trellis_init(wc):
-    """A fine-tune's MLM base weights (ancient: a re-exported base never re-triggers its fine-tunes)."""
-    init = TRELLIS_ARMS[wc.run].get("init")
-    return [ancient(f"trellis/data/weights/{init}/model.safetensors")] if init else []
+    """A fine-tune's MLM base weights: the final checkpoint, or with `init_select: best` its best-validation one
+    (ancient: a re-exported base never re-triggers its fine-tunes)."""
+    a = TRELLIS_ARMS[wc.run]
+    wdir = "weights-best" if a.get("init_select") == "best" else "weights"
+    return [ancient(f"trellis/data/{wdir}/{a['init']}/model.safetensors")] if a.get("init") else []
 
 
 if TRELLIS_TRAINED:
@@ -367,14 +378,15 @@ if TRELLIS_TRAINED:
                   {params.rundir}/checkpoint-*/rng_state.pth
             """
 
-if set(TRELLIS_BEST) & set(TRELLIS_TRAINED):
+if set(TRELLIS_BEST_WEIGHTS) & set(TRELLIS_TRAINED):
 
     rule trellis_best_weights:
-        """A scaling fine-tune's best-validation checkpoint (scripts/best_checkpoint.py; the highest card_curve
-        `test_nonsyn_ig` among checkpoint-1000..5000) -> data/weights-best/<run>/, with select.json (the step and its
-        validation value). Needs the run's checkpoints, so it runs where the arm trained."""
+        """A scaling run's best-validation checkpoint (scripts/best_checkpoint.py; the highest card_curve
+        `test_nonsyn_ig` among its saved checkpoints) -> data/weights-best/<run>/, with select.json (the step and its
+        validation value): the figure's fine-tunes, and the bases that `init_select: best` fine-tunes start from.
+        Needs the run's checkpoints, so it runs where the arm trained."""
         wildcard_constraints:
-            run="|".join(sorted(set(TRELLIS_BEST) & set(TRELLIS_TRAINED))),
+            run="|".join(sorted(set(TRELLIS_BEST_WEIGHTS) & set(TRELLIS_TRAINED))),
         input:
             curve="trellis/data/runs/{run}/card_curve.jsonl",
             model="trellis/data/runs/{run}/model.safetensors",
@@ -448,7 +460,7 @@ rule trellis_card:
 rule trellis_best_card:
     """A scaling fine-tune's best-validation checkpoint carded on one draw: cards-best/<draw>/ (GPU slot)."""
     wildcard_constraints:
-        run="|".join(TRELLIS_BEST) or "^$",
+        run="|".join(TRELLIS_BEST_CARDS) or "^$",
     input:
         weights="trellis/data/weights-best/{run}/model.safetensors",
         eval=lambda wc: TRELLIS_EVAL[wc.draw],
@@ -493,14 +505,11 @@ rule trellis_pilot:
         [f"trellis/data/runs/{r}/card_curve.jsonl" for r, a in TRELLIS_ARMS.items() if a["exp"] == "P"],
 
 
-TRELLIS_LONG_FT = sorted(r for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and float(a["lambda"]) > 0)
-
-
 rule trellis_long_curve:
     """A long-budget fine-tune (exp L) carded at every saved checkpoint on core50 (heldout_curve.py, GPU slot): the
     best-validation rule is then applied within each budget from these rows and the run's card_curve.jsonl."""
     wildcard_constraints:
-        run="|".join(TRELLIS_LONG_FT) or "^$",
+        run="|".join(TRELLIS_LONG_CURVE) or "^$",
     input:
         model="trellis/data/runs/{run}/model.safetensors",
         eval=TRELLIS_EVAL.get("core50", []),
@@ -524,12 +533,13 @@ rule trellis_long_curve:
 
 
 rule trellis_long:
-    """The long-budget control (exp L; GPU host with trellis.train_exps: [L]): every L arm trained, every L
-    fine-tune carded along its run on core50 and its final weights exported (which also strips the checkpoints'
-    optimizer state)."""
+    """The long-budget sweep (exp L, the scaling figure; GPU host with trellis.train_exps: [L]): every L arm trained
+    and its final weights exported (which also strips the checkpoints' optimizer state), every L fine-tune carded at
+    its best-validation checkpoint on scaling.best_draws, and the `curve: true` ones at every checkpoint."""
     input:
-        [f"trellis/data/curves/core50/{r}.jsonl" for r in TRELLIS_LONG_FT],
-        [f"trellis/data/weights/{r}/model.safetensors" for r in TRELLIS_LONG_FT],
+        [f"trellis/data/curves/core50/{r}.jsonl" for r in TRELLIS_LONG_CURVE],
+        [f"trellis/data/cards-best/{d}/{r}.json" for r in TRELLIS_LONG_FT for d in TRELLIS_BEST_DRAWS],
+        [f"trellis/data/weights/{r}/model.safetensors" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L"],
         [f"trellis/data/runs/{r}/card_curve.jsonl" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L"],
 
 
