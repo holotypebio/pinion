@@ -2,17 +2,17 @@
 title: Next substitution modeling recovers protein fitness and enables evolutionary forecasting
 authors:
   - name: Rayan Chikhi
-    affiliations: [pegasus]
+    affiliations: [holotype]
   - name: Sanjay Srivatsan
-    affiliations: [pegasus]
+    affiliations: [holotype]
   - name: Trevor Bedford
-    affiliations: [pegasus]
+    affiliations: [holotype]
   - name: Zehui Li
-    affiliations: [pegasus]
+    affiliations: [holotype]
 affiliations:
-  - id: pegasus
-    name: Pegasus Research (names alphabetical for the moment)
-date: 2026-09-10
+  - id: holotype
+    name: Holotype, Seattle, WA, USA (names alphabetical for the moment)
+date: 2026-10-18
 links:
   - name: github.com
     url: https://github.com/pegasus-research/next-step-prediction
@@ -44,66 +44,61 @@ This success suggests that models trained on sequence variation recover informat
 However, correlation with an experimental phenotype does not establish that model scores are calibrated estimates of selective effects in natural populations.
 Connecting these scores to evolutionary forecasts requires both a population genetic interpretation and evaluation against substitutions that actually occur.
 
-Here, we develop a framework grounded in population genetics to learn from and predict evolutionary substitutions.
+Following DASM [@matsen2026separating] and antiGen [@specht2026forecasting] in learning from reconstructed evolutionary histories, we develop a framework grounded in population genetics for next-substitution prediction.
 We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
 This likelihood provides both a forecasting criterion and a training objective that can be combined with masked language modeling, without requiring experimental fitness labels.
 Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
 Applications to ribosomal protein S9 and rubisco demonstrate improved prediction of held-out substitutions and allow us to examine how genetic background shapes selective effects and evolutionary rates.
 
-# Results and discussion
+# Results
 
 ## Lattice protein synthetic data
 
-### Objective and generalization
-
-Our overall goal is to predict substitutions along evolutionary trajectories.
-We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the single-nucleotide neighbors of the parent sequence.
-We score the substitution that actually occurred using information gain over a uniform baseline and its rank quantile among the candidates.
-Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
-We evaluate each metric on the training sequences themselves (train), unseen clades from the training trees (held-out clade), independent trajectories on training landscapes (held-out trajectory) and entirely new ligands (held-out ligand), a progression of increasing distribution shift ([@fig:evaluation]).
-
-:::figure{#fig:evaluation component=eval-levels dataset=levels}
-**Four evaluation levels of increasing distribution shift.**
-Within a training landscape (defined by one ligand), *train* is the sequences the model saw, *held-out clade* is unseen branches of the same phylogenetic tree (shared recent ancestry) and *held-out trajectory* is an independent evolutionary walk on the same landscape with no shared ancestry.
-*Held-out ligand* moves to an entirely new landscape (a new ligand), the most out-of-distribution test.
-Simple and complex ligand families are evaluated separately within each level.
-:::
-
 ### Lattice protein corpus generation
 
-We use lattice proteins as a synthetic system in which sequence, structure and fitness are explicitly linked ([@fig:lattice]). 
-Each protein consists of 18 amino acids encoded by a 54-nucleotide DNA sequence and folds as a self-avoiding walk on a two-dimensional square lattice.
-Non-bonded residues at adjacent lattice positions interact through amino-acid-specific contact energies, scored using the Miyazawa–Jernigan contact potential [@miyazawa1985estimation], with additional contacts between the protein and a fixed ligand.
+We use lattice proteins [@lau1989lattice] to test whether models can recover fitness effects and predict evolutionary substitutions in a system with known fitness landscapes and evolutionary histories.
+Each protein consists of 18 amino acids encoded by a 54-nucleotide DNA sequence and folds as a self-avoiding walk on a two-dimensional square lattice ([@fig:lattice]).
+Non-bonded residues at adjacent lattice positions interact through amino-acid-specific contact energies [@miyazawa1985estimation].
 These energies determine the Boltzmann distribution over conformations, with the lowest-energy conformation defining the native fold.
-We define fitness as the equilibrium fraction of the protein in its native fold multiplied by the negative binding energy of that fold to the ligand [@bloom2004stability].
+We define fitness as the frequency of the protein in its native fold multiplied by the negative binding energy of that fold to the ligand [@bloom2004stability].
 High fitness thus requires both stable folding and favorable binding.
-We generate distinct fitness landscapes for 1,000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
-Within each landscape, substitutions can alter contacts and the preferred fold, making their fitness effects dependent on the surrounding sequence.
-
-We evolve these proteins at the DNA level under strong-selection weak-mutation (SSWM) dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears.
-At each step, we evaluate the fitness effects of all single-nucleotide mutations and sample the next substitution in proportion to its mutation rate and Kimura fixation probability [@kimura1962probability], which depends on its fitness effect and the effective population size. 
-Synonymous mutations are neutral and mutations introducing stop codons are lethal.
-Beneficial mutations are more likely to fix, although neutral and deleterious substitutions can also accumulate through drift. 
-We vary mutation spectra and effective population sizes among ligands and generate both independent evolutionary trajectories and branching phylogenies on each landscape.
-Recording every substitution gives us sequence corpora with known evolutionary histories and fitness effects, allowing us to evaluate prediction across shared ancestry, independent trajectories and distinct landscapes.
+<!--Within each landscape, substitutions can alter contacts and the preferred fold, making their fitness effects dependent on the surrounding sequence.-->
 
 :::figure{#fig:lattice component=lattice-schematic dataset=complex6_scurve panels=3 ligand=true}
 **Lattice proteins as a synthetic system with a known fitness landscape.**
 Each sequence folds as a self-avoiding walk on a two-dimensional square lattice.
 Residues are colored by class (hydrophobic, polar, charged) and interact through contacts between lattice-adjacent, non-bonded positions.
 Panels show representative conformations drawn from the Boltzmann ensemble at temperature $T$, with the target ligand (purple) held fixed.
-Fitness combines fold stability and ligand binding as $f = \mathrm{EQ} \times (-\mathrm{BE})$, where $\mathrm{EQ}$ is the equilibrium fraction of the ensemble in the native (lowest-energy) fold and $-\mathrm{BE}$ is the negative binding energy of that native fold to the ligand (higher is better).
-Every sequence thus has an exactly computable selective value against which model predictions can be scored.
-Here, fitness $f$ = 43.4 for this particular protein sequence against this particular ligand.
+Fitness combines fold stability and ligand binding as $f = \mathrm{EQ} \times (-\mathrm{BE})$, where $\mathrm{EQ}$ is the equilibrium fraction of the ensemble in the native (lowest-energy) fold and $-\mathrm{BE}$ is the negative binding energy of that native fold to the ligand.
+:::
+
+We evolve these proteins at the DNA level under origin–fixation dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears [@mccandlish2014modeling].
+At each step, we evaluate the fitness effects of all single-nucleotide mutations and sample the next substitution in proportion to its mutation rate and Kimura fixation probability [@kimura1962probability], which depends on its fitness effect and the effective population size. 
+Synonymous mutations are neutral and mutations introducing stop codons are lethal.
+We generate distinct fitness landscapes for 1,000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
+We vary mutation spectra and effective population sizes among ligands and generate both independent evolutionary trajectories and branching phylogenies on each landscape.
+<!--Recording every substitution gives us sequence corpora with known evolutionary histories and fitness effects, allowing us to evaluate prediction across shared ancestry, independent trajectories and distinct landscapes.-->
+
+### Objective and generalization
+
+Our overall goal is to predict substitutions along evolutionary trajectories.
+We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the single-nucleotide neighbors of the parent sequence.
+We score the substitution that actually occurred using information gain over a uniform baseline and recall hit rate of the fraction of observed substitutions in the model's top 10% of candidates.
+Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
+We evaluate each metric on the training sequences themselves, unseen clades from the training trees, independent trajectories on training landscapes and entirely new ligands, a progression of increasing distribution shift ([@fig:evaluation]).
+
+:::figure{#fig:evaluation component=eval-levels dataset=levels}
+**Lattice protein evaluation uses increasing levels of held out data.**
+Within a training landscape (defined by one ligand), *train* is the parent sequences and substitutions the model saw, *held-out clade* is unseen branches of the same phylogenetic tree, *held-out trajectory* is independent evolutionary walks on the same landscape, and *held-out ligand* uses branches and trajectories for an entirely new landscape.
 :::
 
 ### Population genetics and masked language modeling
 
 Traditional approaches in protein language models apply _masked language modeling_ (MLM) to predict masked amino acid residues given surrounding sequence context [@meier2021language].
-This objective predicts protein fitness as validated by deep mutational scanning assay data with typical Spearman rank correlations of ~0.5.
+Models trained with this objective predict mutational effects measured by deep mutational scanning, with  Spearman rank correlations of approximately 0.4 in the ProteinGym benchmark [@notin2023proteingym].
 Here, we describe the population genetic basis for this objective and demonstrate this approach on synthetic lattice protein data.
 
-We consider a population evolving on a constant fitness landscape under strong-selection weak-mutation, where substitutions occur one at a time.
+We consider a haploid population evolving on a constant fitness landscape in the weak mutation regime, where substitutions occur one at a time.
 The success of each mutation depends on its selective effect $s$ scaled by effective population size $N_e$ to yield $\gamma = 2 N_e s$.
 This gives
 $$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))},$$
@@ -116,9 +111,9 @@ where $f(a)$ is its fitness, $N_e$ is the haploid effective population size and 
 For large populations, $N_e^\star \approx N_e$ and we write $N_e$ in the following.
 This is a statistical energy function with inverse temperature $2 N_e$, where large populations concentrate on fitness peaks and small populations are more dispersed by drift.
 
-At a site $p$, we compare variant $v$ with reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus p}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
+At a site $i$, we compare variant $v$ with reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus i}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
 Detailed balance of the fixation chain, $P_{r \rightarrow v}(s) \,/\, P_{v \rightarrow r}(-s) = e^{2 N_e s}$, gives the equilibrium log-odds
-$$\log \frac{\pi(v \mid a_{\setminus p})}{\pi(r \mid a_{\setminus p})} = 2 N_e\,(f_v - f_r) = \gamma.$$
+$$\log \frac{\pi(v \mid a_{\setminus i})}{\pi(r \mid a_{\setminus i})} = 2 N_e\,(f_v - f_r) = \gamma.$$
 Thus equilibrium log-odds measures the scaled selection coefficient [@halpern1998evolutionary].
 Because the comparison holds the rest of the sequence fixed, it includes the effects of epistasis.
 
@@ -132,13 +127,13 @@ Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{
 $$\ell(m) = \log p_\theta(v \mid a_{\setminus i}) - \log p_\theta(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
 is proportional to the scaled selection coefficient of the residue change that $m$ induces.
 The standard MLM / pLM log-odds _is_ a selection coefficient.
-A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration [@guo2017calibration] and in practice $\ell$ it sits on the classifier's own logit scale and needs to be rescaled.
+A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration [@guo2017calibration] and in practice $\ell$ sits on the classifier's own logit scale and needs to be rescaled.
 
 :::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
 A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell$.
 :::
 
-The language model supplies the scaled selection coefficient and the Kimura fixation law turns it into a probability distribution over which mutation fixes next ([@fig:kappa_calibration_kimura_readout]).
+We convert model log-odds into fixation probabilities and normalize across candidate mutations ([@fig:kappa_calibration_kimura_readout]).
 We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates $\gamma(m) = \kappa\,\ell(m)$.
 Each candidate is then weighted by its fixation probability and these weights are normalized over the potential mutations,
 $$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
@@ -146,7 +141,7 @@ Beneficial mutations receive weights greater than 1, deleterious mutations recei
 Within this approximation, $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
 
 :::figure{#fig:kappa_calibration_kimura_readout src=figures/kappa_calibration_kimura_readout.svg}
-The readout maps the log-odds $\ell$ (arbitrary scale) to $\gamma = \kappa\,\ell$, applies the Kimura tilt $\phi(\gamma)$ and normalizes to a distribution over candidate substitutions.
+The readout maps the language model's log-odds $\ell$ with arbitrary scale to $\gamma = \kappa\,\ell$, applies the Kimura tilt $\phi(\gamma)$ and normalizes to a distribution over candidate substitutions.
 :::
 
 The stationary relationship described above motivates masked language modeling (MLM) as a first training objective.
@@ -159,72 +154,98 @@ This is the standard approach for protein language models to learn fitness of se
 
 However, closely related sequences share inherited residue patterns and densely sampled lineages give these patterns greater weight in the training loss.
 To reduce redundancy, protein language model training commonly clusters sequences by protein identity and samples representatives from the clusters [@meier2021language].
-We find that this thinning also improves fitness prediction in the lattice system when training solely with the MLM objective ([@fig:thinning]).
-Performance improves from the raw corpus and reaches a broad plateau between roughly 94% and 56% identity.
 Without thinning, phylogenetic happenstance in covariance across sites can masquerade as epistatic relationships.
+We find that this thinning also improves generalization of fitness prediction in the lattice system when training solely with the MLM objective ([@fig:thinning]).
+Notably, performance for held-out clades declines with thinning, while performance for held-out trajectories improves with modest thinning.
+Based on these results, we select thinning at 94% identity for our MLM model.
 
 :::figure{#fig:thinning component=metrics dataset=thinning}
-**Thinning the training corpus improves fitness prediction from masked language modeling.**
-Performance of models trained solely by masked language modeling ($\lambda = 0$) as a function of the protein-identity threshold used to thin the training corpus.
+**Thinning the training corpus improves generalization of fitness prediction from masked language modeling.**
+Performance of models trained solely by masked language modeling as a function of the protein-identity threshold used to thin the training corpus.
 The x-axis ranges from raw sequences without clustering to representatives clustered at 50% identity.
-Panels show information gain over a uniform baseline (nats; higher is better), the rank quantile of the observed substitution (lower is better) and the Spearman correlation between model log-odds and true selective effects of nonsynonymous mutations (higher is better).
-Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between the four evaluation groups and between results combining simple and complex ligands or showing each family separately.
+Panels show information gain over a uniform baseline, recall at 10% and Spearman correlation between model log-odds and true selective effects.
+Points show means over training seeds, with error bars giving $\pm 1$ sd.
+Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
 ### Next substitution modeling
 
 Thinning reduces redundancy, but does not ensure that the remaining sequences represent equilibrium.
 Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
-We instead train the model to predict the observed transitions between sequences.
+We instead train the model to predict the observed transitions between sequences ([@fig:substitutions_recover_gamma]).
 In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m$ producing its child.
-The entire parent protein remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
+The entire parent protein $a$ remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
 These wildtype-marginal scores are distinct from the masked conditionals used above.
 We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
+
+:::figure{#fig:substitutions_recover_gamma src=figures/substitutions_recover_gamma.svg}
+**Realized substitutions learn scaled selection coefficient.**
+Wildtype-marginal scores of potential 1-step mutations produce estimates of scaled selection coefficient $\gamma = \kappa \ell$.
+These $\gamma$ estimates values are then converted into fixation probabilities and normalized to score realized substitutions.
+:::
+
 The substitution cross-entropy loss is
 $$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m \mid x),$$
 averaged over observed transitions.
 Synonymous events remain in the loss, with their selective effects fixed at zero.
-Gradients pass through the fixation weights and their normalization into the protein model and the global calibration parameter $\kappa$.
-
+Gradients pass through the fixation weights and their normalization into the protein language model and the global calibration parameter $\kappa$.
 This objective fits the conditional probability of a substitution given its parent, so it does not require parent sequences to be sampled at equilibrium.
-Each unique transition contributes once, regardless of how many descendants inherit the resulting mutation.
 The supervision comes from observed sequence changes, without requiring fitness measurements as training labels.
 
+Nucleotide mutation rates are unequal and can vary across sequence backgrounds.
+DASM [@matsen2026separating] accounts for mutation bias using a fixed nucleotide mutation model fitted to out-of-frame antibody sequences, alongside a learned amino acid selection model.
+Similarly, we use a separate nucleotide encoder to predict a parent-specific spectrum of relative rates for the 12 directed nucleotide changes.
+These mutation weights multiply the fixation weights, so that the probability of the next substitution is proportional to $\mu_\psi(m \mid x) \cdot \phi(\gamma(m))$.
+We train both components jointly, using synonymous changes to anchor the mutation spectrum and nonsynonymous changes to learn selective effects through the protein model.
+
+### Co-training masked language and next substitution objectives
+
 We next test whether combining residue reconstruction and substitution prediction improves performance.
-Both objectives train the same protein model, with their relative weights controlled by $\lambda$,
+Both objectives train the same protein model, with their relative weights controlled by $\lambda$ so that
 $$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
 Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
 
-Using the full training corpus, we find that intermediate weights give higher information gain and lower rank quantiles than either objective alone across the held-out evaluation groups ([@fig:lambda]).
-Information gain generally peaks around $\lambda \approx 0.3$–$0.4$.
-Fitness Spearman shows a different pattern, reaching its highest values under pure substitution training.
-These results suggest that residue reconstruction adds useful constraints for substitution prediction, even though it does not maximize correlation with true selective effects.
+Using the full training corpus, we find clear evidence that training on substituion signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
+However, we find that intermediate $\lambda$ weights give higher information gain, higher recall hit rate and higher Spearman correlation than pure substitution modeling as well.
+Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
+We select $\lambda = 0.4$ to move forward with based on optimizing information gain in held-out clades.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
 **Co-training improves next-substitution prediction.**
 Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
 $\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
-The training corpus is un-thinned throughout.
-Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman, as in [@fig:thinning].
-Intermediate weights give the best next-substitution performance, while fitness Spearman is highest under pure substitution training.
+The training corpus is thinned at 94%.
+Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between evaluation groups and combined or separate ligand families.
+Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
-We then repeat the thinning experiment under co-training at $\lambda \approx 0.3$ ([@fig:interaction]).
+We then repeat the thinning experiment under co-training at $\lambda = 0.4$ ([@fig:interaction]).
 Here we thin the sequences used for MLM while retaining the full set of substitution training examples.
-Performance is much less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
-For held-out clades, nonsynonymous fitness Spearman is approximately 0.44 for simple ligands and 0.41 for complex ligands under co-training on the full corpus, compared with 0.26 and 0.14 for the best-thinned MLM.
+Performance is less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
+For held-out clades, nonsynonymous info gain is approximately 1.80 under co-training on the full corpus, compared with 1.0 for the best MLM, and similarly for held-out trajectories, nonsynonymous info gain is approximately 1.06 under co-training and 0.68 under MLM.
 
 :::figure{#fig:interaction component=metrics dataset=interaction}
 **Co-training reduces the dependence on corpus thinning.**
-Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda^\star \approx 0.3$.
+Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda = 0.4$.
 Only the MLM sequence corpus is thinned; the substitution training examples are retained in full.
-Under co-training, performance is less sensitive to the thinning threshold and is already high on the raw corpus.
-Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman.
+Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between the four evaluation groups.
+Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
+:::
+
+### Scaling with data and model size
+
+:::figure{#fig:scaling component=metrics dataset=scaling}
+**Scaling of model performance with training data and model size at fixed compute.**
+Held-out performance of the $\lambda = 0.4$ co-training runs as a function of the number of training ligands and model size measured as parameter count.
+Training ligands are nested subsets scaling from 50 to 950, where 950 ligands represents 3.1M distinct amino acid sequences and 10.2M realized DNA substitutions.
+Every training stage runs for the same number of steps at each ligand count, and each run is scored at its best-validation checkpoint.
+Held-out clades and trajectories are evaluated on the 50 ligands shared by every subset.
+Held-out ligands are evaluated on 50 ligands never seen during training.
+Panels show information gain over a uniform baseline and Spearman correlation to true fitness of nonsynonymous mutations.
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
+Controls switch between evaluation groups and between showing nonsynonymous or all substitutions.
 :::
 
 ## Empirical analyses
@@ -253,7 +274,7 @@ Across every arm the held-out median $\gamma$ stays negative (D, H, L) even wher
 **Ribosomal protein S9 substitution forecast.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
-(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa \ell$ for the available candidate pool (filled) versus realized fixations (blue).
 (D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
@@ -298,6 +319,10 @@ A **Model** toggle switches all five panels between the context-dependent full m
 
 _Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
 _Show that we're competitive with antiGen for this task._
+
+# Discussion
+
+TODO
 
 # Methods
 
