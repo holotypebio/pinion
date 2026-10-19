@@ -315,15 +315,189 @@ A **Model** toggle switches all five panels between the context-dependent full m
 (E) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null. Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
 :::
 
-### Predicting SARS-CoV-2 substitutions and comparison to other methods
+## Forecasting substitutions in rapidly evolving proteins
 
-_Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
-_Show that we're competitive with antiGen for this task._
+We next evaluate co-training on the antiGen benchmark of viral protein evolution [@specht2026forecasting].
+Our ensemble outperforms every evaluated external baseline in next-substitution recall across all four proteins at each of the three benchmark cutoffs.
+We then examine prediction of previously unseen substitutions and their subsequent occurrence in descendant lineages.
+
+### Benchmark and evaluation
+
+The benchmark comprises four viral surface proteins: RSV-A F, dengue virus type 2 E, influenza H3N2 HA, and SARS-CoV-2 spike.
+Each dataset contains a dated, mutation-annotated phylogeny in Nextstrain format [@hadfield2018nextstrain], partitioned into an earlier training window and a later test window.
+The temporal split tests prediction of evolution after the training window.
+
+We evaluate two complementary aspects of evolutionary forecasting: predicting the next substitution from an observed sequence and anticipating substitutions that subsequently recur within a descendant lineage.
+*Next-mutation recall* measures the fraction of observed substitutions ranked within the top fraction $q$ of candidates for their parent sequence, pooled across test examples.
+We report recall curves across $q$, with hit@10, hit@20, and hit@50 corresponding to $q = 0.1$, $0.2$, and $0.5$.
+*PSSM precision* evaluates longer-term prediction from a fixed lineage-root sequence.
+It measures the fraction of top-decile predictions observed in at least a specified number of sampled descendant sequences by a given date.
+We denote this precision by q10 and track it across successive sampling dates, using matched observation thresholds for all methods within each protein.
+Together, these metrics distinguish accurate ranking of immediate evolutionary changes from prediction of substitutions that accumulate in descendant populations.
+
+We also evaluate *de novo* substitutions, defined as position–residue pairs absent from the training data.
+This subset tests whether models can predict previously unseen changes rather than rely on the recurrence of substitutions already observed.
+We report de novo performance separately because strong prediction of recurrent substitutions need not imply generalization to unseen ones.
+
+To improve predictive performance, we ensemble ESM-C models trained with different substitution weights $\lambda$, combining models that place different emphasis on masked language modeling and substitution prediction.
+The ensemble averages their predicted substitution probabilities, reducing dependence on any single choice of $\lambda$.
+We evaluate how performance changes with the number of ensemble members using a bank of low-rank adapters ([@fig:antigen-scaling]); the main benchmark uses a fixed ensemble of four fully fine-tuned models.
+We compare this ensemble with antiGen's two-layer transformer, its gated hybrid, a four-layer transformer, ESM-2, BLOSUM62 [@henikoff1992amino], and a position-specific frequency prior (PSSM).
+The benchmark summary reports trained-model performance across three seeds, while the separate recall and precision curves show the single-seed evaluations specified in [@fig:antigen-fig2].
+
+### The co-trained ensemble outperforms all baselines in benchmark recall
+
+The fixed $\lambda$-ensemble outperforms every external baseline at hit@10, hit@20, and hit@50 across all four proteins: 12 of 12 protein–cutoff comparisons.
+At hit@10, gains over the strongest baseline range from 1.30 to 5.41 percentage points, using the same ensemble configuration for every protein.
+The comparison includes ESM-2, the transformers, the gated hybrid, BLOSUM62, the PSSM prior, and published antiGen reference values.
+
+The separate single-seed curves also show higher recall than the PSSM prior across all four proteins ([@fig:antigen-fig2]A).
+Partial recall AUCs over $q \in [0.1, 0.9]$ are $0.752$–$0.792$ for the ensemble and $0.630$–$0.780$ for the prior.
+These partial AUCs have a maximum of $0.8$ and a chance value of $0.4$, unlike the full-range AUCs in the reference paper.
+In this separate evaluation, the ensemble exceeds antiGen's transformer at hit@10 on RSV-A and SARS-CoV-2 but falls below it on dengue and influenza.
+
+The ensemble retains predictive power for de novo substitutions, achieving partial AUCs of $0.688$–$0.783$ against the prior's chance performance of $0.400$ ([@fig:antigen-fig2]B).
+It performs similarly to antiGen's transformer on dengue and influenza and better on RSV-A, with the largest advantage on SARS-CoV-2: $0.688$ versus $0.527$.
+The gated hybrid scores $0.326$ on this SARS-CoV-2 subset, below chance.
+The clearest separation among the learned models therefore occurs on previously unseen SARS-CoV-2 substitutions.
+
+:::figure{#fig:antigen-fig2 src=figures/antigen_fig2_style.svg}
+**Next-substitution recall and lineage-level precision measure different forecasting tasks.**
+Columns show the four proteins.
+(A) Recall of observed substitutions as a function of the candidate fraction $q$; the diagonal indicates chance.
+(B) Recall restricted to de novo position–residue pairs absent from the training data.
+(C) Precision among the top-decile predictions across successive sampling-date cutoffs, shown as cutoff-date indices.
+The observation threshold is 10 sampled sequences for RSV-A, dengue, and influenza, and 100 for SARS-CoV-2.
+Our curves show the $\lambda$-ensemble.
+The antiGen transformer uses the released influenza checkpoint and models retrained with the benchmark recipe for the other three proteins.
+The gated hybrid combines a transformer with BLOSUM62 and is retrained for all four proteins because no checkpoint is supplied.
+:::
+
+### The ensemble improves lineage-level precision
+
+The ensemble exceeds the PSSM prior in final lineage-level precision on all four proteins ([@fig:antigen-fig2]C), with the largest absolute gains on RSV-A ($0.1567$ versus $0.1286$) and influenza ($0.4229$ versus $0.3548$).
+It also exceeds antiGen's transformer on RSV-A, dengue, and influenza, while achieving similar precision on SARS-CoV-2 ($0.4475$ versus $0.4491$).
+These single-seed results extend the comparison from immediate substitutions to their subsequent occurrence in descendant lineages.
+
+### The preferred co-training weight varies across proteins
+
+Performance peaks near $\lambda = 0.26$ for RSV-A F, $0.43$ for dengue E, $0.59$ for influenza HA, and $0.27$ for SARS-CoV-2 spike ([@fig:antigen-lambda]).
+These optima do not follow a simple ordering by selective regime: spike favors a similarly low weight to the relatively conserved RSV-A F protein.
+Training failures are reported separately; four of the five failed RSV-A models occur at $\lambda > 0.6$.
+
+:::figure{#fig:antigen-lambda src=figures/antigen_lambda.svg}
+**The preferred co-training weight is protein-specific.**
+Each point is a rank-8 LoRA adapter [@hu2022lora] trained at one value of $\lambda$ on a frozen ESM-C backbone and evaluated without the mutation prior $\mu$.
+Squares show binned means among successfully trained models; failed models are counted below each axis.
+The performance peaks span $\lambda \approx 0.26$–$0.59$ across the four proteins.
+:::
+
+### Ensembling improves performance, while joint training has mixed effects
+
+Ensembling across $\lambda$ reduces dependence on a protein-specific choice of weight.
+In the low-rank adapter bank, performance improves rapidly up to approximately 5–10 ensemble members and then plateaus ([@fig:antigen-scaling]A–D).
+The best ensemble exceeds a full fine-tune at fixed $\lambda = 1.0$ on all four proteins, with 2.0M trainable parameters per adapter compared with 572M in the full fine-tune.
+
+Joint training improves performance on dengue by $0.028$ but reduces it on the other proteins by $0.008$–$0.015$ ([@fig:antigen-scaling]E–H).
+The evaluated joint model shares its ranking function across proteins; its protein-specific calibration parameters rescale scores without reordering candidates.
+The results therefore describe this shared model rather than multi-task learning in general.
+
+:::figure{#fig:antigen-scaling src=figures/antigen_scaling_multitask.svg}
+**Ensemble performance plateaus, while joint training has protein-dependent effects.**
+Top: performance of uniform ensembles of $K$ $\lambda$-specific LoRA adapters, compared with the corresponding no-$\mu$ ensemble, a single adapter, and a full fine-tune at $\lambda = 1.0$.
+The full fine-tune is evaluated over three seeds without $\mu$ and should be compared with the no-$\mu$ ensemble.
+Bottom: joint training on all four corpora compared with protein-specific training over the common range of $K$.
+Each panel has its own vertical scale.
+:::
 
 # Discussion
 
 TODO
 
+<!--
 # Methods
 
-TODO
+## Models, adaptation and training
+
+### The benchmark entry
+
+Our entry in the antiGen comparison is one pre-specified configuration: a uniform ensemble over four full fine-tunes of ESM-C 600M [@candido2026language] at $\lambda = 1, 0.9, 0.5, 0.25$, read out through $P(m) \propto \mu(m)\\,\phi(\kappa\ell(m))$.
+The configuration was fixed before scoring: choosing the best-performing configuration separately for each protein and metric would be selection on the test set, so the same four $\lambda$ values and the same uniform weighting are used throughout.
+We train three seeds per protein and ensemble *within* seed rather than pooling all twelve checkpoints, which keeps the ensemble the same size as the one being compared against and leaves three independent values per protein; reported numbers are means with $\pm 1$ s.d. over those three.
+The low-rank adapter bank described next is a separate, cheaper construction. It is what the $\lambda$-sweep and ensemble-size analyses are built from, and it reaches comparable accuracy at $0.33$% of the trainable parameters, but the headline benchmark entry is the full fine-tune ensemble, not the adapter bank.
+
+### $\lambda$-specific low-rank adapters
+
+The co-train weight $\lambda$ in $L = (1-\lambda)L_\mathrm{MLM} + \lambda L_\mathrm{subst}$ is a training-time constant, so a model trained at one $\lambda$ cannot be queried at another.
+Sweeping it naively means training one full model per value, which does not scale past a handful of points: the benchmark entry above is exactly that — four full fine-tunes at four hand-picked $\lambda$ — and that cost is why only four values were tried there.
+For the sweep and ensemble-size analyses we therefore train a bank of low-rank adapters [@hu2022lora] over a single frozen trunk instead.
+
+Each attention projection in every transformer block — \`attn.layernorm_qkv.1\` and \`attn.out_proj\`, 72 projections across the 36 blocks of ESM-C 600M — is wrapped as
+
+$$y = W_0 x + \tfrac{\alpha}{r} B A x,$$
+
+with $W_0$ frozen, $r = 8$, $\alpha = 16$, $A$ initialized $\mathcal{N}(0, 0.01^2)$ and $B$ initialized to zero.
+The zero initialization of $B$ makes each adapter exactly the pretrained layer at step 0, so any deviation from base ESM-C is learned rather than an initialization artifact.
+This gives 1,990,656 trainable parameters per head (2.0M, or 0.33% of the trunk), against 572M for a full fine-tune.
+
+One head is trained per $\lambda$ on a grid over $[0,1]$ — 100 values for RSV-A, 50 for the other three proteins — holding every other hyperparameter fixed: AdamW [@loshchilov2019decoupled] at $10^{-4}$ with constant schedule and 100 warmup steps, dropout 0.1, batch size 16, 6,000–7,000 steps, one seed per $\lambda$.
+Because $W_0$ is shared and frozen, the bank costs one trunk plus $K$ small $A/B$ pairs in storage.
+Inference cost is not shared, however: the adapters sit on all 36 blocks, so $K$ heads require $K$ full forward passes, not one forward with $K$ cheap residuals.
+
+Heads whose training loss barely moved are identified as collapses and reported separately rather than averaged into any $\lambda$ trend (see [@fig:antigen-lambda]); a head is called collapsed when its single-head accuracy falls more than eight median absolute deviations below the median over the bank.
+
+## Ensembling and multi-task training
+
+### Ensembling over $\lambda$
+
+For an ensemble of size $K$ we target the evenly spaced grid $\lambda_i = i/K$ for $i = 1 \dots K$ and, for each target, select the nearest trained head not yet used.
+The selection is therefore deterministic given $K$ and the trained grid, and we record whether the realized set matched the ideal grid exactly or by nearest-neighbour substitution.
+
+Heads are combined in probability space.
+Each head $k$ supplies a normalized distribution $P_k(m)$ over the candidate pool from its own readout, and the ensemble score is the uniform mean followed by the prior,
+
+$$S(m) = \mu(m)\,\frac{1}{K}\sum_{k=1}^{K} P_k(m).$$
+
+We do not learn ensemble weights; a uniform mean has no fitted parameters and so cannot overfit the evaluation.
+Note that because $\mu$ does not depend on $k$, applying it after the mean is algebraically identical to applying it within each head, $\mu \cdot \frac{1}{K}\sum_k P_k = \frac{1}{K}\sum_k \mu P_k$ — the two orderings differ only for a geometric mean or if each head were renormalized after reweighting, neither of which we do.
+
+### Multi-task training
+
+The multi-task arm trains one model on the union of all four substitution corpora (23,133 records), with records tagged by a group label mapped to a dense index in order of first appearance.
+The readout carries one $\kappa$ per group, so each protein gets its own calibration of log-odds to selection coefficient.
+
+This is a deliberately weak form of conditioning and bounds what the arm can show.
+The trunk itself is not group-conditioned, so the only per-protein capacity is $\kappa$ — and since $\gamma = \kappa \ell$ is a positive scalar multiple of $\ell$ applied uniformly across a record's candidates, $\kappa$ rescales the fixation weights without reordering them.
+A multi-task model therefore has no per-protein capacity in its *ranking*, which is what the recall metrics measure.
+Results from this arm should be read as a test of shared representation under a shared ranking, not of multi-task learning in general.
+
+## Scoring and evaluation
+
+### The mutation prior $\mu$
+
+The readout accepts an optional per-candidate weight entering as a log-space additive term before normalization,
+
+$$\log P(m) \propto \log \phi(\kappa \ell(m)) + \log \mu(m),$$
+
+so $\mu$ reweights candidates multiplicatively and is normalized jointly with the fixation term.
+
+For the antiGen comparison $\mu(m)$ is an empirical count prior: for a candidate changing position $p$ to residue $a$, $\mu = c[p, a] + 1$, where $c$ is a position-specific count matrix over the 20 standard residues plus gap and stop, and the $+1$ is add-one smoothing so unobserved candidates receive unit weight rather than zero.
+
+We do not use the count matrix shipped with the benchmark.
+It is tallied over an alignment whose composition is not recoverable from the released code, and a direct test shows its extra coverage is concentrated on the evaluation targets: of the candidate cells a train-split-only prior misses, the shipped prior still covers 12.4% of realized test substitutions against 0.1% of random candidates, a 91-fold difference that sample size cannot explain.
+We therefore rebuild the matrix from training data alone, tallying every train-split parent sequence together with the child sequences implied by its observed substitutions, and re-score every $\mu$-dependent number — including antiGen's own PSSM baseline — so that both sides of each comparison use the same prior.
+Two controls accompany this: a size-matched prior, formed by thinning the original counts to the train-only sequence total via a per-position multinomial draw, which holds provenance fixed while varying only sample size; and the no-$\mu$ column, which is unaffected by any of this and is reported throughout.
+
+### Evaluation protocol
+
+Recall hit@$k$ is count-weighted and pooled over the test split,
+
+$$\mathrm{hit}@k = \frac{\sum_r \text{realized substitutions of } r \text{ inside its top-}k\%}{\sum_r \text{realized substitutions of } r},$$
+
+where the top-$k\%$ threshold is computed per record from its own candidate pool, since the gap pattern of an aligned corpus makes that pool width record-specific.
+Candidates tied at the quantile boundary receive fractional credit equal to the expected share under random tie-breaking, which keeps the metric seed-free and avoids over-rewarding coarse-valued predictors such as BLOSUM62.
+Micro- and macro-averaging agree closely in practice (0.7978 against 0.7964 on RSV-A), so the count weighting is not driving the result.
+
+Evaluation uses the full test split for RSV-A (1,393 records) and dengue (1,685), and the first 1,500 records for influenza and SARS-CoV-2, matching the basis of the published cells for those two.
+All trained models are run for three seeds, reported as mean $\pm 1$ s.d.
+-->
