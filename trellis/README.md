@@ -46,7 +46,7 @@ source-data/                # VERSIONED
   derived.sha256            # content digests of the corpus, MLM streams and eval set
   upstream-oodval.sha256    # the 15 ood_val ligands' test shards (the scaling figure's extra held-out ligands)
   derived-oodval.sha256     # content digest of eval/oodval.npz
-  model.pin.yaml            # per-arm weights on S3
+  model.pin.yaml            # the published weights on S3 (`<run>` final, `best/<run>` best-validation)
   cards/{trained,core50}/   # committed report cards, one dir per eval draw: THE SEAM (no producing rule)
   cards-best/core50/        # the scaling fine-tunes' best-validation cards (the scaling figure; same seam)
   best-checkpoints.tsv      # their chosen steps and validation values (written by promote_cards.sh)
@@ -322,8 +322,14 @@ Then, on the laptop:
 ```
 rsync -a HOST:nsp/trellis/data/cards/ trellis/data/cards/ && bash trellis/scripts/promote_cards.sh
 # scaling: also rsync data/cards-best/ and data/weights-best/ (select.json) before promoting
-snakemake trellis_publish_weights     # after syncing trellis/data/weights/ back; needs AWS credentials
+source environment_pegasus.sh && snakemake trellis_publish_weights --config retrain=false   # after syncing weights back
 ```
+
+What is published (`s3://pegasus-model-weights/next-step-prediction/trellis/`, pinned in `model.pin.yaml`): the
+lattice arms' final checkpoints at `<run>/`, and the scaling figure's models, each exp-L fine-tune's best-validation
+checkpoint plus the base checkpoint it started from: 45 fine-tunes and 36 bases at `best/<run>/` (with `select.json`),
+and the 9 n = 950 bases (final checkpoints) at `<run>/`, about 3.9 GB. The 1× S sweep and the other L checkpoints
+stay local. `retrain=false` fetches and verifies them (rules `trellis_fetch_weights`, `trellis_fetch_best_weights`).
 
 ## Validation
 

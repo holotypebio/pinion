@@ -62,6 +62,17 @@ TRELLIS_LONG_CURVE = sorted(r for r in TRELLIS_LONG_FT if TRELLIS_ARMS[r].get("c
 TRELLIS_BEST_BASES = sorted({a["init"] for a in TRELLIS_ARMS.values() if a.get("init_select") == "best"})
 TRELLIS_BEST_CARDS = sorted(set(TRELLIS_BEST) | set(TRELLIS_LONG_FT)) if TRELLIS_BEST_DRAWS else []
 TRELLIS_BEST_WEIGHTS = sorted(set(TRELLIS_BEST_CARDS) | set(TRELLIS_BEST_BASES))
+TRELLIS_BEST_FETCHED = sorted(set(TRELLIS_BEST_WEIGHTS) - set(TRELLIS_TRAINED))
+# A fine-tune's base checkpoint: the final one (data/weights/) or, with `init_select: best`, the best-validation one.
+_trellis_init_dir = lambda a: "weights-best" if a.get("init_select") == "best" else "weights"  # noqa: E731
+# Published to S3 (rule trellis_publish_weights): the lattice arms' final checkpoints, and the scaling figure's models,
+# each exp-L fine-tune's best-validation checkpoint plus the base checkpoint it started from. The 1x S sweep and the
+# other L checkpoints stay local.
+_trellis_long_fts = [TRELLIS_ARMS[r] for r in TRELLIS_LONG_FT]
+TRELLIS_PUBLISH = sorted([r for r, a in TRELLIS_ARMS.items() if a["exp"] in ("A", "B", "C")] +
+                         [a["init"] for a in _trellis_long_fts if _trellis_init_dir(a) == "weights"])
+TRELLIS_PUBLISH_BEST = sorted(TRELLIS_LONG_FT +
+                              [a["init"] for a in _trellis_long_fts if _trellis_init_dir(a) == "weights-best"])
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
 TRELLIS_LIGANDS = f"trellis/{_TRELLIS_SWEEP['ligands']}"
@@ -295,8 +306,7 @@ def _trellis_data(a):
 def _trellis_overrides(wc):
     a = TRELLIS_ARMS[wc.run]
     corpus, mlm = _trellis_data(a)
-    wdir = "weights-best" if a.get("init_select") == "best" else "weights"   # the base's best-validation ckpt
-    init = f" model.init_from=data/{wdir}/{a['init']}" if a.get("init") else ""
+    init = f" model.init_from=data/{_trellis_init_dir(a)}/{a['init']}" if a.get("init") else ""
     o = (f"train.run_name={wc.run} train.seed={a['seed']} loss.lambda_subst={a['lambda']} "
          f"model.mu_head={a['mu_head']} data.mlm_data={mlm}{init}")
     if corpus != TRELLIS_CORPUS.removeprefix("trellis/"):
@@ -320,8 +330,7 @@ def _trellis_init(wc):
     """A fine-tune's MLM base weights: the final checkpoint, or with `init_select: best` its best-validation one
     (ancient: a re-exported base never re-triggers its fine-tunes)."""
     a = TRELLIS_ARMS[wc.run]
-    wdir = "weights-best" if a.get("init_select") == "best" else "weights"
-    return [ancient(f"trellis/data/{wdir}/{a['init']}/model.safetensors")] if a.get("init") else []
+    return [ancient(f"trellis/data/{_trellis_init_dir(a)}/{a['init']}/model.safetensors")] if a.get("init") else []
 
 
 if TRELLIS_TRAINED:
@@ -423,6 +432,34 @@ if TRELLIS_FETCHED:
               aws s3 cp {TRELLIS_AWS_FLAG} {params.prefix}/model.safetensors {output.weights}
               aws s3 cp {TRELLIS_AWS_FLAG} {params.prefix}/config.json {output.config}
               python scripts/verify_pin.py {params.pin} {wildcards.run} {output.weights}
+            ) > {log} 2>&1
+            """
+
+if TRELLIS_BEST_FETCHED:
+
+    rule trellis_fetch_best_weights:
+        """Download one run's pinned best-validation checkpoint (+ config.json, select.json) from S3 and verify the
+        sha (retrain=false, or a run outside trellis.train_exps). Weights already present are kept."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_BEST_FETCHED),
+        output:
+            weights="trellis/data/weights-best/{run}/model.safetensors",
+            config="trellis/data/weights-best/{run}/config.json",
+            select="trellis/data/weights-best/{run}/select.json",
+        params:
+            prefix=lambda wc: f"{TRELLIS['weights_s3']}/best/{wc.run}",
+            pin=TRELLIS["model_pin"],
+        log:
+            "logs/trellis/fetch_best_weights/{run}.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p "$(dirname {log})" "$(dirname {output.weights})"
+            (
+              for f in model.safetensors config.json select.json; do
+                aws s3 cp {TRELLIS_AWS_FLAG} {params.prefix}/$f "$(dirname {output.weights})/$f"
+              done
+              python scripts/verify_pin.py {params.pin} best/{wildcards.run} {output.weights}
             ) > {log} 2>&1
             """
 
@@ -544,21 +581,27 @@ rule trellis_long:
 
 
 rule trellis_publish_weights:
-    """Upload every arm's weights (+ config.json) to S3 and regenerate model.pin.yaml. Laptop (creds), after the
-    GPU outputs are synced back. Pilot arms (exp P) are not published."""
+    """Upload the published weights to S3 and regenerate model.pin.yaml: TRELLIS_PUBLISH from data/weights/ to
+    <s3>/<run>/, TRELLIS_PUBLISH_BEST from data/weights-best/ to <s3>/best/<run>/. Laptop (creds), after the GPU
+    outputs are synced back: `snakemake trellis_publish_weights --config retrain=false` (weights already present are
+    kept, so nothing is fetched or retrained). Weights S3 already holds are not re-uploaded."""
     input:
-        weights=[f"trellis/data/weights/{r}/model.safetensors" for r, a in TRELLIS_ARMS.items()
-                 if a["exp"] not in ("P", "L")],
+        weights=[f"trellis/data/weights/{r}/model.safetensors" for r in TRELLIS_PUBLISH],
+        best=[f"trellis/data/weights-best/{r}/model.safetensors" for r in TRELLIS_PUBLISH_BEST],
+        script="trellis/scripts/publish_weights.py",
     output:
         "trellis/data/weights/.published",
     params:
         s3=TRELLIS["weights_s3"], pin=TRELLIS["model_pin"],
+        runs=" ".join(TRELLIS_PUBLISH), best=" ".join(TRELLIS_PUBLISH_BEST),
     log:
         "logs/trellis/publish_weights.txt",
     shell:
         """
         set -euo pipefail
         mkdir -p logs/trellis
-        ( python trellis/scripts/publish_weights.py --weights trellis/data/weights --s3 {params.s3} \
-            --pin {params.pin} {TRELLIS_AWS_FLAG} && touch {output} ) 2>&1 | tee {log}
+        ( python {input.script} --weights trellis/data/weights --s3 {params.s3} --pin {params.pin} \
+            --runs {params.runs} {TRELLIS_AWS_FLAG} &&
+          python {input.script} --weights trellis/data/weights-best --s3 {params.s3}/best --prefix best \
+            --pin {params.pin} --runs {params.best} {TRELLIS_AWS_FLAG} && touch {output} ) 2>&1 | tee {log}
         """
