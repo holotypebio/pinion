@@ -1,13 +1,16 @@
-# Trellis analysis: lattice-protein (trellis-v2) next-substitution modeling — the three lattice figures
-# (#fig:thinning, #fig:lambda, #fig:interaction) through manifold's kind=small train-card path.
+# Trellis analysis: lattice-protein (trellis-v2) next-substitution modeling through manifold's kind=small
+# train-card path. The three lattice figures (#fig:thinning, #fig:lambda, #fig:interaction; exps A/B/C) and the
+# scaling figure (#fig:scaling; exp L).
 #
 # Data prep (CPU; trellis package + AWS creds for the fetch): fetch the pinned trellis-v2 upstream objects -> build
-# the 950-ligand mixed substitution corpus + the full / thinned MLM streams -> build the report-card eval set
-# (folded Δg + exact ceiling for the 100 eval ligands and every ood_test ligand). GPU host: per sweep arm, manifold
-# train-card (one epoch; a fine-tune arm starts from its MLM base arm's trunk) -> export the final checkpoint ->
-# score it (report_card.py). Cards are promoted by hand
-# (scripts/promote_cards.sh) into source-data/cards/<draw>/, the committed seam (no producing rule), from which the
-# laptop builds the figure data (Snakefile: metrics_data). See trellis/README.md.
+# the 950-ligand mixed substitution corpus + the full / thinned MLM streams -> build the report-card eval sets
+# (folded Δg + exact ceiling: `trained`, the 100 eval ligands + every ood_test ligand; `oodval`, every ood_val
+# ligand; `core50`, derived from both) -> the scaling sweep's training-ligand subsets. GPU host: per sweep arm,
+# manifold train-card (a fine-tune arm starts from its MLM base's trunk) -> export the final checkpoint -> card it
+# (report_card.py); a scaling arm also keeps its best-validation checkpoint (best_checkpoint.py), and a scaling
+# fine-tune is carded there. Cards are promoted by hand (scripts/promote_cards.sh) into source-data/cards/<draw>/ and
+# source-data/cards-best/<draw>/, the committed seam (no producing rule), from which the laptop builds the figure
+# data (Snakefile: metrics_data). See trellis/README.md.
 #
 # Included .smk files share one Python namespace, so every module-level name here carries a TRELLIS_ prefix.
 import os
@@ -31,48 +34,43 @@ with open(TRELLIS["sweep"]) as _fh:
     _TRELLIS_SWEEP = yaml.safe_load(_fh)
 TRELLIS_ARMS = {a["id"]: a for a in _TRELLIS_SWEEP["arms"]}
 # Fine-tune arms carry `init` (the MLM base they start from). retrain=true trains every arm (bases first); with
-# trellis.train_exps (e.g. [B, C] or [P, S]) only those experiments' arms train and every other arm takes the fetch
+# trellis.train_exps (e.g. [B, C] or [L]) only those experiments' arms train and every other arm takes the fetch
 # path (weights pinned on S3, or already copied onto the host: the fetch rule has no inputs, so they are kept);
 # retrain=false fetches every arm's weights.
 TRELLIS_TRAINED = sorted(r for r, a in TRELLIS_ARMS.items() if TRELLIS_RETRAIN and
                          (TRELLIS_TRAIN_EXPS is None or str(a["exp"]) in TRELLIS_TRAIN_EXPS))
 TRELLIS_FETCHED = sorted(set(TRELLIS_ARMS) - set(TRELLIS_TRAINED))
 # Eval draws: built ones (trellis_build_eval) and derived ones (a ligand subset of a built draw). An arm is carded
-# on its own `draws` (default: the built draws); pilot arms carry `draws: []`.
+# on its own `draws` (default: the built draws); scaling arms carry `draws: []` (they are carded at their best
+# checkpoint instead).
 TRELLIS_DRAWS = list(_TRELLIS_SWEEP["draws"])
 TRELLIS_DERIVED_DRAWS = dict(_TRELLIS_SWEEP.get("derived_draws") or {})
 TRELLIS_ALL_DRAWS = TRELLIS_DRAWS + list(TRELLIS_DERIVED_DRAWS)
 _trellis_arm_draws = lambda a: list(a.get("draws", TRELLIS_DRAWS))  # noqa: E731
-# Scaling (exp S, and the exp P learning-rate pilot): per-size trunk geometry + learning rate, and nested training-
-# ligand subsets (`n`) whose corpus / MLM stream are ligand filters of the full ones (rule trellis_scaling_data).
+# Scaling (exp L): per-size trunk geometry + learning rate, and nested training-ligand subsets (`n`) whose corpus /
+# MLM stream are ligand filters of the full ones (rule trellis_scaling_data).
 TRELLIS_SCALING = dict(_TRELLIS_SWEEP.get("scaling") or {})
 TRELLIS_SIZES = dict(TRELLIS_SCALING.get("sizes") or {})
 TRELLIS_SUBSETS = {int(n): f"trellis/{p}" for n, p in (TRELLIS_SCALING.get("ligand_sets") or {}).items()
                    if p != _TRELLIS_SWEEP["ligands"]}              # the full ligand list uses the full corpus
-# The scaling figure plots each exp-S fine-tune's best-validation checkpoint (small n overfits by the final step),
-# carded on scaling.best_draws into cards-best/<draw>/; its final-checkpoint cards stay in cards/<draw>/.
+# Each scaling fine-tune is carded at its best-validation checkpoint on scaling.best_draws (cards-best/<draw>/); with
+# `init_select: best` it starts from its base's best-validation checkpoint (data/weights-best/<base>).
 TRELLIS_BEST_DRAWS = list(TRELLIS_SCALING.get("best_draws") or [])
-TRELLIS_BEST = sorted(r for r, a in TRELLIS_ARMS.items() if TRELLIS_BEST_DRAWS and a["exp"] == "S"
-                      and float(a["lambda"]) == float(TRELLIS_SCALING["lambda"]))
-# The long-budget sweep (exp L, the figure since 2026-10-18): every fine-tune is carded at its best-validation
-# checkpoint like the S ones; with `init_select: best` a fine-tune starts from its base's best-validation checkpoint
-# (data/weights-best/<base>); arms with `curve: true` are also carded at every checkpoint (trellis_long_curve).
-TRELLIS_LONG_FT = sorted(r for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and float(a["lambda"]) > 0)
-TRELLIS_LONG_CURVE = sorted(r for r in TRELLIS_LONG_FT if TRELLIS_ARMS[r].get("curve"))
+TRELLIS_SCALING_FT = sorted(r for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and float(a["lambda"]) > 0)
 TRELLIS_BEST_BASES = sorted({a["init"] for a in TRELLIS_ARMS.values() if a.get("init_select") == "best"})
-TRELLIS_BEST_CARDS = sorted(set(TRELLIS_BEST) | set(TRELLIS_LONG_FT)) if TRELLIS_BEST_DRAWS else []
+TRELLIS_BEST_CARDS = TRELLIS_SCALING_FT if TRELLIS_BEST_DRAWS else []
 TRELLIS_BEST_WEIGHTS = sorted(set(TRELLIS_BEST_CARDS) | set(TRELLIS_BEST_BASES))
 TRELLIS_BEST_FETCHED = sorted(set(TRELLIS_BEST_WEIGHTS) - set(TRELLIS_TRAINED))
 # A fine-tune's base checkpoint: the final one (data/weights/) or, with `init_select: best`, the best-validation one.
 _trellis_init_dir = lambda a: "weights-best" if a.get("init_select") == "best" else "weights"  # noqa: E731
 # Published to S3 (rule trellis_publish_weights): the lattice arms' final checkpoints, and the scaling figure's models,
-# each exp-L fine-tune's best-validation checkpoint plus the base checkpoint it started from. The 1x S sweep and the
-# other L checkpoints stay local.
-_trellis_long_fts = [TRELLIS_ARMS[r] for r in TRELLIS_LONG_FT]
+# each scaling fine-tune's best-validation checkpoint plus the base checkpoint it started from. The other scaling
+# checkpoints stay local.
+_trellis_scaling_fts = [TRELLIS_ARMS[r] for r in TRELLIS_SCALING_FT]
 TRELLIS_PUBLISH = sorted([r for r, a in TRELLIS_ARMS.items() if a["exp"] in ("A", "B", "C")] +
-                         [a["init"] for a in _trellis_long_fts if _trellis_init_dir(a) == "weights"])
-TRELLIS_PUBLISH_BEST = sorted(TRELLIS_LONG_FT +
-                              [a["init"] for a in _trellis_long_fts if _trellis_init_dir(a) == "weights-best"])
+                         [a["init"] for a in _trellis_scaling_fts if _trellis_init_dir(a) == "weights"])
+TRELLIS_PUBLISH_BEST = sorted(TRELLIS_SCALING_FT +
+                              [a["init"] for a in _trellis_scaling_fts if _trellis_init_dir(a) == "weights-best"])
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
 TRELLIS_LIGANDS = f"trellis/{_TRELLIS_SWEEP['ligands']}"
@@ -313,13 +311,8 @@ def _trellis_overrides(wc):
         o += f" data.corpus={corpus}"
     if a.get("size"):                                           # scaling: trunk geometry + its learning rate
         z = TRELLIS_SIZES[a["size"]]
-        lr = a.get("lr", z.get("lr"))
-        if lr is None:
-            raise ValueError(f"{wc.run}: no learning rate for size {a['size']} (sweep.yaml scaling.sizes)")
         o += (f" model.d_model={z['d_model']} model.n_layers={z['n_layers']} model.n_heads={z['n_heads']}"
-              f" optim.lr={lr} optim.backbone_lr={lr}")
-        if z.get("batch_size"):                                 # same effective batch via gradient accumulation
-            o += f" train.batch_size={z['batch_size']} optim.grad_accum={z['grad_accum']}"
+              f" optim.lr={z['lr']} optim.backbone_lr={z['lr']}")
         o += f" {TRELLIS_SCALING.get('overrides', '')}".rstrip()
     if a.get("steps"):                                          # a longer budget; keep every 1,000-step checkpoint
         o += f" train.steps={a['steps']} train.save_limit={int(a['steps']) // 1000 + 2}"
@@ -336,9 +329,9 @@ def _trellis_init(wc):
 if TRELLIS_TRAINED:
 
     rule trellis_train:
-        """manifold train-card for one sweep arm (kind=small, one epoch) on one GPU slot. `--resources gpu=N` caps
-        concurrent arms; with_gpu.sh pins each to a single device (HF Trainer would otherwise DataParallel). A
-        fine-tune arm starts its trunk from its base's weights (model.init_from)."""
+        """manifold train-card for one sweep arm (kind=small; one epoch, or the arm's `steps`) on one GPU slot.
+        `--resources gpu=N` caps concurrent arms; with_gpu.sh pins each to a single device (HF Trainer would otherwise
+        DataParallel). A fine-tune arm starts its trunk from its base's weights (model.init_from)."""
         wildcard_constraints:
             run="|".join(TRELLIS_TRAINED),
         input:
@@ -366,8 +359,8 @@ if TRELLIS_TRAINED:
             """
 
     rule trellis_weights:
-        """The model is the FINAL checkpoint (fixed compute): export it to data/weights/<run>/. Intermediate
-        checkpoints' weights are kept (optimizer / scheduler state dropped) for along-run curves."""
+        """Export the final checkpoint to data/weights/<run>/ (the model for the lattice arms). Intermediate
+        checkpoints' weights are kept (optimizer / scheduler state dropped) for trellis_best_weights."""
         wildcard_constraints:
             run="|".join(TRELLIS_TRAINED),
         input:
@@ -519,65 +512,21 @@ rule trellis_best_card:
 
 
 rule trellis_cards:
-    """The sweep: every arm's card on each of its draws. GPU host, e.g. on 8 GPUs with 2 arms each:
-    `NGPU=8 GPU_SLOTS=2 snakemake trellis_cards --resources gpu=16 -j 16`."""
+    """The lattice sweep: every arm's card on each of its draws (A/B/C; scaling arms carry none). GPU host, e.g. on
+    8 GPUs with 2 arms each: `NGPU=8 GPU_SLOTS=2 snakemake trellis_cards --resources gpu=16 -j 16`."""
     input:
         [f"trellis/data/cards/{d}/{r}.json" for r, a in TRELLIS_ARMS.items() for d in _trellis_arm_draws(a)],
 
 
 rule trellis_scaling:
-    """The scaling sweep (exp S): every scaling arm's card on each of its draws, and every fine-tune's
-    best-validation card on scaling.best_draws (GPU host, with trellis.train_exps: [P, S] so only these arms
-    train)."""
+    """The scaling sweep (exp L; GPU host with trellis.train_exps: [L]): every scaling arm trained and its final
+    weights exported (which also strips the checkpoints' optimizer state), and every scaling fine-tune carded at its
+    best-validation checkpoint on scaling.best_draws. With retrain=false only the best cards, from the pinned
+    best-validation weights."""
     input:
-        [f"trellis/data/cards/{d}/{r}.json" for r, a in TRELLIS_ARMS.items() if a["exp"] == "S"
-         for d in _trellis_arm_draws(a)],
-        [f"trellis/data/cards-best/{d}/{r}.json" for r in TRELLIS_BEST for d in TRELLIS_BEST_DRAWS],
-
-
-rule trellis_pilot:
-    """The scaling learning-rate pilot (exp P): train each pilot arm and keep its along-run validation curve; no
-    card, no published weights. The scaling sweep's per-size lr is chosen from these curves (sweep.yaml)."""
-    input:
-        [f"trellis/data/runs/{r}/card_curve.jsonl" for r, a in TRELLIS_ARMS.items() if a["exp"] == "P"],
-
-
-rule trellis_long_curve:
-    """A long-budget fine-tune (exp L) carded at every saved checkpoint on core50 (heldout_curve.py, GPU slot): the
-    best-validation rule is then applied within each budget from these rows and the run's card_curve.jsonl."""
-    wildcard_constraints:
-        run="|".join(TRELLIS_LONG_CURVE) or "^$",
-    input:
-        model="trellis/data/runs/{run}/model.safetensors",
-        eval=TRELLIS_EVAL.get("core50", []),
-        script="trellis/scripts/heldout_curve.py",
-        lib="trellis/scripts/card.py",
-    output:
-        "trellis/data/curves/core50/{run}.jsonl",
-    params:
-        rundir="trellis/data/runs/{run}",
-    resources:
-        gpu=1,
-    log:
-        "logs/trellis/long_curve/{run}.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p "$(dirname {log})"
-        {TRELLIS_GPU} {TRELLIS_MANIFOLD_PY} {input.script} --runs {params.rundir} --eval {input.eval} \
-            --every 1000 --out {output} > {log} 2>&1
-        """
-
-
-rule trellis_long:
-    """The long-budget sweep (exp L, the scaling figure; GPU host with trellis.train_exps: [L]): every L arm trained
-    and its final weights exported (which also strips the checkpoints' optimizer state), every L fine-tune carded at
-    its best-validation checkpoint on scaling.best_draws, and the `curve: true` ones at every checkpoint."""
-    input:
-        [f"trellis/data/curves/core50/{r}.jsonl" for r in TRELLIS_LONG_CURVE],
-        [f"trellis/data/cards-best/{d}/{r}.json" for r in TRELLIS_LONG_FT for d in TRELLIS_BEST_DRAWS],
-        [f"trellis/data/weights/{r}/model.safetensors" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L"],
-        [f"trellis/data/runs/{r}/card_curve.jsonl" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L"],
+        [f"trellis/data/cards-best/{d}/{r}.json" for r in TRELLIS_SCALING_FT for d in TRELLIS_BEST_DRAWS],
+        [f"trellis/data/{f}" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and r in TRELLIS_TRAINED
+         for f in (f"weights/{r}/model.safetensors", f"runs/{r}/card_curve.jsonl")],
 
 
 rule trellis_publish_weights:

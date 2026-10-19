@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nested, family-balanced training-ligand subsets for the scaling sweep (sweep.yaml exp S).
+"""Nested, family-balanced training-ligand subsets for the scaling sweep (sweep.yaml exp L).
 
 Usage (repo root; the lists are committed — this script records, and reproduces, how they were drawn):
     python3 trellis/scripts/scaling_ligands.py --manifest <trellis-v2>/parameters.json \

@@ -1,9 +1,9 @@
 # Build the manuscript's figure data.
 #
-# The lattice figures (viz/metrics: thinning, lambda, interaction) come from the trellis/ analysis: manifold
-# trains each sweep arm on a GPU host and trellis/scripts/report_card.py scores it; the committed cards
-# (trellis/source-data/cards/trained/) are the seam this workflow distills into the render-ready JSON the
-# viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
+# The lattice figures and the scaling figure (viz/metrics: thinning, lambda, interaction, scaling) come from the
+# trellis/ analysis: manifold trains each sweep arm on a GPU host and trellis/scripts/report_card.py scores it; the
+# committed cards (trellis/source-data/cards/trained/, and cards-best/core50/ for the scaling figure) are the seam
+# this workflow distills into the render-ready JSON the viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
 # Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`) and are wired in via
@@ -13,9 +13,7 @@ import glob
 
 configfile: "config.yaml"
 
-# The scaling figure joins once its cards are promoted (the builder skips a figure without cards).
-FIGURES = ["thinning", "lambda", "interaction"] + (
-    ["scaling"] if glob.glob("trellis/source-data/cards-best/core50/sc-*.json") else [])
+FIGURES = ["thinning", "lambda", "interaction", "scaling"]
 
 
 include: "s9/s9.smk"

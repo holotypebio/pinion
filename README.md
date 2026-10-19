@@ -23,9 +23,10 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
   S9 primary recipe applied unchanged to one rbcL phylogeny. Same layout and reproducibility tiers as `s9/`;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
-- [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ and
-  interaction figures. An 88-arm sweep trained with manifold `train-card`; the committed report cards
-  (`trellis/source-data/cards/trained/`) are what the figures are built from.
+- [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ,
+  interaction and scaling figures. A 108-arm lattice sweep and a 90-arm scaling sweep trained with manifold
+  `train-card`; the committed report cards (`trellis/source-data/cards/trained/`, `cards-best/core50/`) are what the
+  figures are built from.
 
 Analysis-agnostic helpers shared by the analyses (pin verification, checkpoint selection, the narrow MLM
 corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build_substitutions.py`) live in
