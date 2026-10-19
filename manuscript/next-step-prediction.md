@@ -50,7 +50,7 @@ This likelihood provides both a forecasting criterion and a training objective t
 Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
 Applications to ribosomal protein S9 and rubisco demonstrate improved prediction of held-out substitutions and allow us to examine how genetic background shapes selective effects and evolutionary rates.
 
-# Results and discussion
+# Results
 
 ## Lattice protein synthetic data
 
@@ -172,55 +172,66 @@ Controls switch between showing combined, simple or complex ligands, and between
 
 Thinning reduces redundancy, but does not ensure that the remaining sequences represent equilibrium.
 Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
-We instead train the model to predict the observed transitions between sequences.
+We instead train the model to predict the observed transitions between sequences ([@fig:substitutions_recover_gamma]).
 In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m$ producing its child.
-The entire parent protein remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
+The entire parent protein $a$ remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
 These wildtype-marginal scores are distinct from the masked conditionals used above.
 We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
+
+:::figure{#fig:substitutions_recover_gamma src=figures/substitutions_recover_gamma.svg}
+**Realized substitutions learn scaled selection coefficient.**
+Wildtype-marginal scores of potential 1-step mutations produce estimates of scaled selection coefficient $\gamma = \kappa \ell$.
+These $\gamma$ estimates values are then converted into fixation probabilities and normalized to score realized substitutions.
+:::
+
 The substitution cross-entropy loss is
 $$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m \mid x),$$
 averaged over observed transitions.
 Synonymous events remain in the loss, with their selective effects fixed at zero.
-Gradients pass through the fixation weights and their normalization into the protein model and the global calibration parameter $\kappa$.
-
+Gradients pass through the fixation weights and their normalization into the protein language model and the global calibration parameter $\kappa$.
 This objective fits the conditional probability of a substitution given its parent, so it does not require parent sequences to be sampled at equilibrium.
-Each unique transition contributes once, regardless of how many descendants inherit the resulting mutation.
 The supervision comes from observed sequence changes, without requiring fitness measurements as training labels.
 
+Nucleotide mutation rates are unequal and can vary across sequence backgrounds.
+DASM [@matsen2026separating] accounts for mutation bias using a fixed nucleotide mutation model fitted to out-of-frame antibody sequences, alongside a learned amino acid selection model.
+Similarly, we use a separate nucleotide encoder to predict a parent-specific spectrum of relative rates for the 12 directed nucleotide changes.
+These mutation weights multiply the fixation weights, so that the probability of the next substitution is proportional to $\mu_\psi(m \mid x) \cdot \phi(\gamma(m))$.
+We train both components jointly, using synonymous changes to anchor the mutation spectrum and nonsynonymous changes to learn selective effects through the protein model.
+
+### Co-training masked language and next substitution objectives
+
 We next test whether combining residue reconstruction and substitution prediction improves performance.
-Both objectives train the same protein model, with their relative weights controlled by $\lambda$,
+Both objectives train the same protein model, with their relative weights controlled by $\lambda$ so that
 $$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
 Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
 
-Using the full training corpus, we find that intermediate weights give higher information gain and lower rank quantiles than either objective alone across the held-out evaluation groups ([@fig:lambda]).
-Information gain generally peaks around $\lambda \approx 0.3$–$0.4$.
-Fitness Spearman shows a different pattern, reaching its highest values under pure substitution training.
-These results suggest that residue reconstruction adds useful constraints for substitution prediction, even though it does not maximize correlation with true selective effects.
+Using the full training corpus, we find clear evidence that training on substituion signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
+However, we find that intermediate $\lambda$ weights give higher information gain, higher recall hit rate and higher Spearman correlation than pure substitution modeling as well.
+Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
+We select $\lambda = 0.4$ to move forward with based on optimizing information gain in held-out clades.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
 **Co-training improves next-substitution prediction.**
 Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
 $\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
-The training corpus is un-thinned throughout.
-Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman, as in [@fig:thinning].
-Intermediate weights give the best next-substitution performance, while fitness Spearman is highest under pure substitution training.
+The training corpus is thinned at 94%.
+Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between evaluation groups and combined or separate ligand families.
+Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
-We then repeat the thinning experiment under co-training at $\lambda \approx 0.3$ ([@fig:interaction]).
+We then repeat the thinning experiment under co-training at $\lambda = 0.4$ ([@fig:interaction]).
 Here we thin the sequences used for MLM while retaining the full set of substitution training examples.
-Performance is much less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
-For held-out clades, nonsynonymous fitness Spearman is approximately 0.44 for simple ligands and 0.41 for complex ligands under co-training on the full corpus, compared with 0.26 and 0.14 for the best-thinned MLM.
+Performance is less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
+For held-out clades, nonsynonymous info gain is approximately 1.80 under co-training on the full corpus, compared with 1.0 for the best MLM, and similarly for held-out trajectories, nonsynonymous info gain is approximately 1.06 under co-training and 0.68 under MLM.
 
 :::figure{#fig:interaction component=metrics dataset=interaction}
 **Co-training reduces the dependence on corpus thinning.**
-Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda^\star \approx 0.3$.
+Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda = 0.4$.
 Only the MLM sequence corpus is thinned; the substitution training examples are retained in full.
-Under co-training, performance is less sensitive to the thinning threshold and is already high on the raw corpus.
-Panels show information gain over a uniform baseline, the rank quantile of the observed substitution and nonsynonymous fitness Spearman.
+Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between the four evaluation groups.
+Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
 ## Empirical analyses
@@ -249,7 +260,7 @@ Across every arm the held-out median $\gamma$ stays negative (D, H, L) even wher
 **Ribosomal protein S9 substitution forecast.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Candidate-capture curve: fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal.
-(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa\ell$ for the available candidate pool (filled) versus realized fixations (blue).
+(C) Distribution of fitness effects over the scaled selective coefficient $\gamma = \kappa \ell$ for the available candidate pool (filled) versus realized fixations (blue).
 (D) Fixation propensity (fixed/available) versus the Kimura fixation probability $\phi(\gamma)$; dotted lines mark the drift barrier $|\gamma|=1$.
 :::
 
@@ -294,6 +305,10 @@ A **Model** toggle switches all five panels between the context-dependent full m
 
 _Show that co-train on SARS-CoV-2 spike gives strong performance and pop gen make sense._
 _Show that we're competitive with antiGen for this task._
+
+# Discussion
+
+TODO
 
 # Methods
 
