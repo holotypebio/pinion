@@ -1,9 +1,10 @@
 # Build the manuscript's figure data.
 #
-# The lattice figures and the scaling figure (viz/metrics: thinning, lambda, interaction, scaling) come from the
-# trellis/ analysis: manifold trains each sweep arm on a GPU host and trellis/scripts/report_card.py scores it; the
-# committed cards (trellis/source-data/cards/trained/, and cards-best/core50/ for the scaling figure) are the seam
-# this workflow distills into the render-ready JSON the viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
+# The lattice figures, the scaling figure and the climb figure (viz/metrics: thinning, lambda, interaction,
+# scaling, climb) come from the trellis/ analysis: manifold trains each sweep arm on a GPU host and
+# trellis/scripts/report_card.py scores it; the committed cards (trellis/source-data/cards/trained/, and
+# cards-best/core50/ for the scaling figure) and the climb summary (trellis/source-data/climb-summary.json) are the
+# seam this workflow distills into the render-ready JSON the viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
 # Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`) and are wired in via
@@ -13,7 +14,7 @@ import glob
 
 configfile: "config.yaml"
 
-FIGURES = ["thinning", "lambda", "interaction", "scaling"]
+FIGURES = ["thinning", "lambda", "interaction", "scaling", "climb"]
 
 
 include: "s9/s9.smk"
@@ -29,18 +30,20 @@ rule all:
 
 
 rule metrics_data:
-    """Distill the trellis lattice cards into viz/metrics/data/<figure>.json (+ the component's meta.json)."""
+    """Distill the trellis lattice cards and the climb summary into viz/metrics/data/<figure>.json (+ the
+    component's meta.json)."""
     input:
         script="scripts/build_metrics_data.py",
         palette="scripts/palette.py",
         sweep="trellis/source-data/sweep.yaml",
         cards=glob.glob("trellis/source-data/cards/*/*.json") + glob.glob("trellis/source-data/cards-best/*/*.json"),
+        climb="trellis/source-data/climb-summary.json",
     output:
         expand("viz/metrics/data/{fig}.json", fig=FIGURES),
         "viz/metrics/meta.json",
     shell:
         ("python scripts/build_metrics_data.py --cards-root trellis/source-data/cards"
-         " --best-root trellis/source-data/cards-best --sweep {input.sweep}")
+         " --best-root trellis/source-data/cards-best --sweep {input.sweep} --climb {input.climb}")
 
 
 rule s9:

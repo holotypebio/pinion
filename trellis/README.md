@@ -1,7 +1,8 @@
 # Trellis: lattice-protein next-substitution analysis
 
-The data behind the manuscript's three lattice figures (`#fig:thinning`, `#fig:lambda`, `#fig:interaction`) and its
-scaling figure (`#fig:scaling`). Amino-acid trunks are trained on the trellis-v2 lattice-protein corpus with
+The data behind the manuscript's three lattice figures (`#fig:thinning`, `#fig:lambda`, `#fig:interaction`), its
+scaling figure (`#fig:scaling`) and its climb figure (`#fig:climb`, the λ\* model followed along lineages as they climb
+to a fitness peak). Amino-acid trunks are trained on the trellis-v2 lattice-protein corpus with
 [`manifold`](https://github.com/pegasus-research/manifold) `train-card` (`model.kind: small`, branch `trellis-small`)
 in two stages. First, MLM bases are trained from scratch by masked-language modeling on a thinned or raw MLM stream.
 Then each base is fine-tuned with the combined objective `L = (1-λ)·L_MLM + λ·L_subst` (next-substitution prediction),
@@ -13,7 +14,8 @@ set. All are reported per evaluation level and ligand family.
 
 The design, recipe, data handling and scorer are a port of the lattice analysis in the companion research repo
 `contour` (Experiments A/B/C, 2026-09), checked against it (*Validation*). How the analysis got here is recorded in
-`notes/2026-10-17-trellis-lattice-port.md` and `notes/2026-10-19-trellis-scaling-experiments.md`.
+`notes/2026-10-17-trellis-lattice-port.md`, `notes/2026-10-19-trellis-scaling-experiments.md` and
+`notes/2026-10-19-trellis-fitness-climb.md`.
 
 ## Layout
 
@@ -31,6 +33,9 @@ scripts/
   with_gpu.sh               # run a job pinned to a free GPU slot                (train and card rules)
   best_checkpoint.py        # a scaling run's best-validation checkpoint          (rule trellis_best_weights)
   card.py, report_card.py   # the report card for a manifold checkpoint          (rules trellis_card, _best_card)
+  build_climb_set.py        # the climb eval set: keyframes along lineages        (rule trellis_build_climb)
+  climb_score.py            # a model on the climb set, per candidate             (rule trellis_climb_score)
+  climb_summary.py          # truth vs model per arm and step                    (rule trellis_climb_summary)
   adopt_prepared.sh         # mark copied-in prepared data up to date on a GPU host
   promote_cards.sh          # GPU-host cards -> source-data/cards*/ (the seam; by hand)
   publish_weights.py        # weights -> S3 + model.pin.yaml                     (rule trellis_publish_weights)
@@ -196,6 +201,115 @@ seeds 0–2. Oracle nonsyn info gain (the exact next-substitution distribution):
   keep improving after info gain peaks, so at small n the Spearman shown is the info-gain-selected checkpoint's, not
   Spearman's own best (the checkpoint-agreement diagnostic is in the scaling note).
 
+## The climb figure (`climb` in sweep.yaml)
+
+How do the model's fitness predictions track the truth as a lineage climbs from a random sequence to a fitness peak
+and then stays there? Every trellis-v2 lineage starts from a random sense sequence (fitness ≥ 0) and takes 100
+single-nucleotide substitutions; most of the climb is done within 30–50. Step t is the t-th substitution: the walk's
+frame index, or a tree branch's depth below the root. No training: `climb.models` (the λ\* = 0.4 id94 fine-tunes of
+the λ figure, 3 seeds) are scored on a new eval set (`rule trellis_build_climb` → `eval/climb.npz`).
+
+- **Arms, balanced.** Each of the 50 held-out ligands (35 ood_test + 15 ood_val) is matched by one training ligand of
+  the same family and Ne (a seeded draw from all 950), so every arm has 25 simple + 25 complex ligands and the same
+  Ne histogram (the true γ scales with Ne, and the model cannot see Ne). Per ligand and step, `per_step` (8)
+  lineages:
+  - *held-out clade*: the tree's held-out-clade branches at depth t, up to 8 (thin over the first steps: clades are
+    subtrees);
+  - *held-out trajectory*: 8 held-out walks of each matched training ligand;
+  - *held-out ligand*: 8 walks of each held-out ligand.
+
+  A row is a keyframe: the lineage's sequence before step t, with all 162 of its single-nucleotide neighbors folded.
+- **Expected over the next substitution.** γ and information gain describe the step's nonsynonymous substitution.
+  Each keyframe contributes its exact next-substitution distribution P (the law the lineages were simulated under),
+  not only the substitution its lineage took, which on the plateau is synonymous ~75% of the time.
+  - A keyframe x weighs w(x) = P(the next substitution is nonsynonymous | x).
+  - The mean is Σ_x Σ_y P(y | x)·v(y) / Σ_x w(x), over the step's keyframes x and their nonsynonymous candidates y.
+  - The median is the weighted median of those (x, y) values, with weights P(y | x).
+
+  This is the quantity the realized nonsynonymous substitutions estimate, without the noise of which substitution
+  happened. A lineage whose step was synonymous still counts, through its keyframe.
+  - **Noise:** on the plateau, the step-to-step jitter of the information-gain lines falls from 0.11–0.15 nats
+    (realized substitutions of the same keyframes) to 0.02–0.03. Jitter is the sd around a 5-step moving average,
+    steps 41–98, of the 3-seed lines.
+  - **Weights:** they are even. On the plateau they are worth ~260 of the 400 keyframes per step on walks (~240 of
+    ~360 on held-out clade), against a median of ~80–90 realized nonsynonymous substitutions.
+  - **Not all mutations:** each candidate is weighted by its chance of fixing next, so this is not the mean over all
+    possible mutations, whose deleterious tail never fixes.
+- **Truth** (the figure's *oracle* line), from every candidate folded:
+  - a candidate's fixation relative to a neutral change, r = Ne·P_fix(Δg), under the v2 law (haploid; neutral
+    dN/dS is 1);
+  - the **φ-equivalent γ**, the γ with φ(γ) = γ/(1 − e^{−γ}) = r. This equals 2·Ne·Δg under weak selection and
+    saturates near Ne for strong beneficial steps, as fixation does;
+  - the **expected dN/dS** ω(x) = Σ_NS q·r / Σ_NS q;
+  - the **oracle's information gain**: the exact distribution, renormalized over the nonsynonymous pool.
+- **Model:** γ = κ·ℓ with each seed's κ from its committed trained-draw card, μ from its own μ head;
+  ω(x) = Σ_NS μ·φ(γ) / Σ_NS μ. Information gain is as the card's `info_gain_ns`, for every nonsynonymous candidate
+  (`climb_score.py`). Its expected information gain is the oracle's minus the KL divergence of its nonsynonymous
+  distribution from the exact one, so the gap between the lines is that KL.
+- **Per arm and step** (`climb_summary.py`), the mean or median of:
+  - γ of the step's nonsynonymous substitutions (expected, as above);
+  - ω(x) over the step's keyframes;
+  - the information gain of the step's nonsynonymous substitutions (expected).
+
+  Model values are the mean ± sd over seeds. The summary also records the keyframes and ligands per step and the
+  expected 2·Ne·Δg. It adds two checks on the realized substitutions:
+  - the empirical synonymous-clock dN/dS;
+  - `ig_realized`: the mean information gain of the step's `n_ns` realized nonsynonymous substitutions (oracle and
+    model), which the expected lines should match within sampling noise.
+
+  The figure shows one arm at a time and draws a step when at least `min_ligands` ligands contribute.
+- **Cost:** on 60 CPU cores at ~7.5 core-s per keyframe (the fold cache is resumable), the 112,129 keyframes take
+  ~4 h to fold and assemble (3 min with the folds cached). Scoring then takes ~3 min per model on 20 CPU threads.
+
+### Climb results
+
+Means over each step range of the per-step values; model values are the mean of 3 seeds (seed sd: median 0.08 for
+γ, 0.004 for dN/dS, 0.03 nats for information gain). Held-out clades start at step 5, and steps 5–7 (fewer than 25
+ligands) are not drawn. Differences between arms below are ± 1 s.e., clustered by matched ligand pair.
+
+| arm | steps | γ oracle | γ model | dN/dS oracle | dN/dS model | IG oracle | IG model |
+|---|---|---|---|---|---|---|---|
+| held-out clade | 8–10 | 24.9 | 3.3 | 4.32 | 1.35 | 2.04 | 1.04 |
+| | 11–30 | 17.1 | 3.1 | 1.53 | 0.72 | 2.44 | 1.43 |
+| | 31–100 | 4.7 | 0.4 | 0.17 | 0.15 | 2.72 | 1.91 |
+| held-out trajectory | 1–10 | 22.8 | 1.9 | 5.96 | 1.58 | 1.75 | 0.52 |
+| | 11–30 | 16.8 | 1.6 | 1.57 | 0.71 | 2.45 | 1.05 |
+| | 31–100 | 4.4 | −0.4 | 0.16 | 0.19 | 2.77 | 1.43 |
+| held-out ligand | 1–10 | 23.0 | 1.7 | 6.02 | 1.57 | 1.71 | 0.45 |
+| | 11–30 | 17.6 | 1.7 | 1.72 | 0.80 | 2.42 | 0.98 |
+| | 31–100 | 4.7 | −0.4 | 0.17 | 0.22 | 2.70 | 1.25 |
+
+- **Balance.** Every arm has 25 simple + 25 complex ligands with the same Ne values (mean 30.1). The walk arms have
+  400 keyframes per step. Held-out clade has up to 8 per ligand: 103–400 per drawn step, median 353.
+- **γ.** The oracle's γ of nonsynonymous substitutions falls from ~23–25 to ~4.5 on the plateau. The model's is
+  compressed throughout: 1.6–3.3 through step 30 and about 0 (−0.4 to 0.4) on the plateau.
+- **Expected dN/dS.** The oracle's falls from ~6 to ~0.16 and crosses 1 at steps 23–25. The model's starts at ~1.6,
+  crosses 1 at steps 15–16, and levels off slightly high on walks (0.19–0.22).
+- **Information gain.**
+  - On walks, the oracle rises from ~1.7 nats to a peak of 2.8–2.9 at steps 42–48, then eases to 2.6–2.7 by step
+    100. The model rises from ~0.5 to 1.25–1.45 on the plateau.
+  - The gap (the mean KL from the exact distribution) is 1.2–1.5 nats on walks.
+  - Held-out clades are closest, with a gap of 0.8–1.0. From step 11 their gap is 0.4–0.5 nats below held-out
+    trajectory's (± 0.05), on the same training ligands, while the oracle doesn't differ (−0.05 to 0.00, ± 0.04–0.06).
+- **Unseen landscapes.**
+  - Held-out ligands cost the model information gain against held-out trajectory: 0.07–0.08 nats through step 30
+    (± 0.04), and 0.18 ± 0.05 on the plateau.
+  - Part of that is the landscapes themselves: the oracle's is 0.03–0.07 nats lower there (± 0.03–0.10).
+  - So the gap grows by 0.03–0.04 nats through step 30 (± 0.02–0.03).
+  - On the plateau it grows by 0.12 ± 0.07 here, but by 0.00 ± 0.06 with up to ~40 more walks per ligand (the
+    superseded top-up, in the notes). Eight walks per ligand don't resolve it (*Checks*).
+- **Checks.**
+  - On the same keyframes, the realized nonsynonymous substitutions' mean information gain (`ig_realized`) matches
+    the expected lines within sampling noise. Per step range it agrees to within 0.021 nats for the oracle and 0.027
+    for the model, except held-out clade's thin first steps (8–10), at 0.055.
+  - Walks add ~0.024 nats of s.e. to an arm's plateau mean at 8 per ligand, against 0.035–0.078 from the 50
+    ligands; the s.e. above include both.
+  - Held-out ligand's 8 walks per ligand are an atypical draw. From sequences alone, their plateau nonsynonymous
+    share is 0.261, against 0.268 over all 1,000 walks per ligand.
+  - The empirical synonymous-clock dN/dS matches its own expectation. Because it pools fixations, it weights each
+    sequence by 1/(ω(x) + S/N), where S/N is the ratio of synonymous to nonsynonymous mutational opportunity. It
+    therefore runs below the mean expected dN/dS early in the climb (held-out trajectory, steps 1–10: 4.0 vs 6.0).
+
 ## Published weights
 
 `s3://pegasus-model-weights/next-step-prediction/trellis/` holds what the figures plot, pinned in `model.pin.yaml`
@@ -213,7 +327,7 @@ The other scaling checkpoints are not published. `retrain=false` fetches the pin
 **Laptop (figure data from the committed cards):**
 
 ```
-snakemake            # viz/metrics/data/{thinning,lambda,interaction,scaling}.json + viz/metrics/meta.json
+snakemake            # viz/metrics/data/{thinning,lambda,interaction,scaling,climb}.json + viz/metrics/meta.json
 ```
 
 **Data prep (CPU).** Needs `trellis-protein` at `ca3c480` (+ numba, zstandard), AWS credentials, and roughly 1.5 h
@@ -256,6 +370,16 @@ source environment_pegasus.sh && snakemake trellis_publish_weights --config retr
 ```
 
 From the pinned weights instead of training: `snakemake trellis_cards trellis_scaling --config retrain=false`.
+
+**The climb figure (CPU host).** It needs the upstream mirror (the fetch rules only verify objects already present)
+and the three `climb.models` weights (pinned on S3; pre-placed copies, `model.safetensors` + `config.json`, are kept).
+The host overlay sets `trellis.{prep_python, manifold_python, cores}` and, to share folds across checkouts,
+`trellis.climb_folds`:
+
+```
+AWS_CLI=false snakemake trellis_climb -j 60 --config retrain=false --configfile config.yaml <host overlay>
+cp trellis/data/climb/summary.json trellis/source-data/climb-summary.json    # on the laptop: promote the seam
+```
 
 ## Validation
 

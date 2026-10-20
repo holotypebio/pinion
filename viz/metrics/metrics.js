@@ -6,19 +6,25 @@
 // A family toggle shows one ligand family at a time (combined (default) / simple / complex); a
 // subset toggle shows the subset metrics (info gain, recall) over nonsynonymous fixations (scored
 // within the nonsynonymous candidate pool) or over all fixations, as the S9 / rubisco panels do.
-// When the data name a `default_arm` (the scaling figure, whose series are model sizes), the
-// evaluation arm is a toggle instead (held-out clade / trajectory / ligand).
+// When the data name a `default_arm` (the scaling figure, whose series are model sizes; the climb
+// figure, oracle vs model), the evaluation arm is a toggle instead (held-out clade / trajectory /
+// ligand).
 //
 // The x-axis is generic: `data.x.kind === "ordinal"` (the thinning levels) uses a point scale over
 // `data.x.order`; `"linear"` (the λ frontier) and `"log"` (the scaling figure's training-ligand
 // counts) use a numeric scale over each record's `x`, ticked at the sampled values.
+// A dense x (`data.x.dense`: the climb figure's 100 steps) draws each series as a line with a ±sd band
+// instead of a dot and an error bar per x. A metric may set `scale: "log"` (a log y-axis) and `rule: y` (a
+// dotted reference line, kept in view). The second toggle (`subsets`) is generic: the climb figure uses it
+// for the statistic (mean / median).
 //
 // data = {
 //   figure, title, subtitle,
 //   x: { kind:"ordinal"|"linear"|"log", label, order?:[levelKey...], labels?:{levelKey->tick},
-//        d?:{levelKey->hamming}, marker? },   // order/labels/d: ordinal only. marker: a chosen x value (the base
-//                                             // level; λ*) drawn as a dashed vertical rule
-//   metrics: [{ key, label, dir:"up"|"down", ceiling:bool, subsets:bool }],
+//        d?:{levelKey->hamming}, marker?, dense?, unit? },   // order/labels/d: ordinal only. marker: a chosen x
+//                                             // value (the base level; λ*) drawn as a dashed vertical rule.
+//                                             // dense: line + band per series; unit: the tooltip's x prefix
+//   metrics: [{ key, label, dir:"up"|"down"|null, ceiling:bool, subsets:bool, scale?:"log", rule?:number }],
 //   subsets?: ["nonsyn","all"], default_subset?,
 //   families: ["all","simple","complex"], default_family, arms:[...], default_arm?,   // default_arm: arm toggle
 //   series: [{ key, arm?, model?, label, group?, color }],   // hue = training objective, shade = arm (builder-chosen);
@@ -59,6 +65,7 @@ export function render(container, data, opts = {}) {
 
     const kind = data.x.kind ?? "ordinal";
     const ordinal = kind === "ordinal";
+    const dense = data.x.dense === true;                   // many x values: a line + band per series
     const series = data.series;
     const x = (d) => (ordinal ? d.level : d.x);
     // A numeric x ticks at the sampled values themselves (the λ grid 0, 0.2, …, 1; the ligand counts) when few.
@@ -101,13 +108,30 @@ export function render(container, data, opts = {}) {
     }
 
     // y-axis scaled to the plotted points (mean ± sd), NOT the oracle ceiling — so the curve fills the panel.
+    // A reference rule stays in view; a log axis pads multiplicatively over positive values.
+    const logY = (metric) => metric.scale === "log";
+    const bandLo = (metric) => (d) => (logY(metric) ? Math.max(d.mean - d.sd, d.mean / 1.5) : d.mean - d.sd);
     function yDomain(metric) {
         const recs = data.records.filter((r) => shown(r, metric.key));
-        const lo = d3.min(recs, (r) => r.mean - r.sd);
-        const hi = d3.max(recs, (r) => r.mean + r.sd);
+        let lo = d3.min(recs, bandLo(metric)), hi = d3.max(recs, (r) => r.mean + r.sd);
         if (lo == null || hi == null) return undefined;
+        if (metric.rule != null) [lo, hi] = [Math.min(lo, metric.rule), Math.max(hi, metric.rule)];
+        if (logY(metric)) return [lo / 1.15, hi * 1.15];
         const pad = (hi - lo || 1) * 0.08;
         return [lo - pad, hi + pad];
+    }
+    // Log axes tick (and grid) at 1-2-5 per decade inside the domain. Plot's log axis drops labels whose mantissa
+    // exceeds a density threshold (d3's log tickFormat), so log panels draw an explicit axis that labels each tick.
+    function logTicks(dom) {
+        if (!dom) return undefined;
+        const out = [];
+        for (let e = Math.floor(Math.log10(dom[0])); e <= Math.ceil(Math.log10(dom[1])); e++) {
+            for (const m of [1, 2, 5]) {
+                const v = +(m * 10 ** e).toPrecision(3);
+                if (v >= dom[0] && v <= dom[1]) out.push(v);
+            }
+        }
+        return out.length >= 2 ? out : undefined;
     }
 
     function panel(metric, width) {
@@ -121,6 +145,10 @@ export function render(container, data, opts = {}) {
             marks.push(Plot.ruleX([data.x.marker], { stroke: GRAY.ink, strokeOpacity: 0.5, strokeWidth: 1,
                                                      strokeDasharray: "4,3" }));
         }
+        if (metric.rule != null) {                             // a reference line (γ = 0; dN/dS = 1), behind the data
+            marks.push(Plot.ruleY([metric.rule], { stroke: GRAY.ink, strokeOpacity: 0.45, strokeWidth: 1,
+                                                   strokeDasharray: "2,3" }));
+        }
         // Draw the oracle ceiling (model-independent: one per arm, in its first series' color; with the arm toggle,
         // the current arm's in neutral gray) only when it falls within the point-scaled view (off-scale by default).
         if (metric.ceiling) {
@@ -133,6 +161,14 @@ export function render(container, data, opts = {}) {
         }
         for (const s of series) {
             const recs = recordsFor(metric.key, s);
+            if (dense) {                                       // a line with a ±sd band (no band for sd 0)
+                marks.push(
+                    Plot.areaY(recs, { x, y1: bandLo(metric), y2: (d) => d.mean + d.sd, fill: s.color,
+                                       fillOpacity: 0.2, curve: "linear" }),
+                    Plot.line(recs, { x, y: "mean", stroke: s.color, strokeWidth: 1.5, curve: "linear" }),
+                );
+                continue;
+            }
             marks.push(
                 Plot.ruleX(recs, { x, y1: (d) => d.mean - d.sd, y2: (d) => d.mean + d.sd,
                                    stroke: s.color, strokeOpacity: 0.55, strokeWidth: 1 }),
@@ -145,11 +181,15 @@ export function render(container, data, opts = {}) {
         marks.push(Plot.tip(tipRecs, Plot.pointer({
             x, y: "mean",
             title: (d) => `${seriesName(seriesOf(d))}\n` +
-                `${ordinal ? (data.x.labels[d.level] ?? d.level) : d.x}\n` +
+                `${ordinal ? (data.x.labels[d.level] ?? d.level) : (data.x.unit ? `${data.x.unit} ${d.x}` : d.x)}\n` +
                 `${metric.label}${d.subset ? ` (${SUBSET_LABEL[d.subset] ?? d.subset})` : ""} ` +
-                `${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`,
+                (d.n_seeds > 1 ? `${d.mean.toFixed(3)} ± ${d.sd.toFixed(3)}\nn = ${d.n_seeds} seeds`
+                               : `${d.mean.toFixed(3)}`),
         })));
         const arrow = metric.dir === "down" ? "  (↓ better)" : metric.dir === "up" ? "  (↑ better)" : "";
+        const yTicks = logY(metric) ? logTicks(dom) : undefined;
+        if (yTicks) marks.push(Plot.axisY(yTicks, { label: metric.label + arrow, labelAnchor: "center",
+                                                    labelArrow: "none", text: (d) => d3.format("~g")(d) }));
         const el = Plot.plot({
             style: { fontSize: axisFont, background: "transparent" },
             width,
@@ -160,7 +200,7 @@ export function render(container, data, opts = {}) {
             marginRight: 12,
             x: xOptions(),
             y: { label: metric.label + arrow, labelAnchor: "center", labelArrow: "none", grid: true,
-                 domain: dom },
+                 domain: dom, ...(logY(metric) ? { type: "log", ticks: yTicks } : {}) },
             marks,
         });
         // Let hover tips spill past the panel edges instead of being clipped by the <svg> box, and raise
@@ -266,8 +306,22 @@ export function render(container, data, opts = {}) {
         return [...root.querySelectorAll("svg")].map((svg) => ({
             dot: [...svg.querySelectorAll('g[aria-label="dot"] circle')],
             line: [...svg.querySelectorAll('g[aria-label="line"] path')],
+            area: [...svg.querySelectorAll('g[aria-label="area"] path')],
             rule: [...svg.querySelectorAll('g[aria-label="rule"] line')],
         }));
+    }
+
+    // Glide a path old -> new only when both have the same number of commands (an arm switch can change
+    // the number of x values; interpolating mismatched paths would scramble them).
+    const nCommands = (d) => (d ?? "").replace(/[^A-Za-z]/g, "").length;
+    function glidePaths(olds, news) {
+        if (olds.length !== news.length) return;
+        news.forEach((el, j) => {
+            const to = el.getAttribute("d");
+            if (nCommands(olds[j]) !== nCommands(to)) return;
+            el.setAttribute("d", olds[j]);
+            d3.select(el).transition().duration(TRANSITION_MS).attr("d", to);
+        });
     }
 
     function animatedRedraw() {
@@ -275,6 +329,7 @@ export function render(container, data, opts = {}) {
         const before = snapshotMarks().map((p) => ({
             dot: p.dot.map((c) => c.getAttribute("cy")),
             line: p.line.map((el) => el.getAttribute("d")),
+            area: p.area.map((el) => el.getAttribute("d")),
             rule: p.rule.map((el) => [el.getAttribute("y1"), el.getAttribute("y2")]),
         }));
         draw(width);
@@ -285,7 +340,10 @@ export function render(container, data, opts = {}) {
                 const to = c.getAttribute("cy"); c.setAttribute("cy", b.dot[j]);
                 d3.select(c).transition().duration(TRANSITION_MS).attr("cy", to);
             });
-            if (b.line.length === p.line.length) p.line.forEach((el, j) => {
+            if (dense) {
+                glidePaths(b.line, p.line);
+                glidePaths(b.area, p.area);
+            } else if (b.line.length === p.line.length) p.line.forEach((el, j) => {
                 const to = el.getAttribute("d"); el.setAttribute("d", b.line[j]);
                 d3.select(el).transition().duration(TRANSITION_MS).attr("d", to);
             });

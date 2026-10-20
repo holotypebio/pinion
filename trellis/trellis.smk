@@ -71,6 +71,13 @@ TRELLIS_PUBLISH = sorted([r for r, a in TRELLIS_ARMS.items() if a["exp"] in ("A"
                          [a["init"] for a in _trellis_scaling_fts if _trellis_init_dir(a) == "weights"])
 TRELLIS_PUBLISH_BEST = sorted(TRELLIS_SCALING_FT +
                               [a["init"] for a in _trellis_scaling_fts if _trellis_init_dir(a) == "weights-best"])
+# The climb figure (sweep.yaml `climb`; no training): `climb.models` scored per candidate along lineages. The fold
+# cache is a host-overlay key (trellis.climb_folds) so every checkout on a host shares one.
+TRELLIS_CLIMB = dict(_TRELLIS_SWEEP.get("climb") or {})
+TRELLIS_CLIMB_MODELS = list(TRELLIS_CLIMB.get("models") or [])
+TRELLIS_CLIMB_EVAL = "trellis/data/eval/climb.npz"
+TRELLIS_CLIMB_PIN = "trellis/source-data/derived-climb.sha256"
+TRELLIS_CLIMB_FOLDS = TRELLIS.get("climb_folds", "trellis/data/eval/folds-climb")
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
 TRELLIS_LIGANDS = f"trellis/{_TRELLIS_SWEEP['ligands']}"
@@ -527,6 +534,93 @@ rule trellis_scaling:
         [f"trellis/data/cards-best/{d}/{r}.json" for r in TRELLIS_SCALING_FT for d in TRELLIS_BEST_DRAWS],
         [f"trellis/data/{f}" for r, a in TRELLIS_ARMS.items() if a["exp"] == "L" and r in TRELLIS_TRAINED
          for f in (f"weights/{r}/model.safetensors", f"runs/{r}/card_curve.jsonl")],
+
+
+# ---- the climb figure: the model along lineages, step by step (CPU) ---------------------------------------
+
+if TRELLIS_CLIMB:
+
+    rule trellis_build_climb:
+        """The climb eval set (scripts/build_climb_set.py; prep env, CPU, ~4 h on 60 cores from scratch, minutes
+        with the folds cached): each held-out ligand matched by a training ligand of the same family and Ne,
+        `climb.per_step` rows per ligand and step on every arm (held-out clade branches, held-out walks,
+        held-out-ligand walks), every candidate folded. Content-pinned in source-data/derived-climb.sha256 (a param:
+        recorded on the first build, then verified)."""
+        input:
+            stamp=rules.trellis_fetch_upstream.output.stamp,
+            oodval=rules.trellis_fetch_oodval.output.stamp,
+            script="trellis/scripts/build_climb_set.py",
+            lib="trellis/scripts/lattice.py",
+        output:
+            TRELLIS_CLIMB_EVAL,
+        params:
+            per_step=TRELLIS_CLIMB.get("per_step", 8),
+            seed=TRELLIS_CLIMB.get("seed", 0),
+            splits=",".join(TRELLIS_CLIMB.get("heldout_splits", ["ood_test", "ood_val"])),
+            folds=TRELLIS_CLIMB_FOLDS,
+            pin=TRELLIS_CLIMB_PIN,
+        threads: TRELLIS_CORES
+        log:
+            "logs/trellis/build_climb.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/trellis
+            ( nice -n 10 {TRELLIS_PREP_PY} {input.script} --upstream {TRELLIS_UPSTREAM} --out {output} \
+                --folds {params.folds} --heldout-splits {params.splits} --per-step {params.per_step} \
+                --seed {params.seed} --cores {threads} && \
+              {TRELLIS_PREP_PY} trellis/scripts/pin_derived.py {params.pin} trellis/data eval/climb.npz ) 2>&1 | tee {log}
+            """
+
+    rule trellis_climb_score:
+        """One model scored on the climb set per keyframe and candidate (scripts/climb_score.py; manifold env, on
+        CPU: one forward per keyframe), with its own κ from its committed trained-draw card."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_CLIMB_MODELS),
+        input:
+            weights="trellis/data/weights/{run}/model.safetensors",
+            card="trellis/source-data/cards/trained/{run}.json",
+            eval=TRELLIS_CLIMB_EVAL,
+            script="trellis/scripts/climb_score.py",
+            lib="trellis/scripts/card.py",
+        output:
+            "trellis/data/climb/scores/{run}.npz",
+        threads: max(1, TRELLIS_CORES // 3)
+        log:
+            "logs/trellis/climb_score/{run}.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p "$(dirname {log})"
+            CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS={threads} {TRELLIS_MANIFOLD_PY} {input.script} \
+                --ckpt "$(dirname {input.weights})" --card {input.card} --eval {input.eval} --out {output} \
+                --device cpu --threads {threads} > {log} 2>&1
+            """
+
+    rule trellis_climb_summary:
+        """Per arm and step: truth vs model (mean and median over lineages, γ and information gain over each
+        lineage's next substitution; the model's mean ± sd over seeds) and the step's counts
+        (scripts/climb_summary.py). Promoted by hand to source-data/climb-summary.json, the seam."""
+        input:
+            eval=TRELLIS_CLIMB_EVAL,
+            scores=[f"trellis/data/climb/scores/{r}.npz" for r in TRELLIS_CLIMB_MODELS],
+            script="trellis/scripts/climb_summary.py",
+        output:
+            "trellis/data/climb/summary.json",
+        log:
+            "logs/trellis/climb_summary.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/trellis
+            {TRELLIS_PREP_PY} {input.script} --eval {input.eval} --scores {input.scores} --out {output} 2>&1 | tee {log}
+            """
+
+    rule trellis_climb:
+        """The climb figure's host target (CPU only). Run with `--config retrain=false`, so the scored models'
+        weights take the fetch path (pinned on S3, or already on the host)."""
+        input:
+            "trellis/data/climb/summary.json",
 
 
 rule trellis_publish_weights:

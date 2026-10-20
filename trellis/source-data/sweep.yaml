@@ -18,6 +18,8 @@
 #                   held-out rows); a fine-tune with `init_select: best` starts from its base's best-validation
 #                   checkpoint (the n = 950 fine-tunes start from the final base). The scaling figure.
 #
+# climb (no training): the λ* fine-tunes scored per keyframe along lineages (trellis_climb; the climb figure).
+#
 # base_level: the A level with the best held-out-trajectory nonsyn Spearman. interaction_lambda: 0.4, chosen over the
 # pre-set rule's 0.2 (within seed sd) for its clear held-out-clade gain. Seeds 0-2 (5 at raw / 83 / 89 for A); a
 # fine-tune's seed is its base's. λ = 0 arms train no μ head (mu_head: global, flat and untrained) and are carded
@@ -57,6 +59,12 @@ scaling:
     m1:  {d_model: 128, n_layers: 4, n_heads: 2, params: 0.85M, lr: 0.005656854249492381}
     m5:  {d_model: 256, n_layers: 6, n_heads: 4, params: 4.9M, lr: 0.0028284271247461905}
     m26: {d_model: 512, n_layers: 8, n_heads: 8, params: 26M, lr: 0.0007071067811865476}
+climb:                                        # the climb figure: the model along lineages, step by step
+  models: [ft-id94-lam-0p4-s0, ft-id94-lam-0p4-s1, ft-id94-lam-0p4-s2]   # the λ* fine-tunes of the λ figure
+  per_step: 8                                 # rows per ligand and step, every arm (scripts/build_climb_set.py)
+  heldout_splits: [ood_test, ood_val]         # each held-out ligand matched by a training ligand (family, Ne)
+  seed: 0
+  min_ligands: 25                             # the figure draws a step when at least this many ligands contribute
 
 arms:
   - {id: mlm-full-s0, exp: A, level: full, lambda: 0.0, mu_head: global, seed: 0}
