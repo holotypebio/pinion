@@ -248,6 +248,20 @@ Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between evaluation groups and between showing nonsynonymous or all substitutions.
 :::
 
+### Modeling adaptive trajectories
+
+:::figure{#fig:climb component=metrics dataset=climb arm=trajectory subset=mean}
+**Fitness predictions along lineages climbing to a fitness peak.**
+Each lattice protein lineage starts from a random sequence and evolves to bind to a fixed ligand.
+Each trajectory is 100 single-nucleotide substitutions and the fitness peak is generally reached within 30 to 50 substitutions.
+At each step, we summarize substitutions that occurred, including scaled selection coefficient $\gamma$ of nonsynonymous substitutions (left), expected dN/dS based on distribution of selective effects (middle), and  nonsynonymous information gain of the next substitution (right).
+Black lines show an oracle that knows the exact folded fitness landscape, the mutation spectrum and the fixation law.
+Blue lines show the $\lambda = 0.4$ co-trained model from above (4.9M parameters, MLM corpus thinned at 94% identity), with bands giving $\pm 1$ s.d. over three training seeds.
+Each step pools 8 lineages per ligand over 50 ligands per evaluation group.
+For $\gamma$ and information gain, we weight the full model distribution by known exact nonsynonymous proportion at each transition to calculate the expected value.
+Controls switch between evaluation groups and between the mean and median over lineages.
+:::
+
 ## Empirical analyses
 
 ### Purifying selection and nearly neutral substitutions in ribosomal protein S9
