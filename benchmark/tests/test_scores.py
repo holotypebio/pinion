@@ -216,6 +216,43 @@ def test_rejects_malformed_raw_probabilities_and_ranks(inputs, field, values):
         JOIN.run(inputs.args)
 
 
+EXPECTED = {
+    "s9": {
+        "primary": ((2.7177, 2.5486, 2.8773), (0.9352, 0.9078, 0.9573)),
+        "antigen": ((2.2145, 2.0441, 2.3762), (0.8656, 0.8293, 0.8962)),
+        "antigen_delta": ((-0.5032, -0.5660, -0.4382), (-0.0696, -0.0868, -0.0526)),
+    },
+    "rubisco": {
+        "primary": ((3.5903, 3.4064, 3.7580), (0.9229, 0.9061, 0.9384)),
+        "antigen": ((3.3783, 3.1736, 3.5625), (0.9117, 0.8876, 0.9323)),
+        "antigen_e32": ((3.2771, 3.0723, 3.4613), (0.9090, 0.8832, 0.9303)),
+        "antigen_delta": ((-0.2120, -0.2603, -0.1690), (-0.0112, -0.0209, -0.0031)),
+    },
+}
+
+
+@pytest.mark.parametrize("analysis", ["s9", "rubisco"])
+def test_committed_tables_preserve_metrics_and_clade_paired_intervals(tmp_path, analysis):
+    scores_path = ROOT / "benchmark" / "source-data" / analysis / "scores.json"
+    out = tmp_path / "table.json"
+    TABLE.run(SimpleNamespace(scores=scores_path, out=out))
+    table = json.loads(out.read_text())
+    for name, metrics in EXPECTED[analysis].items():
+        if name == "primary":
+            block = table["reference"]["primary"]
+        elif name == "antigen_delta":
+            block = table["arms"]["antigen"]["delta_vs_primary"]
+        else:
+            block = table["arms"][name]
+        for metric, expected in zip(("ig_aa", "recall_aa"), metrics):
+            assert tuple(block[metric][k] for k in ("value", "lo", "hi")) == expected
+    assert table["reference"]["uniform"]["recall_aa"]["value"] == 0.1
+    assert "one_phylum" not in table["reference"]
+    assert "symmetric" not in table
+    scores = json.loads(scores_path.read_text())
+    assert table["_meta"]["primary_source"] == scores["_meta"]["primary_source"]
+
+
 def test_table_rejects_derived_metrics_inconsistent_with_raw_scores(inputs):
     JOIN.run(inputs.args)
     scores = json.loads(inputs.args.out.read_text())
