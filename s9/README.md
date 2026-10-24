@@ -346,3 +346,9 @@ that carry rows, so it is over 640 and 435 units respectively.
 
 > **Weights are not published for the ablation arms.** As with the sweep, the per-fixation scores are the
 > seam: `scores.json` plus the card curves, not four 2.3 GB checkpoints.
+
+## Model benchmark
+
+The comparison with antiGen lives in [`benchmark/`](../benchmark/README.md), alongside the rbcL comparison.
+That analysis owns its workflow, scripts and committed results, and scores this analysis's primary model
+from its pinned checkpoint on the same held-out amino-acid changes as antiGen.

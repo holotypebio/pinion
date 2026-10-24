@@ -26,6 +26,9 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
   S9 primary recipe applied unchanged to one rbcL phylogeny (model from `model/`), plus the context analyses;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
+- [`benchmark/`](benchmark/README.md) — comparisons of antiGen with the S9 and rbcL primary models on
+  identical held-out amino-acid changes. `snakemake benchmark` builds both tables from committed per-fixation
+  scores; the GPU workflow scores the pinned primary checkpoints and trains antiGen.
 - [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ,
   interaction and scaling figures. A 108-arm lattice sweep and a 90-arm scaling sweep trained with manifold
   `train-card`; the committed report cards (`trellis/source-data/cards/trained/`, `cards-best/core50/`) are what the
