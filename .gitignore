@@ -25,6 +25,7 @@ logs/
 s9/data/
 rubisco/data/
 trellis/data/
+benchmark/data/
 
 # wandb run dirs written by manifold train-card (WANDB_MODE=offline) in the run cwd
 wandb/

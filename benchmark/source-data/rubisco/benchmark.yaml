@@ -1,0 +1,75 @@
+# Benchmark inputs and provenance; all paths are relative to the repository root.
+# Primary models are evaluated from pinned checkpoints, without retraining.
+# antiGen uses its published architecture; 64 epochs is twice its published budget of 32.
+# See benchmark/README.md for evaluation and checkpoint-selection conventions.
+antigen_ref: de963f685a575157b802b087bc1b6022f19ef490
+torch: '2.7'
+alphabet: ACDEFGHIKLMNPQRSTVWY*-
+corpus:
+  path: rubisco/data/substitutions.jsonl.zst
+  decompressed_sha256: 12df586ab2c4a09f7f41f26d0a44e6de0a5a5a325ec5d07955f7e7854dc592fd
+  records: 166006
+  nonsyn:
+    train: 59036
+    test: 4657
+frames:
+  rbcL:
+    width: 492
+    tree: rubisco/data/auspice/rbcL.auspice.json
+examples:
+  cutoff: 0
+  drop_empty: true
+bootstrap:
+  unit: heldout_clade
+  reps: 2000
+  seed: 0
+anchor:
+  source: rubisco/source-data/ablation/ablation.json (historical numerical reference only)
+  primary:
+    ig_aa: 3.5903
+    recall_aa: 0.9229
+  code_only:
+    ig_aa: 1.1957
+  rows: 4657
+  clades: 257
+arms:
+- id: antigen
+  label: antiGen transformer (64-epoch budget)
+  model_type: transformer
+  flags:
+    d_model: 128
+    num_layers: 2
+    nhead: 4
+    dim_feedforward: 512
+    dropout: 0.1
+    lr: 0.0001
+    batch_size: 64
+    epochs: 64
+    seed: 42
+    report_epochs:
+    - 32
+    - 64
+  published_epochs: 32
+  note: 'antiGen''s FitnessPredictor with their loss (compute_probs -> compute_loss_batch), their MutationDataset
+    and their Adam + grad-norm-1.0 loop. The same configuration reproduced their published h3n2 hit@10 (0.889 against
+    the paper''s 0.881) in an earlier head-to-head on their own data.
+
+    '
+- id: pssm
+  label: antiGen PSSM baseline (pssm_root)
+  model_type: pssm
+  train: false
+  flags: {}
+  note: "antiGen's own PSSMFitnessPredictor: zero parameters, scoring every cell by log1p of a per-position residue-occupancy\
+    \ count read from pssms/root.csv. Their C++ update_pssm adds, for each node, its number of descendant leaves\
+    \ within the cutoff to the cell of the residue that node carries; we port it with the time cutoff replaced by\
+    \ the train/test label, so the profile is built from TRAINING leaves only. Note that softmax(log1p(c)) == (1+c)/sum(1+c)\
+    \ exactly, so through the pool softmax this arm IS an add-one-smoothed occupancy prior \u2014 a good ranker\
+    \ but, on S9, a sub-uniform likelihood.\n"
+primary:
+  label: Ours (primary; rubisco)
+  manifold_ref: b7d54500306e5b2eaab5a621fcfd30a1fa9316ed
+  config: rubisco/configs/rubisco.yaml
+  config_sha256: b035a9b85709a4bc16d0a2d99b7934c329a86352d24b4d272b78520321440006
+  checkpoint: rubisco/data/weights/rubisco.safetensors
+  sha256: 8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63

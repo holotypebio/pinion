@@ -650,3 +650,9 @@ snakemake --cores 1 s9_hillside_fig s9_hillside_plot
 
 The figure is the `hillside` component (`manuscript/viz/hillside/`), two rows of three panels in the row groups
 `contour` (A–C) and `walk` (D–F). The README plot needs matplotlib (in `requirements.txt`).
+
+## Model benchmark
+
+The comparison with antiGen lives in [`benchmark/`](../benchmark/README.md), alongside the rbcL comparison.
+That analysis owns its workflow, scripts and committed results, and scores this analysis's primary model
+from its pinned checkpoint on the same held-out amino-acid changes as antiGen.

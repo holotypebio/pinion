@@ -521,3 +521,9 @@ Like the other SVGs in `manuscript/figures/`, the figure embeds its fonts as WOF
 IBM Plex Mono for tick numerals and the legend's medians. Each font is subset to the glyphs the figure uses,
 because an SVG loaded as an image gets no page fonts. The faces come from `manuscript/viz/lib/fonts/` (SIL OFL,
 `OFL.txt`). The build is byte-reproducible.
+
+## Model benchmark
+
+The comparison with antiGen lives in [`benchmark/`](../benchmark/README.md), alongside the S9 comparison.
+That analysis owns its workflow, scripts and committed results, and scores this analysis's primary model
+from its pinned checkpoint on the same held-out amino-acid changes as antiGen.
