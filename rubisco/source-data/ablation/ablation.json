@@ -1,0 +1,281 @@
+{
+ "_meta": {
+  "manifold_ref": "40cf93a",
+  "base_config": "configs/rubisco.yaml",
+  "corpus": {
+   "path": "data/substitutions.jsonl.zst",
+   "decompressed_sha256": "12df586ab2c4a09f7f41f26d0a44e6de0a5a5a325ec5d07955f7e7854dc592fd",
+   "records": 166006,
+   "nonsyn": {
+    "train": 59036,
+    "test": 4657
+   }
+  },
+  "weights": {
+   "run": "rubisco",
+   "path": "data/weights/rubisco.safetensors",
+   "sha256": "8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63",
+   "pin": "source-data/model.pin.yaml"
+  },
+  "bootstrap": {
+   "unit": "heldout_clade",
+   "reps": 2000,
+   "seed": 0
+  },
+  "n_rows": 10833,
+  "n_nonsyn": 4657,
+  "n_clades": 268,
+  "n_clades_nonsyn": 257,
+  "recall_quantile": 0.1,
+  "generated_by": "scripts/build_ablation_table.py from source-data/ablation/scores.json",
+  "note": "Each arm changes ONE lever against the primary recipe. Values are means over the held-out fixations; `delta` is the paired difference from the primary with a 95% interval from resampling held-out clades. The amino-acid-space columns (ig_aa, recall_aa) are the only ones the amino-acids-only arm shares with the others."
+ },
+ "metrics": {
+  "ig": {
+   "label": "Information gain, all substitutions (nats)",
+   "pool": "all",
+   "higher_is_better": true
+  },
+  "ig_ns": {
+   "label": "Information gain, amino-acid-changing substitutions (nats)",
+   "pool": "nonsyn",
+   "higher_is_better": true
+  },
+  "recall_ns": {
+   "label": "Top-10% recall, amino-acid-changing substitutions",
+   "pool": "nonsyn",
+   "higher_is_better": true
+  },
+  "ig_aa": {
+   "label": "Information gain in amino-acid space (nats)",
+   "pool": "nonsyn",
+   "higher_is_better": true
+  },
+  "recall_aa": {
+   "label": "Top-10% recall in amino-acid space",
+   "pool": "nonsyn",
+   "higher_is_better": true
+  }
+ },
+ "arms": [
+  {
+   "id": "primary",
+   "label": "Primary (committed recipe)",
+   "alphabet": "nt",
+   "kappa": 0.8933,
+   "values": {
+    "ig": 1.5077,
+    "ig_ns": 2.4001,
+    "recall_ns": 0.8312,
+    "ig_aa": 3.5903,
+    "recall_aa": 0.9229
+   },
+   "delta": {
+    "ig": null,
+    "ig_ns": null,
+    "recall_ns": null,
+    "ig_aa": null,
+    "recall_aa": null
+   }
+  },
+  {
+   "id": "zeroshot",
+   "label": "No fine-tuning (ESM-C as published)",
+   "alphabet": "nt",
+   "kappa": 1.0,
+   "values": {
+    "ig": 0.3296,
+    "ig_ns": 0.3048,
+    "recall_ns": 0.5005,
+    "ig_aa": 1.5005,
+    "recall_aa": 0.8308
+   },
+   "delta": {
+    "ig": {
+     "d": -1.1781,
+     "lo": -1.2705,
+     "hi": -1.0846
+    },
+    "ig_ns": {
+     "d": -2.0953,
+     "lo": -2.208,
+     "hi": -1.9828
+    },
+    "recall_ns": {
+     "d": -0.3307,
+     "lo": -0.3556,
+     "hi": -0.3044
+    },
+    "ig_aa": {
+     "d": -2.0898,
+     "lo": -2.2006,
+     "hi": -1.9776
+    },
+    "recall_aa": {
+     "d": -0.0921,
+     "lo": -0.1037,
+     "hi": -0.0814
+    }
+   }
+  },
+  {
+   "id": "frozen",
+   "label": "Frozen trunk (readout only)",
+   "alphabet": "nt",
+   "kappa": 0.5327,
+   "values": {
+    "ig": 0.7449,
+    "ig_ns": 0.7088,
+    "recall_ns": 0.4584,
+    "ig_aa": 1.8975,
+    "recall_aa": 0.8102
+   },
+   "delta": {
+    "ig": {
+     "d": -0.7629,
+     "lo": -0.8427,
+     "hi": -0.6857
+    },
+    "ig_ns": {
+     "d": -1.6913,
+     "lo": -1.823,
+     "hi": -1.5558
+    },
+    "recall_ns": {
+     "d": -0.3728,
+     "lo": -0.3983,
+     "hi": -0.3475
+    },
+    "ig_aa": {
+     "d": -1.6928,
+     "lo": -1.8254,
+     "hi": -1.5576
+    },
+    "recall_aa": {
+     "d": -0.1127,
+     "lo": -0.126,
+     "hi": -0.1006
+    }
+   }
+  },
+  {
+   "id": "mu_uniform",
+   "label": "Uniform mutation rates",
+   "alphabet": "nt",
+   "kappa": 0.8418,
+   "values": {
+    "ig": 1.3327,
+    "ig_ns": 2.41,
+    "recall_ns": 0.8314,
+    "ig_aa": 3.6058,
+    "recall_aa": 0.9208
+   },
+   "delta": {
+    "ig": {
+     "d": -0.1751,
+     "lo": -0.1947,
+     "hi": -0.1551
+    },
+    "ig_ns": {
+     "d": 0.0099,
+     "lo": -0.0078,
+     "hi": 0.0303
+    },
+    "recall_ns": {
+     "d": 0.0002,
+     "lo": -0.0044,
+     "hi": 0.0045
+    },
+    "ig_aa": {
+     "d": 0.0155,
+     "lo": -0.0021,
+     "hi": 0.0341
+    },
+    "recall_aa": {
+     "d": -0.0021,
+     "lo": -0.0074,
+     "hi": 0.0027
+    }
+   }
+  },
+  {
+   "id": "loglinear",
+   "label": "Log-linear selection (no fixation law)",
+   "alphabet": "nt",
+   "kappa": 0.6612,
+   "values": {
+    "ig": 1.517,
+    "ig_ns": 2.421,
+    "recall_ns": 0.8289,
+    "ig_aa": 3.6125,
+    "recall_aa": 0.9236
+   },
+   "delta": {
+    "ig": {
+     "d": 0.0093,
+     "lo": 0.0006,
+     "hi": 0.0179
+    },
+    "ig_ns": {
+     "d": 0.0209,
+     "lo": 0.0025,
+     "hi": 0.0402
+    },
+    "recall_ns": {
+     "d": -0.0024,
+     "lo": -0.0076,
+     "hi": 0.0027
+    },
+    "ig_aa": {
+     "d": 0.0222,
+     "lo": 0.004,
+     "hi": 0.0412
+    },
+    "recall_aa": {
+     "d": 0.0006,
+     "lo": -0.004,
+     "hi": 0.005
+    }
+   }
+  },
+  {
+   "id": "aa",
+   "label": "Amino acids only (no codons)",
+   "alphabet": "aa",
+   "kappa": 1.0059,
+   "values": {
+    "ig": null,
+    "ig_ns": null,
+    "recall_ns": null,
+    "ig_aa": 3.521,
+    "recall_aa": 0.915
+   },
+   "delta": {
+    "ig": null,
+    "ig_ns": null,
+    "recall_ns": null,
+    "ig_aa": {
+     "d": -0.0693,
+     "lo": -0.0937,
+     "hi": -0.0465
+    },
+    "recall_aa": {
+     "d": -0.0079,
+     "lo": -0.0127,
+     "hi": -0.0033
+    }
+   }
+  }
+ ],
+ "noise_floor": {
+  "measured": false,
+  "note": "No same-recipe re-run was trained, so there is no retraining noise floor. Every interval here comes from resampling held-out clades: it covers sampling over the held-out set, NOT run-to-run variability from data order, the MLM masks or initialization. Read a null as 'indistinguishable given sampling', not as 'inside the retraining floor'."
+ },
+ "code_only": {
+  "ig_aa": 1.1957,
+  "lo": 1.184,
+  "hi": 1.2082,
+  "median": 1.0683,
+  "note": "amino-acid-space information gain of the genetic code alone (a flat distribution over the reachable codon changes, no model): the part of every arm's ig_aa that is reachability rather than prediction"
+ }
+}

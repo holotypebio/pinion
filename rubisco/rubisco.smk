@@ -100,6 +100,23 @@ RUBISCO_CONVERGENCE_OUT = "rubisco/data/context/c4_convergence.json"
 RUBISCO_DNDS = "rubisco/source-data/fitness-effects/dnds.json"
 RUBISCO_DNDS_OUT = "rubisco/data/context/dnds.json"
 
+# Model ablation (one lever at a time against the primary recipe; the S9 ablation's six arms, repeated on rbcL).
+# ablation.yaml is the single source of truth (arms + overrides), read by both the GPU dispatcher
+# (scripts/run_ablation.sh rubisco) and the two laptop builds below, all shared with the S9 ablation (s9/s9.smk).
+# The GPU host writes one eval bundle per arm
+# into the gitignored rubisco/data/ablation/<arm>/; rubisco_ablation_scores joins those into scores.json, which is
+# promoted BY HAND to source-data/ablation/ (like the eval bundle). rubisco_ablation_table then builds the
+# committed table from the promoted file, so a laptop reproduces ablation.json with no GPU and no bundles.
+RUBISCO_ABLATION_DIR = "rubisco/source-data/ablation"
+RUBISCO_ABLATION_YAML = f"{RUBISCO_ABLATION_DIR}/ablation.yaml"
+RUBISCO_ABLATION_SCORES = f"{RUBISCO_ABLATION_DIR}/scores.json"          # promoted seam (per-fixation rows, all arms)
+RUBISCO_ABLATION_TABLE = f"{RUBISCO_ABLATION_DIR}/ablation.json"         # the committed table (built from it)
+RUBISCO_ABLATION_BUNDLES = "rubisco/data/ablation"                       # eval bundles from the GPU host (gitignored)
+RUBISCO_ABLATION_SCORES_OUT = f"{RUBISCO_ABLATION_BUNDLES}/scores.json"  # what the join writes (gitignored)
+with open(RUBISCO_ABLATION_YAML) as _rubisco_afh:
+    _RUBISCO_ABLATION = yaml.safe_load(_rubisco_afh)
+RUBISCO_ABLATION_ARMS = [a["id"] for a in _RUBISCO_ABLATION["arms"]]     # 6 arms (the S9 ablation's six rows)
+
 
 rule all_rubisco:
     """Laptop seam: build the rubisco figure data from the committed eval bundle and context seams (no GPU work)."""
@@ -110,6 +127,7 @@ rule all_rubisco:
         RUBISCO_DNDS,
         RUBISCO_FIG,
         RUBISCO_CONTEXT_FIG,
+        RUBISCO_ABLATION_TABLE,
 
 
 rule rubisco_fitness_effects_data:
@@ -167,6 +185,58 @@ rule rubisco_context_gain:
             --corpus {input.corpus} --auspice {input.auspice} --weights {input.weights} \
             --full-bundle rubisco/source-data/fitness-effects \
             --out-context rubisco/data/context --out-bundle rubisco/data/context 2>&1 | tee {log}
+        """
+
+
+rule rubisco_ablation_scores:
+    """Join the ablation arms' eval bundles into rubisco/data/ablation/scores.json (laptop; no GPU).
+
+    Inputs are the per-arm strat.json files the GPU dispatcher wrote (rsynced back into the gitignored
+    rubisco/data/ablation/) and the committed bundle the re-scored primary must reproduce; the script also reads
+    the pinned corpus and the pinned tree (for the held-out clades). Promote the output + curves/ to
+    source-data/ablation/ by hand, as for the eval bundle; the committed table is then rebuilt from the promoted
+    file by rubisco_ablation_table. Not in `all_rubisco`: a laptop with no bundles has nothing to join."""
+    input:
+        script="scripts/build_ablation_scores.py",
+        manifest=RUBISCO_ABLATION_YAML,
+        anchor=RUBISCO_SEAM[0],                                # the committed strat.json
+        strat=expand(f"{RUBISCO_ABLATION_BUNDLES}/{{arm}}/strat.json", arm=RUBISCO_ABLATION_ARMS),
+    params:
+        # Params, not inputs, as in s9_ablation_scores: as inputs they would put the S3 fetch rules in this rule's
+        # DAG. The script checks the corpus sha and record count against the manifest itself.
+        corpus=RUBISCO_CORPUS,
+        trees=RUBISCO_AUSPICE,
+    output:
+        RUBISCO_ABLATION_SCORES_OUT,
+    log:
+        "logs/rubisco/ablation_scores.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python scripts/build_ablation_scores.py --manifest {input.manifest} \
+            --bundles {RUBISCO_ABLATION_BUNDLES} --corpus {params.corpus} --trees {params.trees} \
+            --anchor {input.anchor} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_ablation_table:
+    """Reduce the promoted per-fixation scores to the committed ablation table (laptop; no GPU).
+
+    `snakemake rubisco` runs this: it rebuilds source-data/ablation/ablation.json from the committed scores.json,
+    so the table is reproducible from the repo alone."""
+    input:
+        script="scripts/build_ablation_table.py",
+        scores=RUBISCO_ABLATION_SCORES,
+    output:
+        RUBISCO_ABLATION_TABLE,
+    log:
+        "logs/rubisco/ablation_table.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python scripts/build_ablation_table.py --scores {input.scores} --out {output} 2>&1 | tee {log}
         """
 
 

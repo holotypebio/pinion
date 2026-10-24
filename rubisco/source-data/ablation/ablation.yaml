@@ -1,0 +1,114 @@
+# Rubisco model ablation — the single source of truth for the one-lever ablation of the rbcL primary recipe.
+#
+# Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh rubisco`) and
+# scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place. The
+# same six arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
+# rubisco primary.
+#
+# The primary model is ESM-C 600M fine-tuned on the rbcL corpus, co-trained at λ=0.5 against the narrow rbcL MLM
+# corpus for ~1 epoch (10,000 steps at batch 16), with a contextual mutation-spectrum head and the Kimura fixation
+# law: configs/rubisco.yaml, unmodified — the model behind the rubisco fitness-effects and context-dependence
+# figures. Each arm changes ONE lever against it and is scored on the same held-out split, so the table reads as a
+# decomposition of the headline numbers (held-out nonsynonymous info gain 2.40 nats, top-10% recall 83%).
+#
+# Weights are not published: the per-fixation scores are the seam, as for the S9 ablation. What is committed is
+# ablation.json (the table) and scores.json + curves/ (the per-fixation rows and training curves the table is
+# built from), all promoted by hand.
+
+manifold_ref: "40cf93a"              # branch s9-ablation off card-curve-dfe (418d96d); adds the three levers. The
+                                     # primary was trained at 65c6db7 (tag s9-primary-65c6db7, config.yaml), which
+                                     # 418d96d differs from only in callbacks.py.
+base_config: "configs/rubisco.yaml"  # the primary recipe, relative to the rubisco/ run cwd
+
+corpus:
+  path: "data/substitutions.jsonl.zst"                                   # the rbcL corpus, as fetched (one group)
+  decompressed_sha256: "12df586ab2c4a09f7f41f26d0a44e6de0a5a5a325ec5d07955f7e7854dc592fd"
+  records: 166006                                                        # 155,173 train / 10,833 test
+  nonsyn: {train: 59036, test: 4657}                                     # observed-nonsynonymous records per split
+
+weights:                             # the primary is scored from its pinned weights, not retrained
+  run: rubisco
+  path: "data/weights/rubisco.safetensors"
+  sha256: "8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63"   # = source-data/model.pin.yaml
+  pin: "source-data/model.pin.yaml"
+
+# Overrides applied to EVERY trained arm (OmegaConf dotlist, appended after --config). save_steps is set to
+# never so no 2.3 GB intermediate checkpoints accumulate; trainer.save_model() still writes the final
+# model.safetensors, which is the checkpoint each arm is scored from.
+shared_overrides:
+  train.save_steps: 1000000
+
+# Δ vs the primary is paired on the same fixations; the interval comes from resampling HELD-OUT CLADES, not
+# fixations, because fixations within a clade share ancestry and often a parent sequence, so they are not
+# independent. A clade is a maximal connected block of held-out nodes: its root is a held-out node whose
+# parent is not held out. The rbcL tree holds 8,367 held-out nodes in 273 such clades; the corpus's 10,833
+# held-out records sit on 4,830 of those branches, which fall in 268 clades — 257 of which contain an
+# amino-acid-changing fixation. The resampling draws the clades that actually carry rows: 268 for the
+# all-substitution pool, 257 for the nonsynonymous pools. (rubisco/scripts/context_gain.py resamples taxonomic
+# families instead; this follows the S9 ablation.)
+bootstrap:
+  unit: heldout_clade
+  reps: 2000
+  seed: 0
+
+# Arms. `train: false` scores an existing checkpoint; otherwise the dispatcher trains one with
+# `overrides` on top of shared_overrides and then scores it with the SAME overrides (eval-card takes its
+# flags from the config, not from the checkpoint). Every arm is a row of the table.
+#
+# NO RETRAINING NOISE FLOOR, as in the S9 ablation: no same-recipe re-run (train.seed=1, =2) is trained. The
+# intervals below come from resampling held-out clades, which covers sampling over the held-out set but NOT
+# run-to-run variability from data order, the MLM masks and initialization. So a null here reads
+# "indistinguishable given sampling", not "inside the retraining floor". The seed plumbing is in place
+# (train.seed reaches data order and the MLM masks at the manifold ref above), so adding the floor later is two
+# arms and ~4 h on one H100.
+arms:
+  - id: primary
+    label: "Primary (committed recipe)"
+    train: false
+    ckpt: "data/weights/rubisco.safetensors"
+    overrides: {}
+    note: "the committed rbcL model; re-scored here as the anchor (must reproduce the committed strat.json)"
+
+  - id: zeroshot
+    label: "No fine-tuning (ESM-C as published)"
+    train: false
+    ckpt: "init"
+    overrides: {model.mu_head: none}
+    note: >
+      raw ESM-C with κ=1 and μ≡1 — the honest zero-shot floor. Step 0 of the primary's card curve (0.20) is not
+      one: it still had an untrained random contextual mu head in the readout.
+
+  - id: frozen
+    label: "Frozen trunk (readout only)"
+    train: true
+    run: rubisco_ab_frozen
+    overrides: {model.freeze: all, train.run_name: rubisco_ab_frozen}
+    note: "fits κ and the mutation spectrum on top of unchanged ESM-C: the gain from fine-tuning the trunk"
+
+  - id: mu_uniform
+    label: "Uniform mutation rates"
+    train: true
+    run: rubisco_ab_mu_uniform
+    overrides: {model.mu_head: none, train.run_name: rubisco_ab_mu_uniform}
+    note: "drops the contextual 12-type spectrum (μ ≡ 1); selection then has to explain the nucleotide bias"
+
+  - id: loglinear
+    label: "Log-linear selection (no fixation law)"
+    train: true
+    run: rubisco_ab_loglinear
+    overrides: {model.fixation: loglinear, train.run_name: rubisco_ab_loglinear}
+    note: "P ∝ μ·exp(κℓ) instead of μ·φ(κℓ): the DASM-style rate × selection-factor form"
+
+  - id: aa
+    label: "Amino acids only (no codons)"
+    train: true
+    run: rubisco_ab_aa
+    # Its own records are the 59,036 nonsynonymous train records, so one epoch is 59,036/16 = 3,690 -> 3,700
+    # steps. card_eval_steps scales with it: 3,700/185 = 20 eval intervals, as every other arm has.
+    overrides: {data.alphabet: aa, model.mu_head: none, train.steps: 3700,
+                train.card_eval_steps: 185, train.run_name: rubisco_ab_aa}
+    note: >
+      scores all 19·L single amino-acid changes of the parent protein, so it sees neither codons nor
+      synonymous change. Only the amino-acid-space columns compare it with the other arms. One epoch over
+      its own records is ~1.6 passes over the narrow MLM corpus (37,194 sequences), against ~4.3 for the
+      10,000-step arms.
