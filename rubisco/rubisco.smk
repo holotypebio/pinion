@@ -116,6 +116,15 @@ RUBISCO_ABLATION_SCORES_OUT = f"{RUBISCO_ABLATION_BUNDLES}/scores.json"  # what 
 with open(RUBISCO_ABLATION_YAML) as _rubisco_afh:
     _RUBISCO_ABLATION = yaml.safe_load(_rubisco_afh)
 RUBISCO_ABLATION_ARMS = [a["id"] for a in _RUBISCO_ABLATION["arms"]]     # 6 arms (the S9 ablation's six rows)
+# The ablation's fitness-effects supplement: the primary's panel C (available vs fixed gamma) against the loglinear
+# and aa arms', as a static SVG built from three committed dfe seams in source-data/fitness-effects/: dfe.json (the
+# primary), dfe.loglinear.json (the loglinear arm's eval bundle, promoted as is) and dfe.aa.json (the aa arm
+# re-scored over the primary's pool from its GPU logp dump, by rubisco_ablation_aa_dfe; promoted by hand).
+RUBISCO_ABLATION_DFE = ["rubisco/source-data/fitness-effects/dfe.loglinear.json",
+                        "rubisco/source-data/fitness-effects/dfe.aa.json"]
+RUBISCO_AA_LOGP = "rubisco/data/bundle/logp.aa.npz"                      # the aa arm's dump (GPU, gitignored)
+RUBISCO_AA_DFE_OUT = f"{RUBISCO_ABLATION_BUNDLES}/aa/dfe.matched.json"   # what the re-score writes (gitignored)
+RUBISCO_ABLATION_DFE_FIG = "manuscript/figures/rubisco-ablation-fitness-effects.svg"
 
 
 rule all_rubisco:
@@ -128,6 +137,7 @@ rule all_rubisco:
         RUBISCO_FIG,
         RUBISCO_CONTEXT_FIG,
         RUBISCO_ABLATION_TABLE,
+        RUBISCO_ABLATION_DFE_FIG,
 
 
 rule rubisco_fitness_effects_data:
@@ -237,6 +247,61 @@ rule rubisco_ablation_table:
         set -euo pipefail
         mkdir -p logs/rubisco
         python scripts/build_ablation_table.py --scores {input.scores} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_ablation_aa_dfe:
+    """Re-score the amino-acid arm's available pool over the primary's candidates (laptop; no GPU).
+
+    The aa arm's own dfe.json counts all 19·L amino-acid changes; this scores the primary's pool (the
+    single-nucleotide nonsynonymous changes of each distinct parent ORF) from that arm's per-node logp dump, and
+    keeps the arm's own fixed changes. It fails unless the pool holds exactly the primary's n_background_full
+    changes. Promote the output to source-data/fitness-effects/dfe.aa.json by hand. Not in `all_rubisco`: the
+    dump comes from the GPU host."""
+    input:
+        script="rubisco/scripts/matched_pool_dfe.py",
+        lib=["rubisco/scripts/dnds_calibration.py", "rubisco/scripts/effect_shifts.py",
+             "rubisco/scripts/preference_profiles.py"],
+        # ancient(): GPU outputs, never rebuilt here
+        dump=ancient(RUBISCO_AA_LOGP),
+        bundle=ancient(f"{RUBISCO_ABLATION_BUNDLES}/aa/dfe.json"),
+        anchor="rubisco/source-data/fitness-effects/dfe.json",
+        corpus=RUBISCO_CORPUS,
+        auspice=RUBISCO_AUSPICE,
+    output:
+        RUBISCO_AA_DFE_OUT,
+    log:
+        "logs/rubisco/ablation_aa_dfe.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/matched_pool_dfe.py --dump {input.dump} --bundle {input.bundle} \
+            --anchor {input.anchor} --corpus {input.corpus} --auspice {input.auspice} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_ablation_dfe_figure:
+    """The ablation's fitness-effects supplement (manuscript/figures/rubisco-ablation-fitness-effects.svg) from the
+    three committed dfe seams alone: two rows (loglinear, aa) of the primary's panel C, the arm's, and the arm's
+    fixed gamma against the primary's. Labels in embedded IBM Plex Sans, tick numerals in IBM Plex Mono."""
+    input:
+        script="rubisco/scripts/build_ablation_dfe_figure.py",
+        palette="scripts/palette.py",
+        fonts=["viz/lib/fonts/IBMPlexSans-Variable.woff2", "viz/lib/fonts/IBMPlexMono-400.woff2"],
+        primary="rubisco/source-data/fitness-effects/dfe.json",
+        arms=RUBISCO_ABLATION_DFE,
+    output:
+        RUBISCO_ABLATION_DFE_FIG,
+    log:
+        "logs/rubisco/ablation_dfe_figure.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python rubisco/scripts/build_ablation_dfe_figure.py --bundle rubisco/source-data/fitness-effects \
+            --out {output} 2>&1 | tee {log}
         """
 
 

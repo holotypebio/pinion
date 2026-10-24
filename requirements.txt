@@ -16,3 +16,8 @@ zstandard
 # = UMAP on the retained PCs. Only that rule needs them; it consumes the GPU logp.npz dump.
 scikit-learn
 umap-learn
+# For the rubisco ablation's supplementary SVG (rubisco/scripts/build_ablation_dfe_figure.py): fonttools subsets the
+# embedded IBM Plex faces, brotli writes them as WOFF2, and scipy (also a scikit-learn dependency) gives Spearman rho.
+fonttools
+brotli
+scipy

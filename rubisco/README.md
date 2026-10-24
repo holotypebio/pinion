@@ -17,6 +17,7 @@ source-data/              # VERSIONED
   model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
+                          #   + two ablation arms' DFE (the supplementary figure): dfe.loglinear.json, dfe.aa.json
   context/                # committed context-dependence seam: context_gain.json (Analysis 1) +
                           #   preference_embedding.json (Analysis 2: per-node PCA/UMAP + positive-selection counts) +
                           #   c4_convergence.json (C3->C4 landscape convergence) +
@@ -373,3 +374,49 @@ the S9 ablation's unit; Analysis 1's ΔI interval resamples taxonomic families i
 
 > **Weights are not published for the ablation arms.** As for S9, the per-fixation scores are the seam:
 > `scores.json` plus the card curves, not four 2.3 GB checkpoints.
+
+### Fitness effects under the log-linear and amino-acid arms
+
+A supplementary figure, `manuscript/figures/rubisco-ablation-fitness-effects.svg`, repeats panel C of the
+fitness-effects figure for two arms. It shows the γ of the available changes against the γ of the 63,693 fixed
+nonsynonymous changes. Row 1 is the `loglinear` arm and row 2 is the `aa` arm. Each row has three panels: the
+primary, the arm, and each fixed change's γ under the arm plotted against the primary's. Both arms rank the fixed
+changes much as the primary does, with Spearman ρ = 0.97 for log-linear and 0.87 for amino acids. Both compress
+their positive tail: the median fixed γ is 4.55 for the primary, 1.57 for log-linear and −0.83 for amino acids.
+Neither arm's fixed γ exceeds 10, while the primary's reaches 48. Either change shrinks the estimated strength
+of positive selection.
+
+The figure is rebuilt from three committed seams in `source-data/fitness-effects/`, without retraining or a GPU:
+
+- `dfe.json`: the primary's eval bundle.
+- `dfe.loglinear.json`: the `loglinear` arm's eval-card `dfe.json`, promoted unchanged. A nucleotide arm scores
+  the primary's available pool (95,787,747 changes), so this seam compares directly.
+- `dfe.aa.json`: the `aa` arm re-scored over the primary's pool. Its own bundle counts all 19·L amino-acid
+  changes, 211,496,676 of them, most of which no single nucleotide change reaches.
+  `rubisco/scripts/matched_pool_dfe.py` scores the pool from the arm's per-node dump as γ = κ(log p(v) − log p(r)).
+  The pool is the single-nucleotide nonsynonymous changes of each distinct parent ORF, as eval-card counts it.
+  The arm's own fixed changes are kept. The script fails unless the pool size matches the primary's and the
+  fixed changes line up row for row.
+
+Run on the primary's dump and on the log-linear arm's dump, the same script reproduces each bundle. The pool
+size matches exactly. A two-sample KS test of the 200,000-value background samples gives p = 0.21 for the
+primary and 0.67 for log-linear.
+
+```bash
+# GPU host, in the ablation's manifold env (ref 40cf93a): the aa arm's per-node dump (~1 GB)
+python scripts/dump_logp.py --auspice rubisco/data/auspice/rbcL.auspice.json \
+    --ckpt rubisco/data/runs/rubisco_ab_aa/model.safetensors --corpus rubisco/data/substitutions.jsonl.zst \
+    --mu-head none --out rubisco/data/bundle/logp.aa.npz
+
+# laptop
+rsync -av <host>:~/nsp-ablation/rubisco/data/bundle/logp.aa.npz rubisco/data/bundle/
+snakemake --cores 1 rubisco_ablation_aa_dfe                                         # -> rubisco/data/ablation/aa/dfe.matched.json
+cp rubisco/data/ablation/aa/dfe.matched.json rubisco/source-data/fitness-effects/dfe.aa.json        # promote
+cp rubisco/data/ablation/loglinear/dfe.json rubisco/source-data/fitness-effects/dfe.loglinear.json  # promote
+snakemake --cores 1 rubisco                                                         # -> the SVG (rule rubisco_ablation_dfe_figure)
+```
+
+Like the other SVGs in `manuscript/figures/`, the figure embeds its fonts as WOFF2: IBM Plex Sans for labels and
+IBM Plex Mono for tick numerals and the legend's medians. Each font is subset to the glyphs the figure uses,
+because an SVG loaded as an image gets no page fonts. The faces come from `viz/lib/fonts/` (SIL OFL,
+`OFL.txt`). The build is byte-reproducible.
