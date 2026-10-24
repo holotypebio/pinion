@@ -334,7 +334,6 @@ snakemake            # viz/metrics/data/{thinning,lambda,interaction,scaling,cli
 of folding on 60 cores:
 
 ```
-source environment_pegasus.sh
 snakemake --cores 60 trellis/data/eval/trained.npz trellis/data/eval/oodval.npz trellis/data/.derived-verified
 ```
 
@@ -366,7 +365,7 @@ Then, on the laptop:
 ```
 for d in cards cards-best weights weights-best; do rsync -a HOST:nsp/trellis/data/$d/ trellis/data/$d/; done
 bash trellis/scripts/promote_cards.sh && snakemake
-source environment_pegasus.sh && snakemake trellis_publish_weights --config retrain=false
+snakemake trellis_publish_weights --config retrain=false
 ```
 
 From the pinned weights instead of training: `snakemake trellis_cards trellis_scaling --config retrain=false`.

@@ -60,7 +60,6 @@ alignment columns.
 
 ```
 pip install -r ../requirements.txt     # snakemake, pyyaml, numpy, biopython, zstandard; aws CLI on PATH
-source environment_pegasus.sh          # S3 credentials (until the bucket is public)
 
 # Fetch + sha-verify the corpus and tree, build the narrow MLM corpus (every train node of the tree;
 # trust-on-first-use sha in corpus.pin.yaml) and the uncapped scoring corpus:

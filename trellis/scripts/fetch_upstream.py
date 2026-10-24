@@ -16,7 +16,7 @@ ood_val ligands, which join the ood_test ligands in the scaling figure's held-ou
 
 Every file's sha256 is checked against ``--pin`` (``shasum -a 256`` format, paths relative to ``--root``). A
 missing pin is written on first fetch; afterwards any mismatch, or an unpinned file, fails. Needs the AWS CLI
-(``$AWS_CLI``, default ``aws``) with credentials (``source environment_pegasus.sh``).
+(``$AWS_CLI``, default ``aws``) with credentials.
 """
 from __future__ import annotations
 
