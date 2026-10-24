@@ -212,3 +212,85 @@ row for the component's `panels` option, which shows a subset or builds the grid
 > uploaded to `s3://pegasus-model-weights/next-step-prediction/s9_crossphylum/`. `configs/s9_crossphylum.yaml` encodes this
 > same recipe (narrow MLM, λ=0.5, 10,000 steps = 1 epoch), so `retrain=false` reproduces the bundle from those
 > exact weights and `retrain=true` retrains the same recipe and re-pins.
+
+## Model ablation (one lever at a time)
+
+What does each modeling choice actually buy? `source-data/ablation/` holds a one-lever ablation of the
+primary recipe: every arm changes exactly **one** thing against the committed model and is scored on the same
+held-out fixations, so the table reads as a decomposition of the headline numbers.
+
+```
+source-data/ablation/
+  ablation.yaml         # single source of truth: arms + overrides + corpus/weights provenance + bootstrap spec
+  scores.json           # the committed per-fixation seam: every arm's scores on identical rows (promoted by hand)
+  curves/<arm>.jsonl    # the trained arms' card curves (promoted by hand, like the sweep's)
+  ablation.json         # the table itself — BUILT from scores.json by `snakemake s9` (rule s9_ablation_table)
+```
+
+| arm | what changes | trained |
+|---|---|---|
+| `primary` | nothing — the committed recipe, re-scored as the anchor | no (pinned weights) |
+| `zeroshot` | no fine-tuning at all: raw ESM-C, κ=1, every mutation equally likely | no |
+| `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
+| `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
+| `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
+| `aa` | amino acids only: no codons, no synonymous change, 19·L candidates | yes, 2,000 steps |
+
+**There is no retraining noise floor.** No same-recipe re-run (the primary recipe at `train.seed=1` and `=2`)
+is trained, so every interval here comes from resampling held-out clades. That covers sampling over the
+held-out set but *not* run-to-run variability from data order, the MLM masks and initialization, so a null
+result reads "indistinguishable given sampling" rather than "inside the retraining floor". The plumbing is in
+place (`train.seed` reaches data order and the MLM masks at the manifold ref below), so adding the floor later
+is two arms and ~3 h on one H100.
+
+The amino-acid arm is scored on a different candidate set from the others, so only the **amino-acid-space**
+columns compare it with them: each nucleotide arm's probabilities are summed onto the same 19·L grid of
+single amino-acid changes. `ablation.json` also carries `code_only`, the information gain of the genetic code
+alone on that grid (a flat distribution over the reachable codon changes, no model) — the part of every arm's
+amino-acid-space number that is reachability rather than prediction.
+
+Train and score the arms on a CUDA host with manifold ref `40cf93a` (branch `s9-ablation`, off the
+DFE-capable `card-curve-dfe`), which adds the three flags the arms set. `scripts/run_ablation.sh` is the
+driver, shared with the rubisco ablation like the two laptop builds. It is resumable at both steps (it skips
+an arm whose curve already reaches that arm's own step count, and one whose `strat.json` exists), and it
+guards the pooled-corpus sha and the primary weights' sha before starting:
+
+```bash
+# Pre-flight first: 20 steps per training arm, plus the unmodified base recipe end to end (its step-0 held-out
+# nonsynonymous information gain must land on the committed card curve's 0.4417), plus an eval of the two arms
+# whose scoring path is new. Nothing it writes collides with the real run.
+SMOKE=1 bash scripts/run_ablation.sh s9 2>&1 | tee logs/s9/ablation_smoke.out
+
+# The real run: 4 trainings + 6 evals. A full fine-tuning arm peaks at ~31 GB (measured, including the MLM
+# co-train forward at its 1024-token cap) and trains at ~0.1-0.15 s/step on an H100, so an arm is ~40-60 min
+# and one lane finishes in ~5-6 h. LANES=2 fits two arms on an 80 GB card and mainly overlaps the serial
+# overhead — the dataset builds, the 21 card evals per arm and the eval-card passes. Measured end to end:
+# ~2.5 h for the six arms, with a full 10,000-step arm taking 57-77 min depending on lane contention.
+# DRY_RUN=1 prints the per-arm commands.
+LANES=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+    setsid nohup bash scripts/run_ablation.sh s9 > logs/s9/ablation.out 2>&1 < /dev/null &
+```
+
+Then pull the bundles back and build the table (laptop, no GPU):
+
+```bash
+rsync -av <host>:~/nsp-ablation/s9/data/ablation/ s9/data/ablation/      # one <arm>/strat.json per arm
+snakemake --cores 1 s9_ablation_scores                                   # join -> s9/data/ablation/scores.json
+cp s9/data/ablation/scores.json s9/source-data/ablation/scores.json      # promote (as for the sweep curves)
+cp s9/data/ablation/curves/*.jsonl s9/source-data/ablation/curves/
+snakemake --cores 1 s9                                                   # -> source-data/ablation/ablation.json
+```
+
+The join is where the checks live: it refuses to write unless every arm's rows line up with the corpus
+records by `rec` (with matching roles), the re-scored primary reproduces the committed bundle's held-out
+numbers (information gain 1.5279, top-10% recall 0.7338, all-substitution 1.2578), and the amino-acid-space
+columns satisfy their algebra against the genetic code computed independently from the corpus. The table
+build then reduces that file: means over identical rows, paired differences from the primary, and a 95%
+interval from resampling **held-out clades** — not individual fixations, which share ancestry within a clade.
+A clade is a maximal connected block of held-out nodes (its root is a held-out node whose parent is not held
+out). The five trees hold 778 of them, but the corpus's 13,975 held-out records sit on 3,626 branches
+falling in 640 clades, 435 of which contain an amino-acid-changing fixation; the resampling draws the clades
+that carry rows, so it is over 640 and 435 units respectively.
+
+> **Weights are not published for the ablation arms.** As with the sweep, the per-fixation scores are the
+> seam: `scores.json` plus the card curves, not four 2.3 GB checkpoints.

@@ -45,6 +45,23 @@ with open(S9_SWEEP_YAML) as _sfh:
 S9_SWEEP_ARMS = [a["id"] for a in _SWEEP["arms"]]                        # 6 arms (anchor + 5 lever arms)
 S9_SWEEP_CURVES = [f"{S9_SWEEP_DIR}/curves/{a}.jsonl" for a in S9_SWEEP_ARMS]
 
+# --- Model ablation (one lever at a time against the primary recipe) --------------------------
+# ablation.yaml is the single source of truth (arms + overrides), read by both the GPU dispatcher
+# (scripts/run_ablation.sh s9) and the two laptop builds below; the scripts are shared with the rubisco
+# ablation (rubisco/rubisco.smk). The GPU host writes one eval bundle per arm
+# into the gitignored s9/data/ablation/<arm>/; s9_ablation_scores joins those into scores.json, which is
+# promoted BY HAND to source-data/ablation/ (like the sweep curves). s9_ablation_table then builds the
+# committed table from the promoted file, so a laptop reproduces ablation.json with no GPU and no bundles.
+S9_ABLATION_DIR = "s9/source-data/ablation"
+S9_ABLATION_YAML = f"{S9_ABLATION_DIR}/ablation.yaml"
+S9_ABLATION_SCORES = f"{S9_ABLATION_DIR}/scores.json"          # promoted seam (per-fixation rows, all arms)
+S9_ABLATION_TABLE = f"{S9_ABLATION_DIR}/ablation.json"         # the committed table (built from it)
+S9_ABLATION_BUNDLES = "s9/data/ablation"                       # eval bundles from the GPU host (gitignored)
+S9_ABLATION_SCORES_OUT = f"{S9_ABLATION_BUNDLES}/scores.json"  # what the join writes (gitignored)
+with open(S9_ABLATION_YAML) as _afh:
+    _ABLATION = yaml.safe_load(_afh)
+S9_ABLATION_ARMS = [a["id"] for a in _ABLATION["arms"]]                  # 6 arms, one table row each
+
 PHYLA = ["actino", "bacillota", "bacter", "cyano", "pseudo"]   # pooled cross-phylum S9 (PF00380.20); pseudo added for the 5-phylum sweep pool
 
 # S3 keys are the single source of truth in the pin; read them at parse time.
@@ -85,6 +102,7 @@ rule all_s9:
         S9_SEAM,
         S9_FIG,
         S9_CARD_CURVE_FIG,
+        S9_ABLATION_TABLE,
 
 
 rule s9_fitness_effects_data:
@@ -125,6 +143,60 @@ rule s9_card_curve_data:
         mkdir -p logs/s9
         python scripts/build_card_curve_data.py --sweep {S9_SWEEP_DIR} \
             --out-dir viz/card-curve/data 2>&1 | tee {log}
+        """
+
+
+rule s9_ablation_scores:
+    """Join the ablation arms' eval bundles into s9/data/ablation/scores.json (laptop; no GPU).
+
+    Inputs are the per-arm strat.json files the GPU dispatcher wrote (rsynced back into the gitignored
+    s9/data/ablation/) and the committed bundle the re-scored primary must reproduce; the script also reads
+    the pinned corpus and the five pinned trees (for the held-out clades). Promote the output + curves/ to
+    source-data/ablation/ by hand, as for the sweep curves; the committed table is then rebuilt from the
+    promoted file by s9_ablation_table. Not in `rule all`: a laptop with no bundles has nothing to join."""
+    input:
+        script="scripts/build_ablation_scores.py",
+        manifest=S9_ABLATION_YAML,
+        anchor=S9_SEAM[0],                                     # the committed strat.json
+        strat=expand(f"{S9_ABLATION_BUNDLES}/{{arm}}/strat.json", arm=S9_ABLATION_ARMS),
+    params:
+        # The corpus and trees are params, not inputs: naming them as inputs puts the S3 fetch rules in this
+        # rule's DAG, and a fetch that fails (no credentials) deletes the file it was "rebuilding". The script
+        # checks them itself, more strictly: the corpus's decompressed sha256 and record count against the
+        # manifest, and a clear failure if a tree is missing.
+        corpus=S9_CORPUS,
+        trees=expand("s9/data/auspice/{phylum}.auspice.json", phylum=PHYLA),
+    output:
+        S9_ABLATION_SCORES_OUT,
+    log:
+        "logs/s9/ablation_scores.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python scripts/build_ablation_scores.py --manifest {input.manifest} \
+            --bundles {S9_ABLATION_BUNDLES} --corpus {params.corpus} --trees {params.trees} \
+            --anchor {input.anchor} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule s9_ablation_table:
+    """Reduce the promoted per-fixation scores to the committed ablation table (laptop; no GPU).
+
+    This is the rule `snakemake s9` runs: it rebuilds source-data/ablation/ablation.json from the committed
+    scores.json, so the table in the manuscript section is reproducible from the repo alone."""
+    input:
+        script="scripts/build_ablation_table.py",
+        scores=S9_ABLATION_SCORES,
+    output:
+        S9_ABLATION_TABLE,
+    log:
+        "logs/s9/ablation_table.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python scripts/build_ablation_table.py --scores {input.scores} --out {output} 2>&1 | tee {log}
         """
 
 
