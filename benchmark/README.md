@@ -90,6 +90,51 @@ parameters from scratch. The primaries fine-tune pretrained ESM-C 600M and use c
 rates and synonymous records. The results compare these complete methods on the same data split; they
 do not isolate the contribution of architecture, pretraining, the genetic code or pooling across phyla.
 
+## Results
+
+The committed [S9 table](source-data/s9/benchmark.json) and [rbcL table](source-data/rubisco/benchmark.json)
+use 95% intervals from 2,000 held-out-clade bootstrap draws, seed 0.
+Each draw samples whole clades with replacement and retains all their fixations. Differences from the
+primary use the same rows and bootstrap draws, so they are paired.
+
+### S9
+
+| model | AA-space IG (nats) | hit@10 |
+|---|---|---|
+| uniform reference | 0.0000 | 0.1000 |
+| genetic code alone | 1.2095 | — |
+| antiGen PSSM | −0.2543 [−0.540, −0.002] | 0.5354 [0.505, 0.566] |
+| antiGen, published architecture, **64-epoch budget** | 2.2145 [2.044, 2.376] | 0.8656 [0.829, 0.896] |
+| primary | 2.7177 [2.549, 2.877] | 0.9352 [0.908, 0.957] |
+
+The paired antiGen-minus-primary difference is −0.5032 nats [−0.566, −0.438] and −6.96 recall percentage
+points [−8.68, −5.26]. The selected antiGen epochs range from 59 to 63. Thus **2.2145 is not the result at
+the published 32-epoch budget**. Restricting the committed curves to 32 epochs gives 2.1267 nats and
+0.8489 recall; the original S9 run did not retain per-fixation scores at that budget, so it has no paired
+interval in this seam.
+
+### rbcL
+
+| model | AA-space IG (nats) | hit@10 |
+|---|---|---|
+| uniform reference | 0.0000 | 0.1000 |
+| genetic code alone | 1.1957 | — |
+| antiGen PSSM | 1.0613 [0.704, 1.381] | 0.8392 [0.809, 0.866] |
+| antiGen, published 32-epoch budget | 3.2771 [3.072, 3.461] | 0.9090 [0.883, 0.930] |
+| antiGen, 64-epoch budget | 3.3783 [3.174, 3.563] | 0.9117 [0.888, 0.932] |
+| primary | 3.5903 [3.406, 3.758] | 0.9229 [0.906, 0.938] |
+
+rbcL retains per-fixation outputs at both budgets (`report_epochs: [32, 64]`). The paired difference at
+64 epochs is −0.2120 nats [−0.260, −0.169] and −1.12 recall percentage points [−2.09, −0.31]. At 32 epochs
+it is −0.3132 nats [−0.363, −0.267] and −1.40 points [−2.54, −0.53]. The selected epoch is the budget
+boundary, 64, and information gain increased by 0.101 nats from epochs 32 to 64. A longer run could narrow
+the gap; this experiment does not establish convergence.
+
+The intervals measure sampling over the held-out clades for these fitted models. There are no repeated
+training seeds, and checkpoint selection used the same held-out split that is reported here. The
+bootstrap neither measures run-to-run variability nor corrects for checkpoint selection. It is therefore
+not an independent test-set estimate after model selection.
+
 ## Reproduce
 
 Run commands from the repository root. The following rebuilds both committed tables using the laptop
@@ -187,3 +232,22 @@ snakemake --cores 1 benchmark
 
 Commit the promoted scores, curves, rebuilt tables and any deliberate manifest changes together. The
 antiGen weights are not part of the published seam; its per-fixation outputs and training curves are.
+
+## Validation of this reorganization
+
+On 2026-10-24, both primaries were independently evaluated on conatus's H100 from the checkpoint and
+config hashes in the manifests, using manifold `b7d54500306e5b2eaab5a621fcfd30a1fa9316ed`, PyTorch
+2.9.1+cu128 and batch size 64. The resulting scores reproduced both headline means and confidence
+intervals above. Their provenance is recorded in `scores.json` and `benchmark.json` under
+`_meta.primary_source`. The existing antiGen predictions and curves were retained, so the comparison
+isolates this reorganization and independent primary scoring from antiGen retraining.
+
+The standalone Snakemake table build and the complete 21-job dry run passed on conatus. A two-epoch
+antiGen smoke run exercised the relocated trainer and source checks. The regression tests cover row
+pairing, provenance, candidate geometry, epoch budgets and the reported benchmark numbers. With pytest
+installed, run them from this directory's `tests/` folder:
+
+```bash
+cd benchmark/tests
+python -m pytest -q --rootdir . --confcutdir .
+```
