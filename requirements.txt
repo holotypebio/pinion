@@ -16,6 +16,11 @@ zstandard
 # = UMAP on the retained PCs. Only that rule needs them; it consumes the GPU logp.npz dump.
 scikit-learn
 umap-learn
+# For the rubisco context analyses (rubisco/scripts/context_gain.py, effect_shifts.py, dnds_calibration.py): torch runs
+# the trained model's DNA-only mutation-spectrum head (scripts/vendor/mu_head.py) on CPU or MPS, and safetensors
+# loads its weights from the model file. No ESM-C and no manifold.
+torch
+safetensors
 # For the rubisco ablation's supplementary SVG (rubisco/scripts/build_ablation_dfe_figure.py): fonttools subsets the
 # embedded IBM Plex faces, brotli writes them as WOFF2, and scipy (also a scikit-learn dependency) gives Spearman rho.
 fonttools

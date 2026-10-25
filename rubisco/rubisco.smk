@@ -2,12 +2,15 @@
 # (narrow MLM co-train, λ=0.5, ~1 epoch, contextual mu, one kappa) applied to one rbcL phylogeny.
 #
 # Mirrors s9/s9.smk minus the pooling (one analysis -> the fetched corpus is used as-is), the broad rehearsal and
-# the sweep. Laptop-runnable rules fetch + pin the inputs and build the narrow MLM and scoring corpora; GPU-host
-# rules (train-card -> select-ckpt -> weights -> eval-card, and score-gamma) produce the eval bundle, promoted by
-# hand to rubisco/source-data/fitness-effects/ (the seam has no producing rule). One deliberate divergence from
-# s9.smk: under retrain=true the weights are exported locally and published to S3 by a separate laptop-side
-# rule (rubisco_publish_weights), so a GPU host without AWS credentials can run the whole GPU chain. See
-# rubisco/README.md.
+# the sweep. Laptop rules fetch + pin the inputs, build the narrow MLM and scoring corpora, run the context analyses
+# and build the figure data; GPU-host rules (train-card -> select-ckpt -> export, eval-card, score-gamma, dump-logp)
+# produce the eval bundle and the per-node log-prob dump, promoted by hand to rubisco/source-data/ (the seams have
+# no producing rule). Two deliberate divergences from s9.smk:
+#   - The GPU rules exist only under `--config gpu=true` (the GPU host). On the laptop their outputs, synced back
+#     from the host, are plain inputs, so a laptop build can never schedule a GPU job (or delete its output).
+#   - Freshly trained weights are exported locally on the host and pinned + uploaded to S3 by a separate laptop rule
+#     (rubisco_publish_weights), so the GPU host needs no AWS sign-in.
+# See rubisco/README.md.
 #
 # Included .smk files share one Python namespace (s9.smk's lambdas read its globals at DAG time), so every
 # module-level name here carries a RUBISCO_ / _RUBISCO_ prefix. Never rebind s9's names (_PIN, AWS_FLAG, ...).
@@ -61,6 +64,7 @@ with open(RUBISCO["model_pin"]) as _rubisco_mfh:
 RUBISCO_MODEL_S3 = _RUBISCO_MODELPIN["assets"][RUBISCO_RUN]["s3"]     # .../<run_name>/model.safetensors
 RUBISCO_MODEL_S3_PREFIX = RUBISCO_MODEL_S3.rsplit("/", 1)[0]         # .../<run_name>
 RUBISCO_RETRAIN = str(config.get("retrain", True)).lower() not in ("false", "0", "no")
+RUBISCO_GPU = str(config.get("gpu", False)).lower() in ("true", "1", "yes")  # the GPU host passes --config gpu=true
 
 # Auspice fitness annotation (same scheme as S9: uncapped scoring corpus -> per-branch gamma -> node attrs).
 RUBISCO_AUSPICE = "rubisco/data/auspice/rbcL.auspice.json"
@@ -70,7 +74,7 @@ RUBISCO_BRANCH_FITNESS = "rubisco/source-data/fitness-effects/branch_fitness.jso
 RUBISCO_AUSPICE_OUT = "rubisco/data/auspice/rbcL.fitness.auspice.json"
 
 # Preference-profile embedding (Analysis 2): a GPU dump of every node's per-site 20-AA log-probs (logp.npz,
-# gitignored, ~1.8 GB) -> laptop PCA/UMAP of the within-site-centered preference profiles + accessible
+# gitignored, ~1 GB) -> laptop PCA/UMAP of the within-site-centered preference profiles + accessible
 # positive-selection counts -> preference_embedding.json -> pushed onto the fitness tree as PC1/PC2/UMAP/count
 # node attrs (Auspice scatterplot). preference_embedding.json is the committed seam (promoted by hand from
 # rubisco/data/context/, like the eval bundle); logp.npz and the annotated tree stay gitignored in data/.
@@ -185,6 +189,7 @@ rule rubisco_context_gain:
         strat="rubisco/source-data/fitness-effects/strat.json",
     output:
         RUBISCO_CONTEXT_OUT,
+    threads: 8                                    # torch (the LBFGS fit, the CPU MuHead) honors OMP_NUM_THREADS
     log:
         "logs/rubisco/context_gain.txt",
     shell:
@@ -262,9 +267,8 @@ rule rubisco_ablation_aa_dfe:
         script="rubisco/scripts/matched_pool_dfe.py",
         lib=["rubisco/scripts/dnds_calibration.py", "rubisco/scripts/effect_shifts.py",
              "rubisco/scripts/preference_profiles.py"],
-        # ancient(): GPU outputs, never rebuilt here
-        dump=ancient(RUBISCO_AA_LOGP),
-        bundle=ancient(f"{RUBISCO_ABLATION_BUNDLES}/aa/dfe.json"),
+        dump=RUBISCO_AA_LOGP,                                  # GPU outputs, synced back from the host
+        bundle=f"{RUBISCO_ABLATION_BUNDLES}/aa/dfe.json",
         anchor="rubisco/source-data/fitness-effects/dfe.json",
         corpus=RUBISCO_CORPUS,
         auspice=RUBISCO_AUSPICE,
@@ -403,12 +407,14 @@ rule rubisco_scoring_corpus:
         """
 
 
-# ---- GPU host (CUDA GPU): produce the model weights, then score. Not in `rule all`; run explicitly. ----
+# ---- Model weights -----------------------------------------------------------------------------------------
 #
-# retrain=true trains + selects + exports the weights locally (no network); rubisco_publish_weights then pins and
-# uploads them from a credentialed machine. retrain=false downloads the pinned weights and skips training.
+# On the GPU host with retrain=true: train-card -> select-ckpt -> export the selected weights (a local copy, no
+# network); rubisco_publish_weights then pins and uploads them from the laptop. Everywhere else the weights are the
+# pinned ones, downloaded from S3 and sha-verified, or kept when already present: copied onto a GPU host that is not
+# signed in to AWS, or synced back to the laptop after a retrain (before publishing).
 
-if RUBISCO_RETRAIN:
+if RUBISCO_GPU and RUBISCO_RETRAIN:
 
     rule rubisco_train_card:
         """Co-train the rbcL substitution predictor (manifold train-card). GPU host only."""
@@ -462,109 +468,162 @@ if RUBISCO_RETRAIN:
             cp {params.rundir}/$(cat {input.best})/model.safetensors {output} 2>&1 | tee {log}
             """
 
-    rule rubisco_publish_weights:
-        """Record the trained weights' sha256 in model.pin.yaml and upload them (+ card_curve.jsonl) to
-        s3://pegasus-model-weights/next-step-prediction/<run_name>/. Run on a machine with AWS credentials (the
-        laptop), after the GPU outputs are synced back. --record forces the pin to the fresh weights."""
-        input:
-            weights=RUBISCO_WEIGHTS,
-            card=RUBISCO_CARD_CURVE,
-        output:
-            RUBISCO_PUBLISHED,
-        params:
-            s3=RUBISCO_MODEL_S3, prefix=RUBISCO_MODEL_S3_PREFIX,
-            pin=RUBISCO["model_pin"], run=RUBISCO_RUN, flag=RUBISCO_AWS_FLAG,
-        log:
-            "logs/rubisco/publish_weights.txt",
-        shell:
-            """
-            set -euo pipefail
-            mkdir -p logs/rubisco
-            (
-              python scripts/verify_pin.py --record {params.pin} {params.run} {input.weights}
-              aws s3 cp {params.flag} {input.weights} {params.s3}
-              aws s3 cp {params.flag} {input.card} {params.prefix}/card_curve.jsonl
-              echo "{params.s3} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > {output}
-            ) 2>&1 | tee {log}
-            """
-
 else:
 
-    rule rubisco_model_weights:
-        """Download the pinned model weights (+ card curve) from S3 and verify the sha (retrain=false)."""
+    rule rubisco_fetch_weights:
+        """Download the pinned model weights from S3 and verify their sha256 against model.pin.yaml."""
         output:
-            weights=RUBISCO_WEIGHTS,
-            card=RUBISCO_CARD_CURVE,
+            RUBISCO_WEIGHTS,
         params:
-            s3=RUBISCO_MODEL_S3, prefix=RUBISCO_MODEL_S3_PREFIX,
-            pin=RUBISCO["model_pin"], run=RUBISCO_RUN, flag=RUBISCO_AWS_FLAG,
+            s3=RUBISCO_MODEL_S3, pin=RUBISCO["model_pin"], run=RUBISCO_RUN, flag=RUBISCO_AWS_FLAG,
         log:
-            "logs/rubisco/model_weights.txt",
+            "logs/rubisco/fetch_weights.txt",
         shell:
             """
             set -euo pipefail
-            mkdir -p logs/rubisco rubisco/data/weights "$(dirname {output.card})"
+            mkdir -p logs/rubisco rubisco/data/weights
             (
-              aws s3 cp {params.flag} {params.s3} {output.weights}
-              python scripts/verify_pin.py {params.pin} {params.run} {output.weights}
-              aws s3 cp {params.flag} {params.prefix}/card_curve.jsonl {output.card}
+              aws s3 cp {params.flag} {params.s3} {output}
+              python scripts/verify_pin.py {params.pin} {params.run} {output}
             ) 2>&1 | tee {log}
             """
 
+    rule rubisco_fetch_card_curve:
+        """Download the pinned weights' training card curve from S3 (eval-card copies it into the bundle). A rule of
+        its own, so a missing curve never re-downloads, and overwrites, weights that are already present."""
+        output:
+            RUBISCO_CARD_CURVE,
+        params:
+            prefix=RUBISCO_MODEL_S3_PREFIX, flag=RUBISCO_AWS_FLAG,
+        log:
+            "logs/rubisco/fetch_card_curve.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/rubisco "$(dirname {output})"
+            aws s3 cp {params.flag} {params.prefix}/card_curve.jsonl {output} 2>&1 | tee {log}
+            """
 
-rule rubisco_eval_card:
-    """Score the model weights into the eval bundle (manifold eval-card). GPU host only.
 
-    Writes strat.json + dfe.json + card_curve.jsonl to the gitignored rubisco/data/bundle/; promote to the
-    committed seam (rubisco/source-data/fitness-effects/) with a manual cp + commit. As for S9, no site.json: the
-    compact substitutions schema carries no per-candidate alignment columns."""
+rule rubisco_publish_weights:
+    """Record freshly trained weights' sha256 in model.pin.yaml and upload them (+ card_curve.jsonl) to
+    s3://pegasus-model-weights/next-step-prediction/<run_name>/. Laptop (signed in to AWS), after the GPU host's
+    weights and card curve are synced back. --record forces the pin to the fresh weights."""
     input:
         weights=RUBISCO_WEIGHTS,
-        card_curve=RUBISCO_CARD_CURVE,
-        corpus=RUBISCO_CORPUS,
-        config=RUBISCO_CONFIG,
+        card=RUBISCO_CARD_CURVE,
     output:
-        RUBISCO_EVAL_OUT,
+        RUBISCO_PUBLISHED,
     params:
-        run=RUBISCO_RUN,
+        s3=RUBISCO_MODEL_S3, prefix=RUBISCO_MODEL_S3_PREFIX,
+        pin=RUBISCO["model_pin"], run=RUBISCO_RUN, flag=RUBISCO_AWS_FLAG,
     log:
-        "logs/rubisco/eval_card.txt",
+        "logs/rubisco/publish_weights.txt",
     shell:
         """
         set -euo pipefail
-        mkdir -p logs/rubisco rubisco/data/bundle
-        ( cd rubisco && manifold eval-card --config configs/rubisco.yaml \
-            --ckpt data/weights/{params.run}.safetensors \
-            --out-dir data/bundle ) 2>&1 | tee {log}
+        mkdir -p logs/rubisco
+        (
+          python scripts/verify_pin.py --record {params.pin} {params.run} {input.weights}
+          aws s3 cp {params.flag} {input.weights} {params.s3}
+          aws s3 cp {params.flag} {input.card} {params.prefix}/card_curve.jsonl
+          echo "{params.s3} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > {output}
+        ) 2>&1 | tee {log}
         """
+
+
+# ---- GPU host: eval bundle, branch fitness, per-node log-probs (defined only under --config gpu=true) ---------
+#
+# Run in the manifold env, with its `manifold` and `python` first on PATH. The outputs land in the gitignored
+# rubisco/data/; the laptop syncs them back and promotes the seams by hand.
+
+if RUBISCO_GPU:
+
+    rule rubisco_gpu:
+        """Everything the laptop needs from the GPU host: the eval bundle, branch fitness and the logp dump (and,
+        under retrain=true, the trained weights and their card curve on the way)."""
+        input:
+            RUBISCO_EVAL_OUT,
+            RUBISCO_BRANCH_FITNESS_OUT,
+            RUBISCO_LOGP,
+
+    rule rubisco_eval_card:
+        """Score the model weights into the eval bundle (manifold eval-card).
+
+        Writes strat.json + dfe.json + card_curve.jsonl to the gitignored rubisco/data/bundle/; promote to the
+        committed seam (rubisco/source-data/fitness-effects/) with a manual cp + commit. As for S9, no site.json:
+        the compact substitutions schema carries no per-candidate alignment columns."""
+        input:
+            weights=RUBISCO_WEIGHTS,
+            card_curve=RUBISCO_CARD_CURVE,
+            corpus=RUBISCO_CORPUS,
+            config=RUBISCO_CONFIG,
+        output:
+            RUBISCO_EVAL_OUT,
+        params:
+            run=RUBISCO_RUN,
+        log:
+            "logs/rubisco/eval_card.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/rubisco rubisco/data/bundle
+            ( cd rubisco && manifold eval-card --config configs/rubisco.yaml \
+                --ckpt data/weights/{params.run}.safetensors \
+                --out-dir data/bundle ) 2>&1 | tee {log}
+            """
+
+    rule rubisco_score_gamma:
+        """Score every substitution of the uncapped scoring corpus (gamma = kappa*ell) and sum per branch ->
+        branch_fitness.json, for the Auspice fitness annotation. Promote to the committed seam by hand like the eval
+        bundle."""
+        input:
+            weights=RUBISCO_WEIGHTS,
+            corpus=RUBISCO_SCORING_CORPUS,
+            script="scripts/score_gamma.py",
+        output:
+            RUBISCO_BRANCH_FITNESS_OUT,
+        params:
+            group=RUBISCO_GROUP,
+        log:
+            "logs/rubisco/score_gamma.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/rubisco rubisco/data/bundle
+            python scripts/score_gamma.py \
+                --corpus {input.corpus} \
+                --ckpt {input.weights} \
+                --group {params.group} \
+                --out {output} 2>&1 | tee {log}
+            """
+
+    rule rubisco_dump_logp:
+        """Forward the frozen model over EVERY tree node and dump its per-site 20-AA log-probs -> logp.npz (~1 GB,
+        gitignored): the raw material for the context analyses (preference embedding, effect shifts, C3->C4
+        convergence, the dN/dS yardstick). Deduped forward by ORF-aa string; alignment columns kept per node."""
+        input:
+            weights=RUBISCO_WEIGHTS,
+            auspice=RUBISCO_AUSPICE,
+            corpus=RUBISCO_CORPUS,
+            script="scripts/dump_logp.py",
+        output:
+            RUBISCO_LOGP,
+        params:
+            group=RUBISCO_GROUP,
+        log:
+            "logs/rubisco/dump_logp.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/rubisco rubisco/data/bundle
+            python scripts/dump_logp.py \
+                --auspice {input.auspice} --ckpt {input.weights} --corpus {input.corpus} \
+                --group {params.group} --out {output} 2>&1 | tee {log}
+            """
 
 
 # ---- Auspice fitness annotation ---------------------------------------------------------------
-
-rule rubisco_score_gamma:
-    """Score every substitution of the uncapped scoring corpus (gamma = kappa*ell) and sum per branch ->
-    branch_fitness.json. GPU host only; promote to the committed seam by hand like the eval bundle."""
-    input:
-        weights=RUBISCO_WEIGHTS,
-        corpus=RUBISCO_SCORING_CORPUS,
-        script="scripts/score_gamma.py",
-    output:
-        RUBISCO_BRANCH_FITNESS_OUT,
-    params:
-        group=RUBISCO_GROUP,
-    log:
-        "logs/rubisco/score_gamma.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p logs/rubisco rubisco/data/bundle
-        python scripts/score_gamma.py \
-            --corpus {input.corpus} \
-            --ckpt {input.weights} \
-            --group {params.group} \
-            --out {output} 2>&1 | tee {log}
-        """
-
 
 rule rubisco_annotate_auspice:
     """Annotate the rbcL Auspice tree with per-node branch_fitness + cumulative_fitness from the committed seam
@@ -594,31 +653,6 @@ rule rubisco_auspice_fitness:
 
 # ---- Preference-profile embedding (Analysis 2) ------------------------------------------------
 
-rule rubisco_dump_logp:
-    """GPU host only: forward the frozen model over EVERY tree node and dump its per-site 20-AA log-probs ->
-    logp.npz (~1.8 GB, gitignored). The raw material for the preference-profile embedding. Deduped forward by
-    ORF-aa string; alignment columns kept per node. Runs in the manifold env (imports manifold + torch)."""
-    input:
-        weights=RUBISCO_WEIGHTS,
-        auspice=RUBISCO_AUSPICE,
-        corpus=RUBISCO_CORPUS,
-        script="scripts/dump_logp.py",
-    output:
-        RUBISCO_LOGP,
-    params:
-        group=RUBISCO_GROUP,
-    log:
-        "logs/rubisco/dump_logp.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p logs/rubisco rubisco/data/bundle
-        python scripts/dump_logp.py \
-            --auspice {input.auspice} --ckpt {input.weights} --corpus {input.corpus} \
-            --group {params.group} --out {output} 2>&1 | tee {log}
-        """
-
-
 rule rubisco_preference_profiles:
     """Embed each node's mutational-preference profile (PCA then UMAP of the within-site-centered 20-AA effects
     over confident sites) and count its nucleotide-accessible positively-selected swaps (full model vs the
@@ -627,9 +661,7 @@ rule rubisco_preference_profiles:
     gitignored rubisco/data/context/; promote to the committed seam by hand (cp -> source-data/context/)."""
     input:
         script="rubisco/scripts/preference_profiles.py",
-        # ancient(): a GPU-rule output. A newer script mtime must never schedule rubisco_dump_logp here, which
-        # deletes the ~1 GB dump before failing on a laptop (no manifold).
-        dump=ancient(RUBISCO_LOGP),
+        dump=RUBISCO_LOGP,
         context_gain=RUBISCO_CONTEXT,
         auspice=RUBISCO_AUSPICE,
     output:
@@ -712,7 +744,7 @@ rule rubisco_structure_distances:
     input:
         script="rubisco/scripts/structure_distances.py",
         cif=RUBISCO_STRUCT_CIF,
-        dump=ancient(RUBISCO_LOGP),
+        dump=RUBISCO_LOGP,
     output:
         RUBISCO_STRUCT_DIST,
     log:
@@ -734,8 +766,8 @@ rule rubisco_effect_shifts:
     input:
         script="rubisco/scripts/effect_shifts.py",
         lib=["rubisco/scripts/context_gain.py", "rubisco/scripts/preference_profiles.py"],
-        dump=ancient(RUBISCO_LOGP),
-        weights=ancient(RUBISCO_WEIGHTS),
+        dump=RUBISCO_LOGP,
+        weights=RUBISCO_WEIGHTS,
         auspice=RUBISCO_AUSPICE,
         corpus=RUBISCO_CORPUS,
         strat="rubisco/source-data/fitness-effects/strat.json",
@@ -763,7 +795,7 @@ rule rubisco_c4_convergence:
     input:
         script="rubisco/scripts/c4_convergence.py",
         lib=["rubisco/scripts/effect_shifts.py", "rubisco/scripts/preference_profiles.py"],
-        dump=ancient(RUBISCO_LOGP),
+        dump=RUBISCO_LOGP,
         auspice=RUBISCO_AUSPICE,
     output:
         RUBISCO_CONVERGENCE_OUT,
@@ -789,8 +821,8 @@ rule rubisco_dnds:
         script="rubisco/scripts/dnds_calibration.py",
         lib=["rubisco/scripts/effect_shifts.py", "rubisco/scripts/preference_profiles.py",
              "rubisco/scripts/context_gain.py", "rubisco/scripts/build_context_figure.py"],
-        dump=ancient(RUBISCO_LOGP),
-        weights=ancient(RUBISCO_WEIGHTS),
+        dump=RUBISCO_LOGP,
+        weights=RUBISCO_WEIGHTS,
         auspice=RUBISCO_AUSPICE,
         corpus=ancient(RUBISCO_SCORING_CORPUS),
         context=RUBISCO_CONTEXT,

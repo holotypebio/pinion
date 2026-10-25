@@ -10,16 +10,22 @@ analyses:
 
 # Workflow flag: true (default) trains the model from scratch on the GPU host and uploads its weights to
 # S3; false reuses the pinned weights (downloads them) to regenerate the eval bundle without retraining.
-# Override per run with `snakemake --config retrain=false ...`.
+# Override per run with `snakemake --config retrain=false ...`. (rubisco reads it on the GPU host only; elsewhere it
+# always uses the pinned weights.)
 retrain: true
+
+# Workflow flag for the GPU host (rubisco): true defines the GPU rules (train-card, eval-card, score_gamma,
+# dump_logp). The host passes `--config gpu=true`; on the laptop (false) those rules don't exist, so their outputs,
+# synced back from the host, are plain inputs that a laptop build can never schedule or delete.
+gpu: false
 
 # manifold is the GPU-host tool that runs train-card / eval-card. It is NOT needed on a laptop
 # (the laptop only fetches/verifies inputs and reproduces downstream from the committed bundle).
 # Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
 manifold:
-  repo: "git+https://github.com/pegasus-research/manifold.git"
-  ref: "65c6db7"        # branch card-curve-dfe (one commit past main 05f5450): logs train/test DFE
-                        # mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
+  repo: "git+https://github.com/holotypebio/manifold.git"
+  ref: "65c6db7"        # tag s9-primary-65c6db7 (was branch card-curve-dfe, one commit past main 05f5450): logs
+                        # train/test DFE mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
                         # Required by the S9 recipe sweep + the committed s9_pseudo5_s20k bundle curve.
   torch_index: "https://download.pytorch.org/whl/cu128"
 
