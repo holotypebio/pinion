@@ -28,7 +28,7 @@ origin and runs the same statistics under the origins' family labels. CIs come f
 (families, then origins) of the per-origin values, each draw paired with one placebo set; the axis u_{-f} stays
 fixed within the bootstrap.
 
-    c4_convergence.py run --dump data/bundle/logp.npz --auspice data/auspice/rbcL.auspice.json \\
+    c4_convergence.py run --dump data/bundle/logp.rbcL.npz --auspice data/auspice/rbcL.auspice.json \\
         --out data/context/c4_convergence.json
     c4_convergence.py self-test
 """

@@ -8,8 +8,10 @@
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
 # Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`) and are wired in via
-# `include:`. `rule all` stays the lattice-metrics build so the laptop default never triggers GPU work; run a
-# per-analysis target (e.g. `snakemake s9`, `snakemake rubisco`) explicitly.
+# `include:`. The proteins' models (s9, rubisco; `proteins` in config.yaml) all come from the shared model stage,
+# model/model.smk (see model/README.md); each protein's own .smk starts from its outputs. `rule all` stays the
+# lattice-metrics build so the laptop default never triggers GPU work; run a per-analysis target (e.g.
+# `snakemake s9`, `snakemake rubisco`) explicitly.
 import glob
 
 configfile: "config.yaml"
@@ -17,6 +19,7 @@ configfile: "config.yaml"
 FIGURES = ["thinning", "lambda", "interaction", "scaling", "climb"]
 
 
+include: "model/model.smk"
 include: "s9/s9.smk"
 include: "rubisco/rubisco.smk"
 include: "trellis/trellis.smk"
@@ -47,7 +50,7 @@ rule metrics_data:
 
 
 rule s9:
-    """Build S9 figures and the ablation table from committed seams. See s9_gpu for the GPU-host target."""
+    """Build S9 figures and the ablation table from committed seams. See model/README.md for the model itself."""
     input:
         rules.all_s9.input,
 

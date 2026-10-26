@@ -4,9 +4,10 @@
 Usage:
     relabel_group.py <group>
 
-Reads one JSON object per line from stdin, sets record["group"] = <group>, and writes it back to stdout.
-Used by the s9_pool_corpus rule to collapse the per-phylum corpora onto one shared group tag so the pooled
-corpus trains under a single shared kappa (n_groups=1). Stdlib only; streams line-by-line.
+Reads one JSON object per line from stdin, sets record["group"] = <group>, and writes it back to stdout. A record
+that already carries <group> is written back unchanged, byte for byte (re-serializing it would change its bytes).
+Used by the model stage's pool rule (model/model.smk) to put a protein's source corpora on one shared group tag,
+so the pool trains under a single shared kappa (n_groups=1). Stdlib only; streams line-by-line.
 """
 import json
 import sys
@@ -22,6 +23,9 @@ def main(argv):
         if not line:
             continue
         rec = json.loads(line)
+        if rec.get("group") == group:
+            out.write(line + "\n")
+            continue
         rec["group"] = group
         out.write(json.dumps(rec, separators=(",", ":")) + "\n")
     return 0

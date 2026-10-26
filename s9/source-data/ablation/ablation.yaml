@@ -6,7 +6,7 @@
 #
 # The primary ("blue dot") model is ESM-C 600M fine-tuned on the pooled 5-phylum S9 corpus, co-trained at
 # λ=0.5 against the narrow MLM corpus for 1 epoch (10,000 steps at batch 16), with a contextual mutation-
-# spectrum head and the Kimura fixation law: configs/s9_crossphylum.yaml, unmodified. Each arm changes ONE
+# spectrum head and the Kimura fixation law: configs/s9.yaml, unmodified. Each arm changes ONE
 # lever against it and is scored on the same held-out split, so the table reads as a decomposition of the
 # headline numbers (held-out nonsynonymous info gain 1.53 nats, top-10% recall 73%).
 #
@@ -17,17 +17,17 @@
 manifold_ref: "40cf93a"              # branch s9-ablation off card-curve-dfe (418d96d); adds the three levers.
                                      # The primary's own ref 65c6db7 survives only as tag s9-primary-65c6db7
                                      # (it was amended into 418d96d, which differs only in callbacks.py).
-base_config: "configs/s9_crossphylum.yaml"       # the primary recipe, relative to the s9/ run cwd
+base_config: "configs/s9.yaml"       # the primary recipe, relative to the s9/ run cwd
 
 corpus:
-  path: "data/substitutions.jsonl.zst"                                   # canonical 5-phylum pool (s9_pool_corpus)
+  path: "data/substitutions.jsonl.zst"                                   # canonical 5-phylum pool (model_pool_corpus)
   decompressed_sha256: "a63cd9e9fd795c1899116cdf1355e623369c81fb28c6e5185a5a9fde03219841"
   records: 173595                                                        # 159,620 train / 13,975 test
   nonsyn: {train: 31949, test: 2329}                                     # observed-nonsynonymous records per split
 
 weights:                             # the primary is scored from its pinned weights, not retrained
-  run: s9_crossphylum
-  path: "data/weights/s9_crossphylum.safetensors"
+  run: s9
+  path: "data/weights/s9.safetensors"
   sha256: "b0325c4ac238600d032baffc27f9e2b4976f54b50d59130c3add6db43752b324"   # = source-data/model.pin.yaml
   pin: "source-data/model.pin.yaml"
 
@@ -63,7 +63,7 @@ arms:
   - id: primary
     label: "Primary (committed recipe)"
     train: false
-    ckpt: "data/weights/s9_crossphylum.safetensors"
+    ckpt: "data/weights/s9.safetensors"
     overrides: {}
     note: "the blue-dot model; re-scored here as the anchor (must reproduce the committed strat.json)"
 

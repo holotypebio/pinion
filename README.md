@@ -16,13 +16,15 @@ Empirical analyses live in top-level per-analysis subdirectories, each wired int
 and generated files in a gitignored `data/` and commits its small reproducibility seam under
 `source-data/`.
 
-- [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis. Fetch the pinned S3
-  inputs, then co-train and score with [`manifold`](https://github.com/holotypebio/manifold)
-  on a CUDA / H100 host using `s9_gpu --config gpu=true`. `snakemake s9` builds the fitness and recipe-sweep
-  figure data plus the ablation table from committed seams on a laptop; the runbook covers host transfers and
-  explicit laptop publishing.
+- [`model/`](model/README.md) — the model stage shared by every protein under `proteins:` in `config.yaml`
+  (`s9`, `rubisco`). It pools a protein's pinned upstream trees into one corpus, co-trains and scores with
+  [`manifold`](https://github.com/holotypebio/manifold) on a CUDA host (`<protein>_gpu --config gpu=true`), and
+  publishes the weights. Its runbook also shows how to add a protein.
+- [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis, pooled across five phyla; its model
+  comes from `model/`. `snakemake s9` builds the fitness and recipe-sweep figure data plus the ablation table
+  from committed seams on a laptop; the runbook covers the sweep and the ablation.
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
-  S9 primary recipe applied unchanged to one rbcL phylogeny. Same layout and reproducibility tiers as `s9/`;
+  S9 primary recipe applied unchanged to one rbcL phylogeny (model from `model/`), plus the context analyses;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
 - [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ,
   interaction and scaling figures. A 108-arm lattice sweep and a 90-arm scaling sweep trained with manifold

@@ -21,7 +21,7 @@ manifold_ref: "40cf93a"              # branch s9-ablation off card-curve-dfe (41
 base_config: "configs/rubisco.yaml"  # the primary recipe, relative to the rubisco/ run cwd
 
 corpus:
-  path: "data/substitutions.jsonl.zst"                                   # the rbcL corpus, as fetched (one group)
+  path: "data/substitutions.jsonl.zst"                                   # the pool of the one rbcL source (= its records)
   decompressed_sha256: "12df586ab2c4a09f7f41f26d0a44e6de0a5a5a325ec5d07955f7e7854dc592fd"
   records: 166006                                                        # 155,173 train / 10,833 test
   nonsyn: {train: 59036, test: 4657}                                     # observed-nonsynonymous records per split

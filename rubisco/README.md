@@ -11,10 +11,12 @@ per-branch fitness back onto the tree. This is the [S9 primary](../s9/README.md)
 
 ```
 configs/
-  rubisco.yaml            # manifold recipe = s9/configs/s9_crossphylum.yaml with only group/run_name/project changed
+  rubisco.yaml            # manifold recipe = s9/configs/s9.yaml with only group/run_name/project changed
+scripts/                  # the context analyses, the ablation's DFE supplement, the context figure build
 source-data/              # VERSIONED
-  corpus.pin.yaml         # S3 corpus + auspice tree (sha256 from upstream meta.json) + the narrow MLM corpus sha
-  model.pin.yaml          # trained weights on S3, keyed by run_name: sha256 (the model pin)
+  corpus.pin.yaml         # the one source, rbcL: corpus + auspice tree (sha256 from upstream meta.json, analysis)
+                          #   + the narrow MLM corpus sha + the 8RUC structure
+  model.pin.yaml          # trained weights on S3, keyed by protein: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
                           #   + the synonymous yardstick: dnds.json
@@ -25,34 +27,31 @@ source-data/              # VERSIONED
                           #   effect_shifts.json, effect_shifts.branches.tsv (Analysis 3: branch effect shifts)
   ablation/               # the one-lever model ablation: ablation.yaml (arms) + scores.json, curves/ (promoted
                           #   seam) + ablation.json (the table, built from scores.json)
-data/                     # GITIGNORED: fetched corpus + tree, narrow MLM + scoring corpora, runs, weights, bundle
+data/                     # GITIGNORED: the model stage's corpora, tree, runs, weights, bundle; the analyses' outputs
 ```
 
-The helpers (`verify_pin.py`, `select_ckpt.py`, `build_narrow_mlm_corpus.py`, `score_gamma.py`, `dump_logp.py`,
-`annotate_auspice_fitness.py`, `vendor/build_substitutions.py`) are shared with S9 and live in the top-level
-[`scripts/`](../scripts/). As for S9, the reproducibility seams under `source-data/` have no producing rule: they are
-promoted from `data/` by hand. The bundle has no `site.json`, because the compact substitutions schema has no
-per-candidate alignment columns.
+The model itself comes from the shared [model stage](../model/README.md) (`model/model.smk`, entry
+`proteins.rubisco` in `config.yaml`): it fetches the source, pools it, builds the narrow MLM and scoring corpora,
+trains, scores and dumps on the GPU host, and publishes the weights. `rubisco.smk` holds only the analyses that
+start from those outputs. As for S9, the reproducibility seams under `source-data/` have no producing rule: they
+are promoted from `data/` by hand.
 
 ## How it differs from S9
 
-- **One analysis, no pooling.** The fetched corpus is used as-is. Its records already carry the single group
-  `rubisco-nt-full-rbcL` (one κ), so there is no pool/relabel step and no broad atlas rehearsal.
+- **One source.** `proteins.rubisco.sources` is `[rbcL]`. Its records already carry the recipe's group
+  `rubisco-nt-full-rbcL` (one κ), so the pool of this one source is its corpus byte for byte, and there is no
+  broad atlas rehearsal. rbcL is also the one scored tree.
 - **Inputs:** 166,006 records (155,173 train / 10,833 test; 63,693 nonsynonymous) from a 53,934-tip tree
   (61,193 before `max_per_parent=4` tip dereplication; 91,638 nodes). The tree is rooted upstream
   (Chlorophyta/Streptophyta), so there is no reroot or outlier pruning.
 - **Steps:** one epoch is 9,698 steps at batch 16. The recipe keeps S9's 10,000 (= 1.03 epochs), so the cosine
   schedule and the 500-step card-eval cadence match. Card evals fire only on multiples of `card_eval_steps`, and
-  `select_ckpt` needs one at the saved step.
+  `model_select_ckpt` needs one at the saved step.
 - **Sequence length:** rbcL is ~475 aa vs S9's ~130, so training costs several times more per step.
 - **Upstream build:** the tree comes from the curated build in the `rubisco` repo (reviewed exclusions, IQ-TREE
   inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The corpus is
   substitutions commit `3f153eb` (clean). This is pin tag `-v2`; v1 (commit `ecc1dc0`, built dirty, tree of
   2026-10-11) is superseded and remains in the S3 version history.
-
-Both analyses define GPU rules only under `--config gpu=true`. On the laptop, GPU bundle outputs synced back
-from the host are plain inputs. Both export freshly trained weights on the host and publish them from the laptop
-(`rubisco_publish_weights` here), so a fully staged host needs no AWS sign-in.
 
 ## Reproduce
 
@@ -64,126 +63,34 @@ There are three tiers:
 - **Retrain from scratch (`retrain=true`, the default).** Steps 1–8: about 3 h on one H100 for the primary model
   (step 4), plus ~9 h for the ablation (step 7).
 
-Run every command from the repo root: the laptop checkout, or `~/next-step-prediction` on the host.
-
-- **Laptop** blocks need AWS access to `s3://pegasus-training-data` and `s3://pegasus-model-weights` (writing to
-  the latter only to publish). Access comes from an AWS CLI v2 profile signed in through IAM Identity Center
-  (`aws sso login`), exported as `AWS_PROFILE`. No access keys are stored anywhere.
-- **Host** blocks need a CUDA GPU with 80 GB. The recipe peaks at ~48 GB at batch 16, so a 40 GB A100 does not
-  fit. The host needs neither an AWS sign-in nor GitHub access: code and inputs reach it by rsync from the laptop,
-  and results come back the same way.
-
-Steps marked *retrain=false only* or *retrain=true only* are the one place the two paths differ. Snakemake reads
-everything after `--config` as config entries, so targets go before it. In every laptop shell, first set:
+Run every command from the repo root: the laptop checkout, or `~/next-step-prediction` on the host. In every
+laptop shell, first set:
 
 ```
+P=rubisco
 HOST=ubuntu@<ip>                     # ssh destination of the GPU host
+export AWS_PROFILE=holotype
 ```
 
-### 1. Laptop setup (once)
+### 1–5. The model (laptop, then host, then laptop)
 
-```
-git clone git@github.com:holotypebio/next-step-prediction.git && cd next-step-prediction
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt                                # snakemake, numpy, torch (CPU/MPS), umap-learn, ...
-git clone git@github.com:holotypebio/manifold.git ../manifold   # source of the host's manifold installs
-export AWS_PROFILE=holotype                                     # IAM Identity Center profile in ~/.aws/config
-aws sso login --profile holotype                                # AWS CLI v2 (brew install awscli); about weekly
-aws sts get-caller-identity
-```
+Follow [the model runbook](../model/README.md#reproduce), steps 1–5, with `P=rubisco`:
 
-### 2. Fetch and build the inputs (laptop)
+1. Laptop setup.
+2. `snakemake --cores 4 rubisco_inputs`, adding `--config retrain=false` to also fetch the pinned weights.
+3. Stage the host with `rubisco/data/host-inputs.txt`.
+4. `rubisco_gpu --config gpu=true` on the host.
+5. Pull back, publish (`rubisco_publish_weights`, retrain only), promote the eval seam and run
+   `rubisco_auspice_fitness`.
 
-```
-# The corpus and tree (sha-verified against corpus.pin.yaml), the narrow MLM corpus (every train node of the tree;
-# trust-on-first-use sha in corpus.pin.yaml) and the uncapped scoring corpus (every branch, for score_gamma):
-snakemake --cores 1 rubisco/data/substitutions.jsonl.zst rubisco/data/auspice/rbcL.auspice.json \
-    rubisco/data/mlm/narrow.faa.zst rubisco/data/auspice/rbcL.scoring.jsonl.zst
+Specific to rbcL:
 
-# retrain=false only: the pinned weights (sha-verified against model.pin.yaml) and their card curve
-snakemake --cores 1 rubisco/data/weights/rubisco.safetensors rubisco/data/runs/rubisco/card_curve.jsonl
-```
-
-### 3. Set up the GPU host (once per host)
-
-On the laptop, ship manifold at the ref pinned in `config.yaml` as an exact-ref export (with its `uv.lock`), then the
-repo and the inputs. `rsync -a` keeps the laptop's mtimes, so Snakemake on the host sees the inputs as up to date
-and schedules only the GPU jobs.
-
-```
-# laptop
-REF=$(python -c "import yaml; print(yaml.safe_load(open('config.yaml'))['manifold']['ref'])")    # 65c6db7
-git -C ../manifold fetch --tags origin
-git -C ../manifold archive --format=tar $REF | ssh $HOST 'mkdir -p ~/manifold && tar -x -C ~/manifold'
-{ git ls-files; printf '%s\n' rubisco/data/substitutions.jsonl.zst rubisco/data/mlm/narrow.faa.zst \
-    rubisco/data/auspice/rbcL.auspice.json rubisco/data/auspice/rbcL.scoring.jsonl.zst \
-    rubisco/data/auspice/rbcL.scoring.stats.json; } | rsync -a --files-from=- . $HOST:next-step-prediction/
-
-# retrain=false only: the pinned weights and their card curve
-rsync -aR rubisco/data/weights/rubisco.safetensors rubisco/data/runs/rubisco/card_curve.jsonl \
-    $HOST:next-step-prediction/
-```
-
-On the host, install uv, manifold's locked environment and Snakemake in its own venv. The esmc extra needs Python
-3.11. `esm` imports httpx, which the lock includes only for Python ≥ 3.12, so it is installed separately.
-
-```
-# host
-curl -LsSf https://astral.sh/uv/install.sh | sh
-cd ~/manifold && ~/.local/bin/uv sync --extra esmc --python 3.11 && ~/.local/bin/uv pip install httpx && cd
-~/.local/bin/uv venv ~/snakemake-venv --python 3.12
-~/.local/bin/uv pip install --python ~/snakemake-venv/bin/python snakemake==9.27.0 pyyaml
-```
-
-ESM-C 600M downloads from Hugging Face (ungated) on first use.
-
-### 4. Train, score and dump (host)
-
-```
-# host
-cd ~/next-step-prediction && mkdir -p logs/rubisco
-export PATH=~/manifold/.venv/bin:$PATH CUDA_VISIBLE_DEVICES=0   # manifold's `manifold` and `python`; one GPU
-~/snakemake-venv/bin/snakemake -n --cores 1 rubisco_gpu --config gpu=true                # dry run: GPU jobs only
-setsid nohup ~/snakemake-venv/bin/snakemake --cores 1 rubisco_gpu --config gpu=true \
-    > logs/rubisco/gpu.out 2>&1 < /dev/null &
-tail -f logs/rubisco/gpu.out
-```
-
-For retrain=false, use `--config gpu=true retrain=false` in both Snakemake lines. The dry run then lists only
-`rubisco_eval_card`, `rubisco_score_gamma` and `rubisco_dump_logp`. With `CUDA_VISIBLE_DEVICES=0`, a multi-GPU box
-still trains on one card: HF Trainer would otherwise use DataParallel and double the effective batch.
-
-`rubisco_gpu` runs this chain:
-
-- `rubisco_train_card` (retrain=true): 10,000 steps → `data/runs/rubisco/{checkpoint-10000, card_curve.jsonl}`.
-- `rubisco_select_ckpt` → `best_ckpt.txt`: the saved step with the highest held-out `test_nonsyn_ig`.
-- `rubisco_model_weights` → `data/weights/rubisco.safetensors`. It copies the selected checkpoint's
-  `model.safetensors` only (~2.3 GB, without optimizer state).
-- `rubisco_eval_card` → `data/bundle/{strat.json, dfe.json, card_curve.jsonl}`.
-- `rubisco_score_gamma` → `data/bundle/branch_fitness.json`: γ = κ·ℓ for every branch of the uncapped scoring
-  corpus, summed per branch.
-- `rubisco_dump_logp` → `data/bundle/logp.npz` (~1 GB): every node's per-site 20-amino-acid log-probabilities,
-  which feed Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick.
-
-The committed model took 2 h 48 min through `score_gamma` on one H100 SXM, 2 h 5 min of it training. Logs are in
-`logs/rubisco/<rule>.txt`.
-
-### 5. Pull back, publish and promote (laptop)
-
-```
-# laptop
-rsync -a $HOST:next-step-prediction/rubisco/data/bundle/ rubisco/data/bundle/   # incl. logp.npz (~1 GB)
-
-# retrain=true only: pull the trained weights and their card curve, then pin and upload them
-# (verify_pin.py --record writes the new sha256 into model.pin.yaml; aws s3 cp to the model bucket)
-mkdir -p rubisco/data/weights rubisco/data/runs/rubisco
-rsync -a $HOST:next-step-prediction/rubisco/data/weights/rubisco.safetensors rubisco/data/weights/
-rsync -a $HOST:next-step-prediction/rubisco/data/runs/rubisco/card_curve.jsonl rubisco/data/runs/rubisco/
-snakemake --cores 1 rubisco_publish_weights
-
-# promote the eval seam
-cp rubisco/data/bundle/{strat.json,dfe.json,card_curve.jsonl,branch_fitness.json} rubisco/source-data/fitness-effects/
-```
+- **Memory:** the recipe peaks at ~48 GB at batch 16, so a 40 GB A100 does not fit.
+- **The dump:** `rubisco_gpu` also writes `rubisco/data/bundle/logp.rbcL.npz` (~1 GB). It holds every node's
+  per-site 20-amino-acid log-probabilities and feeds Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick.
+  Step 5's rsync of `data/bundle/` brings it back.
+- **Time:** the committed model took 2 h 48 min through `model_score_gamma` on one H100 SXM, 2 h 5 min of it
+  training.
 
 ### 6. Context analyses (laptop)
 
@@ -287,8 +194,9 @@ embedding, the effect shifts and the palette. Commit the promoted seams with the
 
 ## Auspice fitness annotation
 
-The fitness annotation works as for S9. It scores an uncapped per-branch corpus rebuilt from the tree by the
-vendored builder, so branches with more than `max_subs`=10 substitutions are scored too. It writes
+The fitness annotation comes from the [model stage](../model/README.md), as for S9. It scores an uncapped
+per-branch corpus rebuilt from the tree by the vendored builder, so branches with more than `max_subs`=10
+substitutions are scored too. It writes
 `branch_fitness` (Σγ on the incoming branch) and `cumulative_fitness` (root→node sum) on every non-root node.
 
 ## Context dependence (Analysis 1)
@@ -331,7 +239,7 @@ the confidently-aligned sites × 20 AA (mean-centered across nodes, no variance 
 explained variance) is fit on a lineage-balanced subsample and all nodes are projected; UMAP runs on the
 retained PCs. See `../notes/2026-10-14-rubisco-context-dependence-spec.md` §2.
 
-This needs **one GPU pass**, the per-node forward (`rubisco_dump_logp`, part of the host's `rubisco_gpu` in step 4);
+This needs **one GPU pass**, the per-node forward (`model_dump_logp`, part of the host's `rubisco_gpu` in step 4);
 the embedding itself runs on the laptop (step 6).
 
 Load `rbcL.embedding.auspice.json` in auspice.us (or `nextstrain view rubisco/data/auspice`), choose the **scatter**
@@ -342,7 +250,7 @@ trajectories through preference space. The rule's last step (`scripts/color_ausp
 any viewer built on upstream Auspice honors them. The
 committed seam `preference_embedding.json` holds each node's PC1/PC2/UMAP coordinates, the accessible
 positive-selection counts, and the PCA explained-variance / confident-site / sampling / seed metadata. The raw
-`logp.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`. A rerun reproduces
+`logp.rbcL.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`. A rerun reproduces
 the full model's counts exactly and PC1/PC2 to 1e-4, which is what the context figure plots. The UMAP layout is
 not reproducible across runs, even with its seed fixed.
 
