@@ -345,14 +345,14 @@ TODO
 ### Ribosomal protein S9 phylogenies
 
 We downloaded all NCBI RefSeq [@oleary2016refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the
-NCBI Datasets command-line tool [@oleary2024datasets], for a total of 446,430 assemblies. The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk]
-version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally. We retained the
+NCBI Datasets command-line tool [@oleary2024datasets]. The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk]
+version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.450,770 assemblies had at least one bac120 marker. We retained the
 nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to
 the median single-copy length was kept. This yielded 2,475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781
-for Pseudomonadota. Sequences were translated (genetic code 11), aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer], and trimmed of empty and low-occupancy columns. 
+for Pseudomonadota. Sequences were translated (genetic code 11), aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`, run single-threaded since multi-threaded runs are non-deterministic.
-Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment. Columns occupied by fewer than max(15, ⌈0.02n⌉) of the n sequences were removed.
+Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment. Columns occupied by fewer than 2% of sequences were removed.
 Ancestral sequences were inferred using TreeTime version 0.11.4 [@sagulenko2018treetime], and each tree was exported using Augur version 32.1.0 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] 
 with its root sequence and per-branch nucleotide mutations. 
 Note that branch lengths are those of the protein tree, not nucleotide substitutions per site.
@@ -360,25 +360,24 @@ Note that branch lengths are those of the protein tree, not nucleotide substitut
 ### Rubisco large subunit phylogeny
 
 The rbcL dataset follows the S9 procedure above, with the following differences. 
-rbcL is plastid-encoded and absent from the bac120 marker set, so sequences were retrieved directly from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) 
-and the annotated rbcL CDS was extracted from each record (326,483 candidates). Since these records are of uneven quality, we kept complete and near-complete sequences 
+Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) 
+and the annotated rbcL CDS was extracted from each record (326,483 candidates). We kept complete and near-complete sequences 
 (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1,902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and
 manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
 
-Codon alignment was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
+Codon alignment (FAMSA version 2.4.1) was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
 The tree was inferred from the 492-codon alignment rather than from proteins, as rbcL is much less divergent than S9.
 Furthermore, as rbcL alone misplaces parts of the Panicoideae, Chenopodiaceae and Cyperaceae backbones, the tree was constrained to 36 splits from published
 phylogenies (listed with their sources at https://github.com/pegasus-research/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv). 
 
-IQ-TREE version 3.1.4 [@wong2026iqtree3] was used with parameters `-m GTR+F+G4 -fast`, from a VeryFastTree starting tree, as VeryFastTree alone ignores
-constraints, and the tree was rooted between Chlorophyta and Streptophyta. 
+IQ-TREE version 3.1.4 [@wong2026iqtree3] was used with parameters `-m GTR+F+G4 -fast` from a VeryFastTree starting tree, then the tree was rooted between Chlorophyta and Streptophyta. 
 In TreeTime version 0.12.1, terminal gaps were treated as missing data at ends annotated as partial, and as gaps elsewhere. Finally, each tip was
 labelled C3, C4, C3–C4, or CAM from published rule tables [@sage2016; @osborne2014; @lundgren2017; @gilman2023], and pathways at internal nodes were reconstructed with the mugration model of TreeTime via Augur version 34.1.4.
 
 ### Tree post-processing
 
-For both proteins above, we capped each internal node at four leaf children (internal children are always kept), so that dense groups of near-identical tips do not
+For both proteins above, we capped each internal node at four leaf children (internal children are always kept), so that dense groups do not
 dominate the training data. The S9 trees were further processed in two steps. First, subtrees of at most 20 tips were pruned when their stem branch had a
-divergence greater than 1.0, or carried point substitutions in more than 20% of gene positions. 
+divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
 Second, since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species
 representatives by genome accession (at least 10 basal tips). In total, the final S9 trees contain 53,594 tips (1,112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
