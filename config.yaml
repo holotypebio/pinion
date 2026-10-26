@@ -8,14 +8,13 @@ analyses:
   - rubisco
   - trellis
 
-# Workflow flag: true (default) trains the model from scratch on the GPU host and uploads its weights to
-# S3; false reuses the pinned weights (downloads them) to regenerate the eval bundle without retraining.
-# Override per run with `snakemake --config retrain=false ...`. (rubisco reads it on the GPU host only; elsewhere it
-# always uses the pinned weights.)
+# Workflow flag for S9/rubisco on the GPU host: true (default) trains and exports model weights locally;
+# false reuses pinned weights staged by the laptop. Publishing new weights to S3 is an explicit laptop target.
+# Override with `snakemake --cores 1 s9_gpu --config gpu=true retrain=false` (targets before --config).
 retrain: true
 
-# Workflow flag for the GPU host (rubisco): true defines the GPU rules (train-card, eval-card, score_gamma,
-# dump_logp). The host passes `--config gpu=true`; on the laptop (false) those rules don't exist, so their outputs,
+# Workflow flag for the GPU host (S9/rubisco): true defines the GPU rules (train-card, eval-card, score_gamma,
+# and rubisco's dump_logp). The host passes `--config gpu=true`; on the laptop (false) those rules don't exist, so their outputs,
 # synced back from the host, are plain inputs that a laptop build can never schedule or delete.
 gpu: false
 

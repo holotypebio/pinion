@@ -15,7 +15,7 @@
 # default_rng(1) over 4000 nonsyn fixations — neither depends on train.seed), so arms are directly comparable.
 #
 # Provenance: trained on a Lambda 8×A100-80GB box (manifold 65c6db7, ESM-C esmc_600m, torch 2.9.1+cu128),
-# 2026-10-09. The earlier conatus (H100) anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
+# 2026-10-09. The earlier H100 anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
 # but info-gain differing ~0.1-0.4% (cross-hardware float rounding) — hence the same-hardware re-run.
 
 manifold_ref: "65c6db7"              # branch card-curve-dfe; the DFE card-curve fields exist only here (not 05f5450)

@@ -11,7 +11,7 @@ The figure went through three designs:
 3. expectations over the next substitution (*Cleanup*), the one that was merged.
 
 Each run below cites the commit it ran from. All but the final reproduction are commits on the pre-merge branch
-`trellis-fitness-climb`, which are not in the merged history. Their run trees stay on conatus under
+`trellis-fitness-climb`, which are not in the merged history. Their run trees stay on the shared server under
 `~/nsp-climb/<commit>`.
 
 ## The data
@@ -49,11 +49,11 @@ Empirically, the maximum-likelihood weight on synonymous candidates relative to 
 rejected by 1,045 log-likelihood units. The stale docstring was fixed in trellis `468b4c4`. This repo's oracle
 (`lattice.p_true`, haploid) is the exact v2 sampler.
 
-## Pilot (conatus CPU, scratch scripts)
+## Pilot (server CPU, scratch scripts)
 
 - **Setup:** 4 training ligands (q6, q272, q502, q671) and 5 held-out (q2, q4, q508 ood_test; q126, q654 ood_val);
   seed 0 for the set, 3 seeds of `ft-id94-lam-0p4`.
-- **Size:** 8,618 keyframes, about 25 min of folding on 60 cores (~7.7 core-s per keyframe on conatus vs ~2.2 on the
+- **Size:** 8,618 keyframes, about 25 min of folding on 60 cores (~7.7 core-s per keyframe on the server vs ~2.2 on the
   laptop); scoring a model on CPU takes seconds.
 - **The train arm** pooled tree and walk training rows (changed later; see below).
 
@@ -107,7 +107,7 @@ Pooled keyframes by step range (pilot n is small):
 
 ## Full run
 
-- **Run.** Commit `7e0b79d`, `git archive`d to conatus (`~/nsp-climb/7e0b79d`, host overlay `~/nsp-climb/host.yaml`;
+- **Run.** Commit `7e0b79d`, `git archive`d to the shared server (`~/nsp-climb/7e0b79d`, host overlay `~/nsp-climb/host.yaml`;
   CPU only, `AWS_CLI=false`, `retrain=false`, weights pre-placed and pin-verified). `snakemake trellis_climb -j 60` ran
   12:04–17:33 PDT (5 h 29 min):
   - `trellis_build_climb`: 5 h 19 min. It folded 145,799 of 152,079 keyframes in 3,110 chunks of 48, at ~10.2 chunks
@@ -193,7 +193,7 @@ observed oracle line to within 0.03 nats per step range (0.06 at held-out clade'
 **rng tag 1, not 0.** numpy zero-pads seed sequences, so `default_rng([s, id, arm, 0])` is the same stream as the
 base's `[s, id, arm]` (checked); tag 0 would replay the base's draw.
 
-**The spare lineages per arm**, and the dry run of the real code on conatus (reads only the shared fold cache):
+**The spare lineages per arm**, and the dry run of the real code on the shared server (reads only the shared fold cache):
 
 | arm | spare lineages | top-up keyframes | rounds | nonsyn per step after |
 |---|---|---|---|---|
@@ -224,7 +224,7 @@ Options (read-only counts):
 
 ## Top-up run
 
-- **Run.** Commit `cb76937`, `git archive`d to conatus (`~/nsp-climb/cb76937`), with the same host overlay and shared
+- **Run.** Commit `cb76937`, `git archive`d to the shared server (`~/nsp-climb/cb76937`), with the same host overlay and shared
   fold cache. Upstream is symlinked and pin-verified; the weights are hard-linked from the first run's tree and
   pin-verified. `snakemake trellis_climb -j 60` ran 20:36–23:00 PDT (2 h 24 min):
   - `trellis_build_climb`: 2 h 19 min. All 3,244 base chunks were cache hits. It folded the top-up's 62,077
@@ -288,7 +288,7 @@ Options (read-only counts):
     0.026.
   - It is not scoring either. The same code path scores both, and identical (keyframe, substitution) pairs score
     identically.
-  - **The base draw is the atypical one.** Scratch `walk_share_check.py`, run on conatus, uses sequences only, so it
+  - **The base draw is the atypical one.** Scratch `walk_share_check.py`, run on the shared server, uses sequences only, so it
     covers all 1,000 test walks per held-out ligand. Plateau nonsynonymous share:
     - base 0.2606, the other walks 0.2685, all 0.2684;
     - z = −1.5 against a random 8-walk draw; the base is below in 30 of 50 ligands.
@@ -337,7 +337,7 @@ drop the train arm, by then already off the figure's toggle.
   - **The one assumption** is that the lineages follow the oracle's law, which holds by construction (see *Is
     neutral dN/dS 1 on v2?*). The old `ig_oracle_expected` self-check was this same calculation for the oracle.
 - **Checks before deciding.** These were read-only: the local `eval/climb.npz`, and seed 0 re-scored in memory on
-  conatus. Plateau jitter is the sd around a 5-step moving average, in nats:
+  the shared server. Plateau jitter is the sd around a 5-step moving average, in nats:
 
   | | realized, 8 lineages/ligand | realized, + top-up | expected, 8 lineages/ligand |
   |---|---|---|---|
@@ -357,7 +357,7 @@ drop the train arm, by then already off the figure's toggle.
     −0.084 and −0.000. The difference is the base's atypical walk draw (*Top-up run*), which is now a stated
     limitation.
 - **Direct sampling of realized nonsynonymous substitutions, considered and rejected.** Counted from the sequences
-  on conatus:
+  on the shared server:
 
   | plateau (steps 31–100) | nonsynonymous per ligand-step, median | ligand-steps with < 8 | per step using every lineage |
   |---|---|---|---|
@@ -377,7 +377,7 @@ drop the train arm, by then already off the figure's toggle.
   - The top-up's code and run are on the pre-merge branch (cb76937, 94d9a64), not in the merged history.
   - The README loses "train vs held-out trajectory" and the top-up's counts and checks.
 
-### The run (conatus, 2026-10-20)
+### The run (shared server, 2026-10-20)
 
 - **Run tree** `~/nsp-climb/add88dc`, set up like the top-up's: upstream symlinks, the three weights hard-linked
   and verified, and the shared fold cache. `snakemake trellis_climb` took 7 min 10 s:

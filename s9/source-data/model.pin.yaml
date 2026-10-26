@@ -4,8 +4,8 @@
 # so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
 #   s3://pegasus-model-weights/next-step-prediction/<run_name>/model.safetensors   (+ card_curve.jsonl)
 #
-# sha256/bytes are recorded on the retrain=true upload (verify_pin.py --record) and verified on the
-# retrain=false download — linking the committed eval bundle to the exact weights that produced it.
+# sha256/bytes are recorded by the explicit laptop s9_publish_weights target (verify_pin.py --record) and
+# verified on download — linking the committed eval bundle to the exact weights that produced it.
 assets:
   s9_crossphylum:
     s3: "s3://pegasus-model-weights/next-step-prediction/s9_crossphylum/model.safetensors"

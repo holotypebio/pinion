@@ -6,7 +6,7 @@
 # invoking manifold.
 #
 #   cd s9 && manifold train-card --config configs/s9_crossphylum.yaml
-#   cd s9 && manifold eval-card  --config configs/s9_crossphylum.yaml --ckpt data/runs/s9_crossphylum/checkpoint-10000 --out-dir source-data/fitness-effects/
+#   cd s9 && manifold eval-card --config configs/s9_crossphylum.yaml --ckpt data/weights/s9_crossphylum.safetensors --out-dir data/bundle
 #
 # Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
 model:

@@ -17,9 +17,10 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 `source-data/`.
 
 - [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis. Fetch the pinned S3
-  inputs, then co-train and score with [`manifold`](https://github.com/pegasus-research/manifold)
-  on a CUDA / H100 host; the committed eval bundle (`s9/source-data/fitness-effects/`) is what the manuscript
-  figure is built from. `snakemake s9` validates the seam on a laptop.
+  inputs, then co-train and score with [`manifold`](https://github.com/holotypebio/manifold)
+  on a CUDA / H100 host using `s9_gpu --config gpu=true`. `snakemake s9` builds the fitness and recipe-sweep
+  figure data plus the ablation table from committed seams on a laptop; the runbook covers host transfers and
+  explicit laptop publishing.
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
   S9 primary recipe applied unchanged to one rbcL phylogeny. Same layout and reproducibility tiers as `s9/`;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).

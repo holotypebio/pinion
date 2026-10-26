@@ -41,7 +41,7 @@ ARM_CODE = {"clade": 1, "trajectory": 2, "ligand": 3}    # seeds each arm's draw
 CHUNK = 48                                    # keyframes per fold task (a ligand's conformation DB is ~6 s)
 TREE, WALK = 0, 1
 MAX_STEP = 100
-CORE_S_PER_KEYFRAME = 7.4                     # fold cost on conatus (the dry run's ETA)
+CORE_S_PER_KEYFRAME = 7.4                     # measured fold cost on the CPU host (the dry run's ETA)
 
 
 def node_depths(g) -> np.ndarray:

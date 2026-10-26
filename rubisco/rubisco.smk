@@ -5,7 +5,7 @@
 # the sweep. Laptop rules fetch + pin the inputs, build the narrow MLM and scoring corpora, run the context analyses
 # and build the figure data; GPU-host rules (train-card -> select-ckpt -> export, eval-card, score-gamma, dump-logp)
 # produce the eval bundle and the per-node log-prob dump, promoted by hand to rubisco/source-data/ (the seams have
-# no producing rule). Two deliberate divergences from s9.smk:
+# no producing rule). Both analyses use the same laptop/GPU separation:
 #   - The GPU rules exist only under `--config gpu=true` (the GPU host). On the laptop their outputs, synced back
 #     from the host, are plain inputs, so a laptop build can never schedule a GPU job (or delete its output).
 #   - Freshly trained weights are exported locally on the host and pinned + uploaded to S3 by a separate laptop rule
@@ -13,7 +13,7 @@
 # See rubisco/README.md.
 #
 # Included .smk files share one Python namespace (s9.smk's lambdas read its globals at DAG time), so every
-# module-level name here carries a RUBISCO_ / _RUBISCO_ prefix. Never rebind s9's names (_PIN, AWS_FLAG, ...).
+# module-level name here carries a RUBISCO_ / _RUBISCO_ prefix. Never rebind S9's analysis globals.
 import yaml
 
 RUBISCO = config["rubisco"]

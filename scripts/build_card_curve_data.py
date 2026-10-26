@@ -148,7 +148,7 @@ def _sanity(data: dict) -> None:
     """Structural sanity-check on the anchor: catch a grossly wrong curve without over-constraining to one run.
 
     The anchor is the clean recipe (λ=0.5, bb-LR 1e-4, broad MLM) trained to 2 epochs. Across hardware the exact
-    values drift a little (A100 vs the earlier conatus H100: ~1% on IG, ~0.1 on the train DFE median over 20k
+    values drift a little (A100 vs the earlier H100 host: ~1% on IG, ~0.1 on the train DFE median over 20k
     SGD steps), so we assert only the qualitative recipe signature — strong held-out ranking and a training DFE
     that has centered/crossed zero — rather than exact numbers. While still training, just report the latest."""
     anchor_id = data["anchor"]

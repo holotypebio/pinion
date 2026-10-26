@@ -49,12 +49,10 @@ per-candidate alignment columns.
   inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The corpus is
   substitutions commit `3f153eb` (clean). This is pin tag `-v2`; v1 (commit `ecc1dc0`, built dirty, tree of
   2026-10-11) is superseded and remains in the S3 version history.
-- **GPU rules only on the GPU host.** The GPU rules (train-card → select-ckpt → export, eval-card, `score_gamma`,
-  `dump_logp`) are defined only under `--config gpu=true`, which the host passes. On the laptop, their outputs
-  synced back from the host are plain inputs, so a laptop build can never schedule a GPU job or delete its output.
-- **Weights publishing on the laptop.** Freshly trained weights are exported on the host. Recording their sha256 in
-  `model.pin.yaml` and uploading them to `s3://pegasus-model-weights/next-step-prediction/rubisco/` is a laptop
-  rule, `rubisco_publish_weights`, so the host needs no AWS sign-in. S9 does both in one rule on the host.
+
+Both analyses define GPU rules only under `--config gpu=true`. On the laptop, GPU bundle outputs synced back
+from the host are plain inputs. Both export freshly trained weights on the host and publish them from the laptop
+(`rubisco_publish_weights` here), so a fully staged host needs no AWS sign-in.
 
 ## Reproduce
 

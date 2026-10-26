@@ -47,7 +47,7 @@ rule metrics_data:
 
 
 rule s9:
-    """Validate the committed S9 eval bundle (laptop seam). See s9/s9.smk for the GPU-host rules."""
+    """Build S9 figures and the ablation table from committed seams. See s9_gpu for the GPU-host target."""
     input:
         rules.all_s9.input,
 
