@@ -16,8 +16,8 @@
 //   "+"-joined set of row names or "all". The data names its rows (each lever's `panel`, else its `key`; s9-sweep:
 //   broad, narrow, compare), so the component hard-codes none. E.g. panels="broad,broad+narrow,all" builds up the
 //   grid over three Reveal steps. The figure lays out every row any step uses and hides the others (keeping their
-//   space), so its size holds across steps; the column headers stay put, and panel letters show only for the full
-//   figure. Each column's y range is shared across the laid-out rows.
+//   space), so its size holds across steps; the column headers stay put, and the row letters (A, B, C, one per
+//   row) show only for the full figure. Each column's y range is shared across the laid-out rows.
 //
 // Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
 // Returns { element, resize(width?, height?), stepCount, setStep(i), destroy() }.
@@ -95,7 +95,7 @@ export function render(container, data, opts = {}) {
     const xMax = data.x.max;
     const epochStep = data.x.epochs ? data.x.max / data.x.epochs : null;   // steps in one epoch (epoch=1 guide line)
 
-    function panel(lever, metric, { width, letter, domain }) {
+    function panel(lever, metric, { width, domain }) {
         const marks = [Plot.frame({ anchor: "left", stroke: FRAME }), Plot.frame({ anchor: "bottom", stroke: FRAME })];
         if (epochStep) marks.push(Plot.ruleX([epochStep], { stroke: "#ccc", strokeWidth: 1, strokeDasharray: "3,3" }));
         // Non-anchor levels first, the anchor last (drawn on top).
@@ -148,13 +148,6 @@ export function render(container, data, opts = {}) {
         const wrap = document.createElement("div");
         Object.assign(wrap.style, { position: "relative", minWidth: "0" });
         wrap.append(el);
-        if (letter != null) {                                       // subsets carry no panel letters
-            const lab = document.createElement("div");
-            lab.textContent = letter;
-            Object.assign(lab.style, { position: "absolute", top: "0", left: "54px",
-                fontWeight: "700", fontSize: "12px", color: INK, pointerEvents: "none", zIndex: "2" });
-            wrap.append(lab);
-        }
         return wrap;
     }
 
@@ -168,14 +161,20 @@ export function render(container, data, opts = {}) {
         return h;
     }
 
-    // Row-strip header: the lever name + held-fixed caption, then its legend pulled right. The header is sized
-    // to the panel strip (not the container) and wraps, so the right-aligned legend lines up with the panels'
-    // right edge and never runs off into the fixed-width static capture.
-    function leverHeader(lever, stripWidth) {
+    // Row-strip header: the row letter, the lever name + held-fixed caption, then its legend pulled right. The
+    // header is sized to the panel strip (not the container) and wraps, so the right-aligned legend lines up with
+    // the panels' right edge and never runs off into the fixed-width static capture.
+    function leverHeader(lever, stripWidth, letter) {
         const head = document.createElement("div");
         Object.assign(head.style, { display: "flex", alignItems: "baseline", flexWrap: "wrap",
             columnGap: "14px", rowGap: "2px", width: `${stripWidth}px`, boxSizing: "border-box",
             paddingRight: "6px", margin: "2px 0 3px 2px", borderTop: "1px solid #eee", paddingTop: "5px" });
+        let lab = null;
+        if (letter != null) {                                // subsets carry no row letters
+            lab = document.createElement("div");
+            lab.textContent = letter;
+            Object.assign(lab.style, { fontWeight: "700", fontSize: "14px", color: INK, flex: "0 0 auto" });
+        }
         const title = document.createElement("div");
         title.textContent = lever.label;
         Object.assign(title.style, { fontWeight: "700", fontSize: "13px", color: INK, flex: "0 0 auto" });
@@ -192,7 +191,7 @@ export function render(container, data, opts = {}) {
             { orientation: "horizontal", fontSize: "11px", swatch: 9 });
         // Pull the legend to the right; it wraps within the header (flex-wrap) so it never overflows/clips.
         Object.assign(legend.style, { marginLeft: "auto", flex: "0 1 auto", minWidth: "0", justifyContent: "flex-end" });
-        head.append(...[title, held, legend].filter(Boolean));
+        head.append(...[lab, title, held, legend].filter(Boolean));
         return head;
     }
 
@@ -210,7 +209,7 @@ export function render(container, data, opts = {}) {
 
         rowEls = [];
         levers.forEach((lever, row) => {
-            const head = leverHeader(lever, stripWidth);
+            const head = leverHeader(lever, stripWidth, STEPS.full ? LETTERS[row] : null);
             root.appendChild(head);
 
             // Metric column headers appear once, above the first strip's panels (they align with every strip).
@@ -226,10 +225,9 @@ export function render(container, data, opts = {}) {
                 gap: `${GAP}px`, alignItems: "flex-start", flexWrap: "nowrap",
                 marginBottom: `${STRIP_GAP}px` });
             metrics.forEach((metric, col) => {
-                const letter = STEPS.full ? LETTERS[row * nMetric + col] : null;
                 // When stacked (narrow), prefix each panel with its metric name since there's no header row.
                 if (!sideBySide) stripEl.appendChild(metricHeader(metric, panelWidth));
-                stripEl.appendChild(panel(lever, metric, { width: panelWidth, letter, domain: domains[col] }));
+                stripEl.appendChild(panel(lever, metric, { width: panelWidth, domain: domains[col] }));
             });
             root.appendChild(stripEl);
             // The step toggles a row's header and strip; the column headers above the first row stay visible.

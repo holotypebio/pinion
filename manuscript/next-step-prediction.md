@@ -1,18 +1,12 @@
 ---
 title: Next substitution modeling recovers protein fitness and enables evolutionary forecasting
-authors:
-  - name: Rayan Chikhi
-    affiliations: [holotype]
-  - name: Sanjay Srivatsan
-    affiliations: [holotype]
+group: Holotype
+authors:  # members, alphabetical by surname
   - name: Trevor Bedford
-    affiliations: [holotype]
+  - name: Rayan Chikhi
   - name: Zehui Li
-    affiliations: [holotype]
-affiliations:
-  - id: holotype
-    name: Holotype, Seattle, WA, USA (names alphabetical for the moment)
-date: 2026-10-18
+  - name: Sanjay Srivatsan
+date: 2026-10-25
 links:
   - name: github.com
     url: https://github.com/pegasus-research/next-step-prediction
@@ -20,7 +14,14 @@ links:
 
 # Abstract
 
-TODO
+Fitness scores from existing protein language models broadly correlate with experimental measurements from deep mutational scanning.
+However, a direct connection to evolutionary outcomes have been largely lacking.
+Here, we propose a new strategy for training protein language models by next substitution modeling where the training signal derives from phylogenetic ancestral state reconstruction and substitutions collected from  evolutionary datasets.
+We combine this new substitution objective with traditional masked language modeling objective to arrive a new co-train objective that optimizes performance for synthetic lattice proteins and empirical proteins.
+In training to predict next substitutions the model estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
+In conserved ribosomal protein S9 this shows a preponderance of highly deleterious mutations and a realized nearly neutral walk.
+In rubisco, we observe a subset of highly adaptive substitutions and we map changes in fitness landscape over the evolution of green plants, demonstrating converge in fitness effects during C3 to C4 transitions.
+We believe that this new co-train objective can become a generic addition to training of protein language models providing an orthogonal training signal and calibration to evolutionary outcomes.
 
 # Introduction
 
@@ -267,22 +268,28 @@ Controls switch between evaluation groups and between the mean and median over l
 ### Purifying selection and nearly neutral substitutions in ribosomal protein S9
 
 We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
-We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to the diverse corpus of the ESMC Atlas protein sequence dataset.
-Masked language training with just this diverse corpus results in little update to ESMC weights.
-Here, the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
+We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to an amino-acid sequence corpus, and the $L_\mathrm{subst}$ portion of the co-train objective follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies.
 
-We find co-training on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades ([@fig:s9-fitness-effects]).
-We observe information gain for nonsynonymous mutations increase from ~0.5 from ESMC base to 1.53 with cotraining ([@fig:s9-fitness-effects]A).
-We find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
+We first apply this model to ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
+We reconstruct large phylogenies from 5 bacterial phyla, comprising 53,594 taxa and 159,620 training substitutions.
+On a broad corpus derived as an ESMC rehearsal corpus, we observe that an MLM-only objective with $\lambda = 0$ results in static behavior matched to ESMC base, while including S9 substitutions improves performance on held-out clades ([@fig:s9-sweep]A).
+With a narrow MLM corpus constructed from just S9 sequences, we observe improved performance of co-train with $\lambda = 0.5$ relative to either pure-MLM or pure-substitution objectives ([@fig:s9-sweep]B).
+Nonsynonymous information gain peaks for held-out clades at 1 epoch of training (dashed line at 10k steps).
+After 1 epoch of training, memorization of the training data starts to degrade generalization.
+In comparing co-train with $\lambda =0.5$ between corpus types, we observe improved performance on the narrow S9-specific corpus ([@fig:s9-sweep]C).
+We treat this $\lambda = 0.5$, one epoch, narrow corpus model as as primary model in subsequent analyses and highlight it in [@fig:s9-sweep] with a blue dot. 
 
 :::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep}
-**S9 recipe sweep over the co-train weight and MLM rehearsal corpus.**
-Each row varies one lever of the co-training recipe; within each row the four columns track, versus training step (20,000 steps = 2.00 epochs, with the dashed vertical guide at 10,000 steps = 1.00 epoch), training and held-out nonsynonymous information gain (nats, higher is better) and training and held-out median distribution of fitness effects $\gamma$ (the horizontal gridline marks $\gamma = 0$).
-The top row sweeps the co-train mixing weight $\lambda$ over 0, 0.5, 1 with the broad ESMC-Atlas rehearsal corpus (A–D); the middle row sweeps the same $\lambda$ with the narrow S9-specific rehearsal corpus over all tree nodes — reconstructed ancestors and observed tips (E–H); the bottom row compares the two rehearsal corpora directly at $\lambda = 0.5$ (I–L), broad in purple and narrow in blue.
-At $\lambda = 0$ the substitution readout receives no gradient, so $\kappa$ stays at its initialization and the arm reports raw ESMC scored at $\kappa = 1$ (the darkest, nearly flat line in A–H). At $\lambda = 1$ the MLM forward is weighted to zero, so the broad and narrow arms become statistically identical (compare the $\lambda = 1$ lines in B and F).
-With the narrow corpus at $\lambda = 0.5$ the held-out information gain peaks at one epoch — the highest of any arm (F, J) — exactly where the training median $\gamma$ is balanced near zero (G, K); training further overfits the rehearsal corpus, eroding held-out information gain while the training $\gamma$ inflates past $+2$ by two epochs. The broad corpus at $\lambda = 0.5$ rises more slowly and never reaches this peak (J), its training $\gamma$ crossing zero only near two epochs (K).
-Across every arm the held-out median $\gamma$ stays negative (D, H, L) even where the training median centers, so a balanced DFE is an in-sample property. The flagship model ([@fig:s9-fitness-effects]) is the narrow $\lambda = 0.5$ arm at one epoch — the filled dot (E–L): its held-out information-gain optimum (F, J) with a near-balanced training DFE (G, K).
+**S9 recipe sweep over co-train weight and MLM rehearsal corpus.**
+Each row varies one lever of the co-training recipe and within each row the four columns track training and held-out nonsynonymous information gain (nats) and training and held-out median distribution of fitness effects $\gamma$.
+Each panel shows summary statistic versus training step, where 20,000 steps is equal to 2.0 epochs, and the dashed vertical line at 10,000 steps indicates 1.0 epoch.
+The top row sweeps the co-train mixing weight $\lambda$ over 0, 0.5, 1 with the broad ESMC-Atlas rehearsal corpus (A).
+The middle row sweeps the same $\lambda$ with the narrow S9-specific MLM corpus (B).
+The bottom row compares the two rehearsal corpora directly at $\lambda = 0.5$ (C), broad in purple and narrow in blue.
 :::
+
+We find co-training on diverse MLM corpus along with realized S9 substitutions produces a model capable of predicting substitutions in held-out S9 clades.
+We observe mean information gain for nonsynonymous substitutions of 1.53 ([@fig:s9-fitness-effects]A) and we find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
 
 :::figure{#fig:s9-fitness-effects component=fitness-effects dataset=s9}
 **Ribosomal protein S9 substitution forecast.**
