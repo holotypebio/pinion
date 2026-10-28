@@ -5,10 +5,12 @@
 //   B capture curve            cap(q)=fraction observed with rank-quantile <= q, vs random diagonal
 //   C DFE                       available pool (filled grey) vs realized fixations (blue step), gamma=kappa*ell
 //   D fixation propensity       fixed/available density ratio (log-y) vs Kimura phi(gamma), rescaled
-// With a synonymous-yardstick seam (builder --dnds, e.g. rubisco), D is re-anchored and a fifth panel follows:
+// With a synonymous-yardstick seam (builder --dnds, e.g. rubisco), D is re-anchored and two panels follow:
 //   D dN/dS per gamma class     observed / neutral (synonymous-clock) fixations per gamma bin vs phi(gamma) UNSCALED
-//   E tree tiles (full width)   empirical dN/dS of disjoint tree tiles vs the model omega from each node's DFE
-//                                (square log-log scatter), and per-clade pooled empirical (dot + CI) vs model (tick)
+//   E tree tiles                empirical dN/dS of disjoint tree tiles vs the model omega from each node's DFE
+//                                (log-log scatter, colored by clade)
+//   F fixed gamma per clade     ridgeline of short-branch nonsyn fixation gamma per major clade, median ticked, with
+//                                each clade's empirical dN/dS and median gamma in the right margin
 //
 // data = {
 //   dataset, group, kappa,
@@ -19,19 +21,20 @@
 //     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, min_count, g:[...], ratio:[...], kimura:[...] },
 //     gammaDnds?:{ xlabel, ylabel, xdomain, ref, color, heldoutColor, kimuraColor, phi:{g:[...],y:[...]},
 //                  all:{x,y,lo,hi,n}, test:{x,y,lo,hi,n} }            (per gamma bin; null where unreported)
-//     dnds?:     { xlabel, ylabel, summaryLabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...],
-//                  clades:[{key,label,color}], summary:[{key,label,color,emp,lo,hi,model}] }
+//     dnds?:     { xlabel, ylabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...], clades:[{key,label,color}] }
 //                  (rho: Spearman correlation of tile x and y, shown as an inset)
+//     ridges?:   { xlabel, xdomain, g:[...], rows:[{key,label,color,n,median,dnds,y:[...]}] }
+//                  (y: each clade's smoothed fixed-γ density on the shared grid g)
 //   },
 //   contextFree?: { kappa, panels }   // the context-free additive baseline, same panel keys (the Model toggle)
 // }
 // opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree", panels? }
-//   xmin / xmax: γ-axis bounds for panels C and D (default: the data's xdomain, [-15, 10]). Passed per figure via
+//   xmin / xmax: γ-axis bounds for panels C, D and F (default: the data's xdomain, [-15, 10]). Passed per figure via
 //   the directive, e.g. `:::figure{#fig:x component=fitness-effects dataset=rubisco xmin=-10 xmax=15}`. The γ
 //   panels are binned over the full data range, so any window shows real (not renormalized) densities.
 //   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
 //   each a "+"-joined set of groups or "all". Groups are the rows: metrics (A, B), dfe (C, D) and dnds (E, the tree
-//   tiles; rubisco only). E.g. panels="metrics,metrics+dfe,all" builds up the figure over three Reveal steps. The
+//   tiles, and F, fixed γ per clade; rubisco only). E.g. panels="metrics,metrics+dfe,all" builds up the figure over three Reveal steps. The
 //   figure lays out every group any step uses and hides the others' cells (keeping their space), so its size holds
 //   across steps; panel letters show only for the full figure.
 //
@@ -118,9 +121,14 @@ function lerpPanels(from, to, t) {
     // E (tiles): one tile order across variants; empirical dN/dS (y) is model-free, so tiles slide along x.
     if (to.dnds && from.dnds) out.dnds = { ...to.dnds,
         x: lerpArr(from.dnds.x, to.dnds.x, t),
-        rho: lerpArr([from.dnds.rho], [to.dnds.rho], t)[0],
-        summary: to.dnds.summary.map((c, i) => ({ ...c,
-            model: lerpArr([from.dnds.summary[i]?.model], [c.model], t)[0] })) };
+        rho: lerpArr([from.dnds.rho], [to.dnds.rho], t)[0] };
+    // F (ridges): one γ grid and clade order across variants, so each ridge reshapes in place and its median
+    // tick and value slide; the empirical dN/dS is model-free.
+    if (to.ridges && from.ridges) out.ridges = { ...to.ridges,
+        rows: to.ridges.rows.map((r, i) => {
+            const f = from.ridges.rows[i];
+            return { ...r, y: lerpArr(f?.y, r.y, t), median: lerpArr([f?.median], [r.median], t)[0] };
+        }) };
     return out;
 }
 
@@ -160,6 +168,20 @@ export function render(container, data, opts = {}) {
         marginTop: 12, marginLeft: 70, marginBottom: 42, marginRight: 14,
         ...over,
     });
+    // Rendered width (px) of a label at the axis size, for sizing text margins: a canvas measure in the font a
+    // Plot SVG actually computes to here (Plot's own default unless the page restyles it), probed once.
+    const measureCtx = document.createElement("canvas").getContext("2d");
+    let plotFont = null;
+    function textWidth(text, weight = 400) {
+        if (plotFont == null) {
+            const probe = Plot.plot({ width: 10, height: 10, style: { fontSize: axisFont }, marks: [] });
+            root.appendChild(probe);
+            plotFont = getComputedStyle(probe).fontFamily || "sans-serif";
+            probe.remove();
+        }
+        measureCtx.font = `${weight} ${axisFont} ${plotFont}`;
+        return measureCtx.measureText(text).width;
+    }
     // House style (cf. metrics.js): no Observable Plot label arrows; centered axis labels.
     const ax = (o) => ({ labelArrow: "none", labelAnchor: "center", ...o });
     // L-shaped axis spines (left + bottom), matching the metrics (fig:interaction) and card-curve
@@ -390,32 +412,25 @@ export function render(container, data, opts = {}) {
         ]);
     }
 
-    // --- E: tree tiles (spans both columns) ---
-    // Left: each disjoint tile's empirical dN/dS against the model's ω from its nodes' DFEs, log-log on one
-    // shared domain with a square plot area, so the dashed 1:1 line runs at 45°; dot area ∝ synonymous changes.
-    // Right: per-clade pooled values, the empirical dN/dS as a dot with its 95% CI and the model's as a tick.
-    // Side by side when the cell is wide enough, else stacked.
+    // --- E: tree tiles ---
+    // Each disjoint tile's empirical dN/dS against the model's ω from its nodes' DFEs, log-log, each axis on its own
+    // range (doms.x, doms.y), with the dashed 1:1 line as reference; dot area ∝ synonymous changes. Tiles take their
+    // clade's color, keyed by panel F's rows (so E carries no legend of its own).
     function plotDnds(width, pan, doms) {
         const L = pan.dnds;
-        const dom = doms?.scatter, sdom = doms?.summary;
         const color = Object.fromEntries(L.clades.map((c) => [c.key, c.color]));
         const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i] }))
             .filter((d) => d.x > 0 && d.y > 0);
-        const side = width >= 2 * MIN_PANEL + GAP;
-        const height = Math.round(panelHeight * 1.25);            // a taller row, so the square scatter is legible
-        const m = base(0);
-        const square = height - m.marginTop - m.marginBottom + m.marginLeft + m.marginRight;
-        const w1 = side ? Math.min(square, Math.floor((width - GAP) / 2)) : width;
-        const w2 = side ? width - w1 - GAP : width;
         const tk = (d) => (d ? { domain: d, ticks: logTicks(d, [1, 2, 5]) } : {});
-        const scatter = Plot.plot(base(w1, {
-            height,
-            x: ax({ label: L.xlabel, type: "log", grid: true, tickFormat: "~g", ...tk(dom) }),
-            y: ax({ label: L.ylabel, type: "log", grid: true, tickFormat: "~g", ...tk(dom) }),
+        // the 1:1 line over the values both axes show
+        const one = doms?.x && doms?.y ? [Math.max(doms.x[0], doms.y[0]), Math.min(doms.x[1], doms.y[1])] : null;
+        return Plot.plot(base(width, {
+            x: ax({ label: L.xlabel, type: "log", grid: true, tickFormat: "~g", ...tk(doms?.x) }),
+            y: ax({ label: L.ylabel, type: "log", grid: true, tickFormat: "~g", ...tk(doms?.y) }),
             r: { range: [0, 5.5] },
             marks: [
                 ...axisFrame(),
-                ...(dom ? [Plot.line(dom, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
+                ...(one ? [Plot.line(one, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
                 Plot.dot(pts, { x: "x", y: "y", r: "s", fill: (d) => color[d.c] ?? MUTED, fillOpacity: 0.55,
                     stroke: bg, strokeWidth: 0.4, clip: true }),
                 ...(L.rho != null ? [Plot.text([`ρ = ${fmtSigned(L.rho)}`], {
@@ -423,45 +438,86 @@ export function render(container, data, opts = {}) {
                     stroke: bg, strokeWidth: 3, paintOrder: "stroke" })] : []),
             ],
         }));
-        const rows = L.summary.filter((c) => c.emp != null);
-        const summary = Plot.plot(base(w2, {
-            // row labels sized as monospace (~0.62 em per character); the long x label right-anchored so it
-            // runs left under the row labels instead of past the panel's right edge
-            height, marginLeft: Math.ceil(12 + 0.62 * parseFloat(axisFont) * Math.max(...rows.map((c) => c.label.length))),
-            x: ax({ label: L.summaryLabel, labelAnchor: "right", type: "log", grid: true, tickFormat: "~g", ...tk(sdom) }),
-            y: ax({ label: null, domain: rows.map((c) => c.label), tickSize: 0 }),
-            marks: [
-                Plot.frame({ anchor: "bottom", stroke: INK }),
-                Plot.ruleY(rows.filter((c) => c.lo > 0 && c.hi > 0), { y: "label", x1: "lo", x2: "hi",
-                    stroke: (c) => strokeOf(c.color), strokeWidth: 2 }),
-                Plot.tickX(rows.filter((c) => c.model > 0), { y: "label", x: "model", stroke: INK, strokeWidth: 2.2 }),
-                Plot.dot(rows, { y: "label", x: "emp", fill: (c) => c.color, stroke: bg, strokeWidth: 0.8, r: 5 }),
-            ],
-        }));
-        const box = document.createElement("div");
-        Object.assign(box.style, { display: "flex", flexDirection: side ? "row" : "column", gap: `${GAP}px`,
-            alignItems: "flex-start" });
-        box.append(scatter, summary);
-        return box;
     }
-    function legendDnds(pan) {
-        const L = pan.dnds;
-        // "other" tiles stay in the scatter (gray) but get no swatch, so the clade legend fits on one line.
-        const present = new Set(L.clade);
-        return legend(L.clades.filter((c) => present.has(c.key) && c.key !== "other")
-            .map((c) => ({ key: c.key, color: c.color, label: c.label })));
+
+    // --- F: fixed γ per clade (ridgeline) ---
+    // One row per major clade in tree order, top to bottom: the density of γ over the clade's short-branch
+    // nonsynonymous fixations (the panel C set) with an ink tick at its median. Rows share
+    // one height scale (`peak`: the tallest in-window density over both variants, so a toggle slides against a fixed
+    // scale) and rise into the row above; later rows paint over earlier ones on a page-colored underlay. Row labels
+    // sit on the left; on the right, each clade's empirical dN/dS and its median γ (the tick's value, as in C's legend).
+    const RIDGE_RISE = 1.6;      // the tallest ridge, in row spacings
+    function plotRidges(width, pan, peak) {
+        const R = pan.ridges;
+        const dom = gammaDomain(R.xdomain);
+        const n = R.rows.length;
+        const rowsIn = R.rows.map((r) => ptsIn(zip(R.g, r.y), dom));
+        const top = peak ?? Math.max(...rowsIn.flat().map((d) => d.y));
+        const h = RIDGE_RISE / (top || 1);
+        const rowY = (i) => n - 1 - i;                             // the first row (earliest-diverging) on top
+        const at = (pts, x) => {                                   // linear interpolation of a row's density at x
+            const j = pts.findIndex((d) => d.x >= x);
+            if (j <= 0) return pts[Math.max(j, 0)]?.y ?? 0;
+            const a = pts[j - 1], b = pts[j];
+            return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+        };
+        const wide = (texts, weight) => Math.max(...texts.map((t) => textWidth(t, weight)));
+        // Two centered columns in the right margin. The medians right-align among themselves (decimal points in
+        // line) as a block centered under their header; the block is as wide as the widest median of any variant,
+        // so the column holds still through a toggle.
+        const medW = wide(VARIANTS.flatMap((v) => v.panels.ridges?.rows.map((r) => fmtSigned(r.median ?? 0)) ?? []), 400);
+        const w1 = wide(["dN/dS", "0.00"], 600), w2 = Math.max(wide(["median γ"], 600), medW);
+        const c1 = 12 + w1 / 2, c2 = 12 + w1 + 14 + w2 / 2;    // column centers (dx past the plot's right edge)
+        const marks = [Plot.frame({ anchor: "bottom", stroke: INK })];
+        R.rows.forEach((r, i) => {
+            const y0 = rowY(i);
+            const pts = rowsIn[i].map((d) => ({ x: d.x, y1: y0, y2: y0 + d.y * h }));
+            marks.push(
+                Plot.ruleY([y0], { stroke: strokeOf(r.color), strokeWidth: 0.8 }),
+                Plot.areaY(pts, { x: "x", y1: "y1", y2: "y2", fill: bg }),
+                Plot.areaY(pts, { x: "x", y1: "y1", y2: "y2", fill: r.color, fillOpacity: 0.75 }),
+                Plot.line(pts, { x: "x", y: "y2", stroke: strokeOf(r.color), strokeWidth: 1.2 }),
+            );
+            if (r.median != null && r.median >= dom[0] && r.median <= dom[1]) {
+                marks.push(Plot.ruleX([r.median], { y1: y0, y2: y0 + at(rowsIn[i], r.median) * h, stroke: INK,
+                    strokeWidth: 1.5 }));
+            }
+        });
+        const rows = R.rows.map((r, i) => ({ ...r, y: rowY(i) }));
+        const txt = { y: "y", lineAnchor: "bottom", dy: -2, fill: INK };
+        marks.push(
+            Plot.text(rows, { ...txt, x: () => dom[0], text: "label", textAnchor: "end", dx: -8 }),
+            Plot.text(rows.filter((r) => r.dnds != null), { ...txt, x: () => dom[1], textAnchor: "middle", dx: c1,
+                text: (r) => r.dnds.toFixed(2), fontVariant: "tabular-nums" }),
+            Plot.text(rows.filter((r) => r.median != null), { ...txt, x: () => dom[1], textAnchor: "end",
+                dx: c2 + medW / 2, text: (r) => fmtSigned(r.median), fontVariant: "tabular-nums" }),
+            ...[["dN/dS", c1], ["median γ", c2]].map(([head, dx]) => Plot.text([head], {
+                x: () => dom[1], y: () => n - 1 + RIDGE_RISE, lineAnchor: "bottom", textAnchor: "middle", dx, fill: INK,
+                fontWeight: 600 })),
+        );
+        return Plot.plot(base(width, {
+            marginLeft: Math.ceil(14 + wide(R.rows.map((r) => r.label), 400)),
+            marginRight: Math.ceil(c2 + w2 / 2 + 4),
+            // ticks every 10 in γ: the narrow plot area otherwise drops to two
+            x: ax({ label: R.xlabel, domain: dom, grid: false,
+                ticks: Array.from({ length: Math.floor(dom[1] / 10) - Math.ceil(dom[0] / 10) + 1 },
+                    (_, k) => 10 * (Math.ceil(dom[0] / 10) + k)) }),
+            y: { domain: [-0.1, n - 1 + RIDGE_RISE + 0.1], axis: null },
+            marks,
+        }));
     }
 
     // Panel registry: the panels a dataset carries, in row groups (opts.panels), lettered in order. D is the
     // synonymous-anchored dN/dS per γ class when the data has it (the builder then drops the fixed/available
-    // propensity), and E (tree tiles) spans both columns.
+    // propensity); E (tree tiles) and F (fixed γ per clade) share the last row.
     const PANEL_DEFS = [
         { key: "infogain", group: "metrics", plot: plotInfogain, legend: legendInfogain },
         { key: "capture", group: "metrics", plot: plotCapture, legend: legendCapture },
         { key: "dfe", group: "dfe", plot: plotDfe, legend: legendDfe },
         { key: "gammaDnds", group: "dfe", plot: plotGammaDnds, legend: legendGammaDnds },
         { key: "propensity", group: "dfe", plot: plotPropensity, legend: legendPropensity },
-        { key: "dnds", group: "dnds", plot: plotDnds, legend: legendDnds, span: true },
+        { key: "dnds", group: "dnds", plot: plotDnds, legend: () => null },
+        { key: "ridges", group: "dnds", plot: plotRidges, legend: () => null },
     ];
     const present = PANEL_DEFS.filter((d) => P[d.key]);
     const STEPS = parsePanelSteps(opts.panels, [...new Set(present.map((d) => d.group))]);
@@ -475,19 +531,22 @@ export function render(container, data, opts = {}) {
     // always [0, 1]. Extents are taken over the in-window bins (the γ panels honour xmin/xmax).
     function unionYDomains() {
         const vp = VARIANTS.map((v) => v.panels);
-        // E's log domains always span every variant: the scatter's one domain on both axes (the 1:1 line needs
-        // it even for a single variant) and the clade summary's own, tighter x domain.
+        // E's log domains always span every variant, one per axis, so a toggle slides the tiles against fixed
+        // axes. F's ridge height scale likewise: the tallest in-window density over every variant.
         const extent = (vals, pad) => {
             let lo = Infinity, hi = 0;
             for (const v of vals) if (v != null && v > 0) { if (v < lo) lo = v; if (v > hi) hi = v; }
             return isFinite(lo) && hi > 0 ? [lo / pad, hi * pad] : undefined;
         };
         const ls = vp.map((pp) => pp.dnds).filter(Boolean);
-        const dnds = ls.length ? {
-            scatter: extent(ls.flatMap((L) => [...L.x, ...L.y]), 1.15),
-            summary: extent(ls.flatMap((L) => L.summary.flatMap((c) => [c.emp, c.lo, c.hi, c.model])), 1.15),
-        } : undefined;
-        if (VARIANTS.length < 2) return { dnds };
+        const dnds = ls.length ? { x: extent(ls.flatMap((L) => L.x), 1.15), y: extent(ls.flatMap((L) => L.y), 1.15) }
+            : undefined;
+        const rr = vp.map((pp) => pp.ridges).filter(Boolean);
+        const ridges = rr.length ? Math.max(...rr.flatMap((R) => {
+            const rdom = gammaDomain(R.xdomain);
+            return R.rows.flatMap((r) => ptsIn(zip(R.g, r.y), rdom).map((d) => d.y));
+        })) : undefined;
+        if (VARIANTS.length < 2) return { dnds, ridges };
         let igMax = 0;
         for (const pp of vp) for (const s of pp.infogain.series) for (const b of s.bins) if (b.y > igMax) igMax = b.y;
         const ddom = gammaDomain(vp[0].dfe.xdomain);
@@ -521,6 +580,7 @@ export function render(container, data, opts = {}) {
             propensity: isFinite(pLo) && pHi > 0 ? [pLo / 1.6, pHi * 1.6] : undefined,
             gammaDnds: isFinite(nLo) && nHi > 0 ? [nLo / 1.4, nHi * 1.4] : undefined,
             dnds,
+            ridges,
         };
     }
     const YDOM = unionYDomains();

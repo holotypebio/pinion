@@ -26,6 +26,12 @@ additive baseline (gamma_add = beta_i(v) - beta_i(r), context_gain.json):
                  sum_b n_syn,b * Z_p / mu_p(syn) / E0, with Z_p = sum_NS mu phi(gamma) (plus the focal node's
                  own omega). Spearman rho, within-clade rho, and per-clade pooled omegas; robustness on
                  internal-only, short-only (<= 10 subs, the training cap) and held-out-only tiles.
+  clade fixed    Per major clade, the gamma of observed nonsynonymous fixations on short branches (the panel C
+                 set): median, the adaptive share beyond the drift barrier (gamma > 1) and a 0.25-wide histogram
+                 for the figure's ridgeline; all-branch and held-out summaries as robustness.
+  clade calib.   The gamma classes within each clade: observed fixations over the model's expectation, pooled
+                 below, inside and above the drift barrier (family-bootstrap CIs), so a clade whose gamma scale
+                 were off would show it.
 
 Inputs are all laptop-side: the logp dump (gamma for every node), the tree, the uncapped scoring corpus
 (per-branch synonymous and nonsynonymous changes), the MuHead (mu, MPS else CPU) and the additive beta.
@@ -65,6 +71,9 @@ NBIN = EDGES.size - 1
 MIN_O = 10                    # a bin's omega is reported only with >= this many observed fixations
 SHORT = 10                    # the training cap: branches with <= SHORT substitutions
 MODELS = ("full", "additive")
+RIDGE_EDGES = np.linspace(-20.0, 60.0, 321)  # 0.25-wide bins for the per-clade fixed-gamma ridgeline (outside: in n only)
+# The per-clade calibration's gamma regions, as unions of EDGES bins: below, inside and above the drift barrier
+REGIONS = (("below", EDGES[1:] <= -1), ("drift", (EDGES[:-1] >= -1) & (EDGES[1:] <= 1)), ("above", EDGES[:-1] >= 1))
 
 
 # ---------------------------------------------------------------------------------------------- candidates
@@ -513,6 +522,70 @@ def run(args):
         print(f"clade {c:<19} branches={sel.size:>6} emp={crow[-1]['emp']} [{crow[-1]['lo']}, {crow[-1]['hi']}] "
               f"full={crow[-1]['full']} additive={crow[-1]['additive']} | short: {crow[-1]['short']}", flush=True)
     out["clades"] = crow
+
+    # --- per-clade fixed gamma: short-branch nonsyn fixations (the panel C set), their median, the shares beyond
+    # the drift barrier (adaptive gamma > 1, deleterious gamma < -1) and a fine histogram for the figure's ridgeline;
+    # all-branch and held-out summaries as robustness
+    def fixed_summary(g):
+        return {"n": int(g.size), "median": _f(np.median(g), 4) if g.size else None,
+                "adaptive": _f((g > 1).mean(), 4) if g.size else None,
+                "deleterious": _f((g < -1).mean(), 4) if g.size else None}
+
+    cfix = []
+    for c in CLADES:
+        row = {"key": c}
+        for m in MODELS:
+            ob, og = obs[m]
+            inc = clade[ob] == c
+            gs = og[inc & short[ob]]
+            row[m] = {**fixed_summary(gs), "counts": np.histogram(gs, RIDGE_EDGES)[0].tolist(),
+                      "all": fixed_summary(og[inc]), "test": fixed_summary(og[inc & short[ob] & test[ob]])}
+        cfix.append(row)
+        f, a = row["full"], row["additive"]
+        print(f"fixed {c:<19} n={f['n']:>6} median={f['median']:>7} adaptive={f['adaptive']} | "
+              f"all: {f['all']['median']} {f['all']['adaptive']} | test n={f['test']['n']} {f['test']['median']} "
+              f"{f['test']['adaptive']} | additive: {a['median']} {a['adaptive']}", flush=True)
+    out["clade_fixed"] = {"lo": float(RIDGE_EDGES[0]), "width": float(RIDGE_EDGES[1] - RIDGE_EDGES[0]),
+                          "nbin": int(RIDGE_EDGES.size - 1), "short": SHORT, "clades": cfix}
+
+    # --- per-clade calibration (the gamma classes within each clade): observed fixations over the model's
+    # expectation, pooled below, inside and above the drift barrier, all branches, family-bootstrap CIs. A clade
+    # whose gamma scale were off would miss in one region (e.g. too few fixations above the barrier).
+    ccal = []
+    for c in CLADES:
+        sel = U[clade[U] == c]
+        row = {"key": c}
+        for m in MODELS:
+            ob, og = obs[m]
+            obin = np.clip(np.searchsorted(EDGES, og, side="right") - 1, 0, NBIN - 1)
+            keep = clade[ob] == c
+            O_f = np.zeros((len(fams), NBIN))
+            np.add.at(O_f, (bfam[ob[keep]], obin[keep]), 1.0)
+            cw = clock[sel][:, None]
+            E_f = np.zeros((len(fams), NBIN))
+            np.add.at(E_f, bfam[sel], cw * P[m]["H"][prow[sel]])
+            Z_f = np.zeros((len(fams), NBIN))
+            np.add.at(Z_f, bfam[sel], cw * P[m]["HZ"][prow[sel]])
+            here = (O_f.sum(1) > 0) | (Z_f.sum(1) > 0)              # resample only this clade's families
+            O_f, E_f, Z_f = O_f[here], E_f[here], Z_f[here]
+            Orr = np.stack([O_f[:, r].sum(1) for _, r in REGIONS], 1)
+            Zrr = np.stack([Z_f[:, r].sum(1) for _, r in REGIONS], 1)
+            lo, hi = boot_ratio(Orr, Zrr, args.boot, args.seed)
+            row[m] = {name: {"O": int(Orr[:, k].sum()), "expected": _f(Zrr[:, k].sum(), 2),
+                             "ratio": _f(Orr[:, k].sum() / Zrr[:, k].sum(), 4), "lo": _f(lo[k], 4), "hi": _f(hi[k], 4)}
+                      for k, (name, _) in enumerate(REGIONS)}
+            O, E, Z = O_f.sum(0), E_f.sum(0), Z_f.sum(0)
+            ok = (O >= MIN_O) & (E > 0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                row[m]["bins"] = {"O": [int(x) for x in O], "E0": [_f(x, 3) for x in E],
+                                  "omega": [_f(o / e, 5) if k_ else None for o, e, k_ in zip(O, E, ok)],
+                                  "phibar": [_f(z / e, 5) if e > 0 else None for z, e in zip(Z, E)]}
+        ccal.append(row)
+        print(f"calibration {c:<19} " + "  ".join(
+            f"{name} {row['full'][name]['ratio']} [{row['full'][name]['lo']}, {row['full'][name]['hi']}] "
+            f"(O={row['full'][name]['O']})" for name, _ in REGIONS), flush=True)
+    out["clade_calibration"] = {"regions": {"below": "gamma < -1", "drift": "-1 <= gamma < 1", "above": "gamma >= 1"},
+                                "clades": ccal}
 
     out["_meta"] = {"kappa": dump.kappa, "tile_syn": K, "test_tile_syn": args.test_tile_syn, "min_o": MIN_O,
                     "short": SHORT, "boot": args.boot, "seed": args.seed, "n_parents": len(row_of),

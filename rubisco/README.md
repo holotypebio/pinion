@@ -255,6 +255,12 @@ are made, for the full model and the additive baseline:
 - **Tree tiles (panel E).** The tree is cut bottom-up into disjoint tiles of at least 200 synonymous changes.
   Each tile's empirical dN/dS is compared with the model's exact expectation from its parents' DFEs. The script
   also reports per-clade pooled values, and robustness on internal-only, short-only and held-out-only tiles.
+- **Fixed γ per clade (panel F).** Per major clade, the γ of nonsynonymous fixations on short branches (the
+  panel C set): median, adaptive share (γ > 1) and a 0.25-wide histogram, which the figure builder smooths into a
+  ridgeline. As a check that γ is on a comparable scale across clades, the γ classes are also repeated within each
+  clade, pooling observed over model-expected fixations below, inside and above the drift barrier (|γ| = 1). The
+  model matches above the barrier in the land-plant clades (0.81–1.08) but over-expects in chlorophytes (0.56) and
+  streptophyte algae (0.60).
 
 It runs on the laptop, from the logp dump, the tree, the uncapped scoring corpus, the MuHead (μ, on MPS, about
 5 min) and the additive β. As anchors, the short-branch fixed-γ medians must reproduce the committed `dfe.json`

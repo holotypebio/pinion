@@ -13,12 +13,14 @@ Four panels (a sparer subset of manifold's experiments/plot_dfe.py), bins matche
                              (empirical ratio drawn over the contiguous span bounded by bins with >= min_count)
 
 With ``--dnds`` (an analysis's synonymous-yardstick seam, e.g. rubisco/scripts/dnds_calibration.py), D is
-re-anchored on synonymous changes and a fifth panel is added, per model variant (panel keys in brackets):
+re-anchored on synonymous changes and panels E and F are added, per model variant (panel keys in brackets):
   D dN/dS per γ class        [gammaDnds] observed nonsyn fixations / their neutral expectation from the synonymous clock, per
                              unit γ bin (all and held-out branches, family-bootstrap CIs), against φ(γ) UNSCALED
                              (φ(0) = 1 is the synonymous rate); replaces the fixed/available propensity
-  E tree tiles               [dnds] empirical dN/dS of disjoint tree tiles vs the model's ω from each node's DFE, plus
-                             per-clade pooled values (empirical with CI, model)
+  E tree tiles               [dnds] empirical dN/dS of disjoint tree tiles vs the model's ω from each node's DFE
+  F fixed γ per clade        [ridges] the γ of short-branch nonsyn fixations (the panel C set) per major clade, a
+                             Gaussian-smoothed density (bandwidth RIDGE_BW) with its median and the clade's
+                             empirical dN/dS
 
 The γ panels (C, D) are binned over the FULL data range (0.25-wide bins on a grid through the default view
 [-15, +10], which is always covered), so nothing is dropped and the densities are normalized over every
@@ -190,7 +192,7 @@ def _dnds_panels(dn, model):
                 "lo": sr.get("lo"), "hi": sr.get("hi"), "n": int(sum(sr["O"]))}
 
     gamma_dnds = {
-        "xlabel": "Scaled selective coefficient γ", "ylabel": "dN/dS (synonymous = 1)", "xdomain": list(GAMMA_VIEW),
+        "xlabel": "Scaled selective coefficient γ", "ylabel": "dN/dS", "xdomain": list(GAMMA_VIEW),
         "ref": 1.0, "color": NON, "heldoutColor": HELDOUT, "kimuraColor": KIMURA,
         "all": series(gb["all"]), "test": series(gb["test"]),
         "phi": {"g": PHI_GRID.tolist(), "y": [float(f"{v:.5g}") for v in _phi_stable(PHI_GRID)]},
@@ -204,14 +206,38 @@ def _dnds_panels(dn, model):
     clades = [{"key": c["key"], "label": c["label"], "color": color[c["key"]]} for c in dn["clades"]]
     tiles = {
         "xlabel": "Expected dN/dS from model", "ylabel": "Empirical dN/dS",
-        "summaryLabel": "dN/dS (dot: empirical, 95% CI; tick: model)",
         "x": [round(r[ix[ez]] / r[ix["E0"]], 5) for r in rows], "y": [round(r[ix["N"]] / r[ix["E0"]], 5) for r in rows],
         "s": [r[ix["S"]] for r in rows], "clade": [r[ix["clade"]] for r in rows], "clades": clades,
-        "summary": [{"key": c["key"], "label": c["label"], "color": color[c["key"]], "emp": c["emp"], "lo": c["lo"],
-                     "hi": c["hi"], "model": c[model]} for c in dn["clades"] if c["key"] != "other"],
         "tileSyn": dn["tiles"]["K"], "rho": round(dn["stats"]["tiles"][model]["spearman"], 4),
     }
-    return gamma_dnds, tiles
+    return gamma_dnds, tiles, _ridges_panel(dn, model, color)
+
+
+RIDGE_BW = 0.75   # γ: Gaussian kernel bandwidth for the panel F densities
+
+
+def _ridges_panel(dn, model, color):
+    """Panel F (``ridges``): per major clade, in tree order, the γ of short-branch nonsyn fixations as a density on
+    the seam's 0.25-wide grid, smoothed with a Gaussian kernel (sd RIDGE_BW) and normalized over the clade's every
+    fixation (tails off the grid included), with its median and the clade's empirical dN/dS (all branches, as in
+    the text). One grid and clade order across models, so the toggle tweens row by row."""
+    cf = dn["clade_fixed"]
+    w = cf["width"]
+    g = cf["lo"] + w * (np.arange(cf["nbin"]) + 0.5)
+    k = np.arange(-int(4 * RIDGE_BW / w), int(4 * RIDGE_BW / w) + 1) * w
+    kern = np.exp(-0.5 * (k / RIDGE_BW) ** 2)
+    kern /= kern.sum()
+    emp = {c["key"]: c["emp"] for c in dn["clades"]}
+    label = {c["key"]: c["label"] for c in dn["clades"]}
+    rows = []
+    for c in cf["clades"]:
+        r = c[model]
+        dens = np.convolve(np.asarray(r["counts"], float), kern, mode="same") / (r["n"] * w)
+        rows.append({"key": c["key"], "label": label.get(c["key"], c["key"]), "color": color.get(c["key"]),
+                     "n": r["n"], "median": r["median"], "dnds": emp.get(c["key"]),
+                     "y": [round(float(v), 5) for v in dens]})
+    return {"xlabel": "Scaled selective coefficient γ", "xdomain": list(GAMMA_VIEW),
+            "g": [round(float(v), 3) for v in g], "rows": rows}
 
 
 def build(bundle_dir, dataset, min_count=10, additive_dir=None, dnds_path=None):
@@ -233,12 +259,13 @@ def build(bundle_dir, dataset, min_count=10, additive_dir=None, dnds_path=None):
     dn = json.loads(pathlib.Path(dnds_path).read_text()) if dnds_path else None
 
     def with_dnds(panels, model):
-        # The synonymous-anchored D replaces the fixed/available propensity, and E (tree tiles) follows it.
+        # The synonymous-anchored D replaces the fixed/available propensity; E (tree tiles) and F (fixed γ per
+        # clade) follow it.
         if dn is None:
             return panels
-        d, e = _dnds_panels(dn, model)
+        d, e, f = _dnds_panels(dn, model)
         out = {k: v for k, v in panels.items() if k != "propensity"}
-        out["gammaDnds"], out["dnds"] = d, e
+        out["gammaDnds"], out["dnds"], out["ridges"] = d, e, f
         return out
 
     panels, kappa, group = _panels(dfe, strat, min_count, shared)
@@ -277,7 +304,8 @@ def main():
                          "additive baseline); adds a `contextFree` variant the figure can toggle to")
     ap.add_argument("--dnds", default=None,
                     help="optional dnds.json (the synonymous-yardstick seam): re-anchors panel D on synonymous "
-                         "changes (dN/dS per γ class vs unscaled φ) and adds panel E (tree tiles), per variant")
+                         "changes (dN/dS per γ class vs unscaled φ) and adds panels E (tree tiles) and F (fixed γ "
+                         "per clade), per variant")
     ap.add_argument("--propensity-min-count", type=int, default=10,
                     help="panel D: draw the empirical fixed/available ratio only in bins with this many "
                          "raw fixed AND available substitutions (gates out the noisy low/high-γ tails)")
@@ -301,7 +329,8 @@ def main():
     if "dnds" in data["panels"]:
         ln = data["panels"]["dnds"]
         print(f"  +dnds: panel D per-γ dN/dS ({sum(v is not None for v in data['panels']['gammaDnds']['all']['y'])} bins), "
-              f"panel E {len(ln['x'])} tiles (>= {ln['tileSyn']:g} syn), {len(ln['summary'])} clades")
+              f"panel E {len(ln['x'])} tiles (>= {ln['tileSyn']:g} syn), panel F "
+              f"{len(data['panels']['ridges']['rows'])} clades")
     print(f"upserted {outdir.parent}/meta.json  label={label!r}")
 
 
