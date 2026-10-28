@@ -7,7 +7,7 @@ One figure, five panels in two rows (notes/2026-10-14-rubisco-context-dependence
        node subsample, with the phylogeny connecting them (LCA closure) for the branches
     B  C3->C4 landscape convergence (``c4_convergence.json``): per family, each origin's alignment with the other
        families' landscape shift vs matched placebo branches
-    C  the sites carrying the shared shift
+    C  the sites with the largest mean C4 shift (RMS Δγ per amino acid, family-balanced over origins)
   row 2 — single substitutions reshape their 3D neighbourhood (analysis 3, ``effect_shifts.json``):
     D  prespecified example substitutions: heatmap of the shift with later occurrences
     E  site-RMS shift at all unchanged sites vs 8RUC distance to the substitution, vs a permuted-j null
@@ -139,6 +139,14 @@ def default_case(cases, label):
     return labels.index(label)
 
 
+def site_rms(sites):
+    """Panel C's sites in panel E's units: c4_convergence's per-site norm (over 20 AA) of the family-balanced mean
+    shift, and its placebo values, as an RMS Δγ per amino acid (÷√19, as effect_shifts.py's site RMS)."""
+    s = 1 / np.sqrt(19)
+    return [{("rms" if k == "norm" else k): (r(v * s) if k in ("norm", "placebo", "placebo_q95") else v)
+             for k, v in site.items()} for site in sites]
+
+
 def build(args):
     emb = json.loads(pathlib.Path(args.embedding).read_text())
     sh = json.loads(pathlib.Path(args.shifts).read_text())
@@ -155,8 +163,9 @@ def build(args):
             "pathway": color_rows(PATHWAYS, PATHWAY_COLORS),
         },
         "embedding": embedding_panel(emb, ids, parent, clade, pathway, args.per_cell, args.seed),
-        "convergence": {k: cv[k] for k in ("summary", "placebo_alignment", "families", "sites")}
-        | {"origins": [{k: o[k] for k in ("family", "alignment", "n_c4_tips")} for o in cv["origins"]],
+        "convergence": {k: cv[k] for k in ("summary", "placebo_alignment", "families")}
+        | {"sites": site_rms(cv["sites"]),
+           "origins": [{k: o[k] for k in ("family", "alignment", "n_c4_tips")} for o in cv["origins"]],
            "n_sites": cv["_meta"]["n_confident_columns"]},
         "decay": sh["distance_decay"],
         "cases": sh["cases"],

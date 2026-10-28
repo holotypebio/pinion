@@ -278,7 +278,7 @@ committed context seams plus the tree):
 - **Row 1, the landscape across the tree:** (A) preference space over the connecting phylogeny, colored by clade or
   pathway (shared palette colors from `scripts/palette.py`, not the tree's Auspice scales); (B) C3→C4 convergence:
   each origin's alignment with the other families' landscape shift, by family, over placebo bands; (C) the sites
-  carrying the shared shift.
+  with the largest mean C4 shift (RMS Δγ per amino acid, family-balanced over origins).
 - **Row 2, single substitutions reshape their 3D neighbourhood:** (D) example heatmaps of single substitutions'
   shifts; (E) shift at all unchanged sites vs 8RUC distance.
 

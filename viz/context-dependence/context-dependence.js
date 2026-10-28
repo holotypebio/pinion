@@ -7,7 +7,8 @@
 //                          them; points and branches colored by clade (default) or pathway (analysis 2)
 //     B C4 convergence     per family, each C3->C4 origin's alignment (cosine) with the other families' shift of
 //                          the full landscape, over matched placebo bands (c4_convergence.json)
-//     C shared shift       the sites carrying the origins' shared shift, vs the placebo 95th percentile
+//     C mean C4 shift      the sites with the largest family-balanced mean shift over origins (RMS Δγ per amino
+//                          acid), vs the placebo 95th percentile
 //   row 2 — single substitutions reshape their 3D neighbourhood (analysis 3, effect_shifts.json)
 //     D example            a prespecified substitution's shift Δγ = γ_child − γ_parent at its most-reshaped
 //                          sites (ordered by 8RUC distance to it) x 20 AA; accessible cells outlined; later occurrences in the subtree (filled) and
@@ -270,18 +271,18 @@ export function render(container, data, opts = {}) {
         return Plot.plot(base(width, {
             height: 94 + marginBottom, marginTop: 8, marginBottom, marginLeft: SITES_MARGIN_LEFT,
             x: ax({ label: null, domain: rows.map((r) => r.lab), padding: 0.25, tickRotate: rotate ? -45 : 0 }),
-            y: ax({ label: "Shared shift", grid: true, ticks: 3 }),
+            y: ax({ label: "Mean C4 shift (RMS Δγ)", grid: true, ticks: 3 }),
             marks: [
                 ...axisFrame(),
-                Plot.barY(rows, { x: "lab", y: "norm", fill: "fill",
-                    title: (r) => `${r.lab}: shared shift ${r.norm} (placebo 95th pct ${r.placebo_q95})`
+                Plot.barY(rows, { x: "lab", y: "rms", fill: "fill",
+                    title: (r) => `${r.lab}: mean C4 shift ${r.rms} RMS Δγ (placebo 95th pct ${r.placebo_q95})`
                         + (r.der ? ` · →${r.der} in ${r.n_origins_der}/${CV.summary.n_origins} origins` : " · no change")
                         + (r.c4_literature ? " · known C4 site" : "") }),
                 Plot.tickY(rows, { x: "lab", y: "placebo_q95", stroke: INK, strokeWidth: 1.5 }),
             ],
         }));
     }
-    // B (the alignment) with C (the shared-shift sites) stacked under it in one column; C gets its own header.
+    // B (the alignment) with C (the mean-C4-shift sites) stacked under it in one column; C gets its own header.
     function plotConvergencePanel(width) {
         const wrap = document.createElement("div");
         const top = plotConvergence(width);
