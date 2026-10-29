@@ -24,6 +24,7 @@ logs/
 # analysis's source-data/ (versioned). Add one line per analysis.
 s9/data/
 rubisco/data/
+spike/data/
 trellis/data/
 benchmark/data/
 

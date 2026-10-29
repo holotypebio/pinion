@@ -1,0 +1,13 @@
+# Trained spike model weights, keyed by protein (= the recipe's train.run_name).
+#
+# Weights are `model.safetensors` ONLY (the fine-tuned ESM-C trunk + readout) — no optimizer/scheduler state,
+# so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
+#   s3://pegasus-model-weights/next-step-prediction/spike/model.safetensors   (+ card_curve.jsonl)
+#
+# sha256/bytes are recorded by spike_publish_weights (verify_pin.py --record, on the credentialed machine that
+# uploads them) and verified on the retrain=false download.
+assets:
+  spike:
+    s3: "s3://pegasus-model-weights/next-step-prediction/spike/model.safetensors"
+    sha256: "3cd6f77c9605b897bec898677dd703a278267a0dfa24dba43120ae49fa9dd3e2"
+    bytes: 2302559972

@@ -1,0 +1,23 @@
+# Pinned source data for the spike (SARS-CoV-2 spike S1) experiment.
+#
+# One UShER-derived spike S1 phylogeny (upstream analysis `viral-spike`), built from the SARS-CoV-2 global
+# phylogeny (Figshare snapshot): 3,118,749 nodes, 2,245,309 tips, 685 aa S1 region (codons 21563–23617).
+# One source, `spike` (corpus_spike + auspice_spike): its records carry the recipe's group `viral-spike`
+# (one kappa), so the model stage's pool of this one source is its own records, byte for byte.
+# 188,978 records (154,268 train / 34,710 test; 116,286 nonsyn).
+# data_prep_commit: 3f153eb   (substitutions; built_at 2026-10-22T20:23:26Z)
+data_prep_commit: 3f153eb
+assets:
+  corpus_spike:
+    s3: "s3://pegasus-training-data/substitutions/viral-spike/substitutions.jsonl.zst"
+    sha256: "d206caa78d6db6f42ae027f8b4c1c5afda0b7bfda8d4dc53a2b3fe4a0973b519"
+    bytes: 6010873
+  auspice_spike:
+    s3: "s3://pegasus-training-data/substitutions/viral-spike/auspice.json"
+    analysis: "viral-spike"
+    sha256: "bc4b7f95add539a67ad6f97259f01a02d7d9a32444c96fbdca46d65fd6d3bd72"
+    bytes: 395693965
+  mlm_narrow:
+    path: "spike/data/mlm/narrow.faa.zst"
+    sha256: "72503a8bc485992ab6883a35679b4747a2727853c94a3df380b95e2af22b1cb3"
+    bytes: 237256

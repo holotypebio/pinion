@@ -1,0 +1,42 @@
+# SARS-CoV-2 spike S1 substitution analysis — the S9 primary recipe applied to the viral-spike tree:
+# narrow spike-specific MLM rehearsal, co-train lambda=0.5, ~1 epoch (10,000 steps); block dropout OFF,
+# mask-only MLM, contextual mu head, single kappa (the corpus carries one `group`).
+#
+# Paths are relative to the run cwd, which is this protein dir (`spike/`) — the model-stage rules
+# (model/model.smk) `cd spike` before invoking manifold.
+#
+#   cd spike && manifold train-card --config configs/spike.yaml
+#   cd spike && manifold eval-card  --config configs/spike.yaml --ckpt data/weights/spike.safetensors --out-dir data/bundle
+#
+# Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
+model:
+  esmc_name: esmc_600m
+  freeze: none
+  z_source: none
+  mu_head: contextual
+data:
+  corpus: data/substitutions.jsonl.zst
+  mlm_data: data/mlm/narrow.faa.zst
+  group: viral-spike
+loss:
+  lambda_subst: 0.5
+  parent_dropout: 0
+  dropout: 0
+  mlm_mask_only: true
+  label_smooth: 0.0
+optim:
+  lr: 2.0e-3
+  backbone_lr: 1.0e-4
+  warmup: 100
+  weight_decay: 0.05
+train:
+  run_name: spike
+  out_dir: data/runs
+  batch_size: 16
+
+  steps: 10000                              # ~1 epoch: 154,268 train / batch 16 = 9,642 steps/epoch -> 1.04 epochs.
+  save_steps: 10000
+  save_limit: 20
+  card_eval_steps: 500
+  card_eval_dfe_train_limit: 4000
+  project: manifold-spike
