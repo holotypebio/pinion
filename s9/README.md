@@ -124,7 +124,7 @@ failed pull from promoting an older staged set.
 
 ### 7. Model ablation (host, then laptop; optional)
 
-The six-arm ablation uses a separate manifold export at `source-data/ablation/ablation.yaml`'s `manifold_ref`
+The seven-arm ablation uses a separate manifold export at `source-data/ablation/ablation.yaml`'s `manifold_ref`
 (`40cf93a`), which implements its additional model switches. It reuses the step-2 inputs and primary weights.
 The dispatcher checks the corpus and primary-weight hashes before starting.
 
@@ -173,16 +173,17 @@ numerical comparison itself. Investigate a discrepancy before continuing, accoun
 variation noted in step 4. `DRY_RUN=1 bash scripts/run_ablation.sh s9` prints the per-arm commands.
 
 ```bash
-# host: four trainings + six evals; two arms fit on one 80 GB H100 (~31 GB peak per fine-tuning arm).
+# host: five trainings + seven evals; two arms fit on one 80 GB H100 (~31 GB peak per fine-tuning arm).
 LANES=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     setsid nohup bash scripts/run_ablation.sh s9 > logs/s9/ablation.out 2>&1 < /dev/null &
-tail -f logs/s9/ablation.out              # ends "=== ablation finished: all 6 arms trained and scored ==="
+tail -f logs/s9/ablation.out              # ends "=== ablation finished: all 7 arms trained and scored ==="
 ```
 
-The measured six-arm run took **2 h 31 min on one H100 80 GB with `LANES=2`**. The 10,000-step training arms
-took 57–77 min with lane contention; the 2,000-step amino-acid arm took 36 min, and evals took 4–7 min. These
-are the recorded ablation timings in [the S9 lab notebook](../notes/2026-10-20-s9-ablation.md), not timings
-for a fresh run of this runbook.
+The measured original six-arm run (before the `lambda1` arm) took **2 h 31 min on one H100 80 GB with
+`LANES=2`**. The 10,000-step training arms took 57–77 min with lane contention; the 2,000-step amino-acid arm
+took 36 min, and evals took 4–7 min. These are the recorded ablation timings in
+[the S9 lab notebook](../notes/2026-10-20-s9-ablation.md), not timings for a fresh run of this runbook. The
+`lambda1` arm adds one more 10,000-step training and eval; its timing is recorded there when it runs.
 
 ```bash
 # laptop: all five pinned trees from step 2 are needed by this join, as well as the pooled corpus.
@@ -310,6 +311,7 @@ source-data/ablation/
 | `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
 | `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
+| `lambda1` | pure substitution objective: co-train mix λ=1, so L_MLM is weighted to zero | yes |
 | `aa` | amino acids only: no codons, no synonymous change, 19·L candidates | yes, 2,000 steps |
 
 **There is no retraining noise floor.** No same-recipe re-run (the primary recipe at `train.seed=1` and `=2`)

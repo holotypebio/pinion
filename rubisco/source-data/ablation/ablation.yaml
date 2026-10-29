@@ -2,7 +2,7 @@
 #
 # Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh rubisco`) and
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place. The
-# same six arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
+# same seven arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
 # rubisco primary.
 #
 # The primary model is ESM-C 600M fine-tuned on the rbcL corpus, co-trained at λ=0.5 against the narrow rbcL MLM
@@ -98,6 +98,18 @@ arms:
     run: rubisco_ab_loglinear
     overrides: {model.fixation: loglinear, train.run_name: rubisco_ab_loglinear}
     note: "P ∝ μ·exp(κℓ) instead of μ·φ(κℓ): the DASM-style rate × selection-factor form"
+
+  - id: lambda1
+    label: "Pure substitution objective (no MLM co-training)"
+    train: true
+    run: rubisco_ab_lambda1
+    overrides: {loss.lambda_subst: 1, train.run_name: rubisco_ab_lambda1}
+    note: >
+      moves the co-train mix from λ=0.5 to λ=1: the substitution loss alone, with L_MLM weighted to zero (the
+      narrow rbcL MLM forward still runs). One lever against the primary — same narrow MLM corpus, same
+      10,000-step budget — and a nucleotide arm, so it is scored in both nucleotide and amino-acid space; its
+      ig_aa delta is the manuscript's "pure substitution objective" number. rbcL has no recipe sweep (unlike
+      S9, whose sweep has a λ=1 arm), so this λ=1 model is trained fresh here.
 
   - id: aa
     label: "Amino acids only (no codons)"

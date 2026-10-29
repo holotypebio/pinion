@@ -239,6 +239,46 @@
    }
   },
   {
+   "id": "lambda1",
+   "label": "Pure substitution objective (no MLM co-training)",
+   "alphabet": "nt",
+   "kappa": 0.894,
+   "values": {
+    "ig": 1.2333,
+    "ig_ns": 1.3773,
+    "recall_ns": 0.6767,
+    "ig_aa": 2.5679,
+    "recall_aa": 0.93
+   },
+   "delta": {
+    "ig": {
+     "d": -0.0246,
+     "lo": -0.0327,
+     "hi": -0.016
+    },
+    "ig_ns": {
+     "d": -0.1506,
+     "lo": -0.2009,
+     "hi": -0.098
+    },
+    "recall_ns": {
+     "d": -0.0571,
+     "lo": -0.0759,
+     "hi": -0.0391
+    },
+    "ig_aa": {
+     "d": -0.1499,
+     "lo": -0.1999,
+     "hi": -0.0972
+    },
+    "recall_aa": {
+     "d": -0.0052,
+     "lo": -0.016,
+     "hi": 0.0066
+    }
+   }
+  },
+  {
    "id": "aa",
    "label": "Amino acids only (no codons)",
    "alphabet": "aa",

@@ -153,7 +153,7 @@ SMOKE=1 bash scripts/run_ablation.sh rubisco 2>&1 | tee logs/rubisco/ablation_sm
 # so two fine-tuning arms do not fit on one 80 GB card. DRY_RUN=1 prints the per-arm commands.
 LANES=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     setsid nohup bash scripts/run_ablation.sh rubisco > logs/rubisco/ablation.out 2>&1 < /dev/null &
-tail -f logs/rubisco/ablation.out      # ends "=== ablation finished: all 6 arms trained and scored ==="
+tail -f logs/rubisco/ablation.out      # ends "=== ablation finished: all 7 arms trained and scored ==="
 
 # Then the aa arm's per-node dump (~1 GB), in the ablation's env, for the supplementary figure:
 ~/manifold-ablation/.venv/bin/python scripts/dump_logp.py --auspice rubisco/data/auspice/rbcL.auspice.json \
@@ -374,6 +374,7 @@ source-data/ablation/
 | `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
 | `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
+| `lambda1` | pure substitution objective: co-train mix λ=1, so L_MLM is weighted to zero | yes |
 | `aa` | amino acids only: no codons, no synonymous change, 19·L candidates | yes, 3,700 steps |
 
 The amino-acid arm trains one epoch over its **own** records, as in S9: the 59,036 nonsynonymous train records
@@ -397,9 +398,10 @@ The arms train and score on a CUDA host with manifold ref `40cf93a` (branch `s9-
 differs from that branch's base only in `callbacks.py`. `scripts/run_ablation.sh` is the driver, shared with the
 S9 ablation like the two laptop builds. It is resumable at both steps (it skips an arm whose curve already reaches
 that arm's own step count, and one whose `strat.json` exists), and it guards the corpus sha and the primary
-weights' sha before starting. Measured end to end, the six arms take ~8.8 h on one H100. A full 10,000-step arm
-takes ~2 h, about half of it the 20 in-training card evals (~3 min each on rbcL); the frozen arm takes 90 min, the
-amino-acid arm 81 min, and each eval-card 13–18 min. Reproduce step 7 runs it.
+weights' sha before starting. Measured end to end, the original six arms (before the `lambda1` arm) take ~8.8 h
+on one H100. A full 10,000-step arm takes ~2 h, about half of it the 20 in-training card evals (~3 min each on
+rbcL); the frozen arm takes 90 min, the amino-acid arm 81 min, and each eval-card 13–18 min. The `lambda1` arm
+is a full 10,000-step nucleotide arm, so it adds ~2 h plus its eval. Reproduce step 7 runs it.
 
 The join is where the checks live. It refuses to write unless every arm's rows line up with the corpus records
 by `rec` (with matching roles), the re-scored primary reproduces the committed bundle's held-out numbers

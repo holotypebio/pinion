@@ -285,15 +285,104 @@ def run(args) -> None:
     print(f"copied {len(list(curves.glob('*.jsonl')))} card curve(s) to {curves}", flush=True)
 
 
+def run_add_arm(args) -> None:
+    """Add ONE already-scored arm to an existing committed scores.json, without the other arms' bundles.
+
+    Used when the ablation gains a new arm (e.g. `lambda1`) and ONLY that arm is re-run on the GPU host — the
+    prior arms' per-fixation scores already live in the committed scores.json (the weights are not kept, so
+    the full build cannot be re-run without retraining everything). The new arm is validated against that
+    file instead of the corpus: its rows must line up with the held-out split by `rec`, carry the same roles
+    as the committed `ns`, and reproduce the model-free `ig_aa_code` column exactly — which is what ties it to
+    the same corpus and genetic code as the other arms, so no corpus or trees are needed here. The output is
+    written in place (``--out`` is the existing scores.json) with the arm inserted in the manifest's order.
+    """
+    aid = args.add_arm
+    man = yaml.safe_load(open(args.manifest))
+    order = [a["id"] for a in man["arms"]]
+    if aid not in order:
+        raise SystemExit(f"--add-arm {aid}: not an arm in {args.manifest} (arms: {order})")
+    arm = next(a for a in man["arms"] if a["id"] == aid)
+
+    scores = json.load(open(args.out))
+    arms = scores["arms"]
+    n_rows = int(scores["_meta"]["n_rows"])
+    ns = scores["ns"]
+    ns_idx = [i for i, b in enumerate(ns) if b]
+    code_ref = scores["ig_aa_code"]
+    if len(ns_idx) != len(code_ref):
+        raise SystemExit(f"{args.out} inconsistent: {len(ns_idx)} ns rows != {len(code_ref)} ig_aa_code")
+
+    bundle = pathlib.Path(args.bundles) / aid
+    if not (bundle / "strat.json").exists():
+        raise SystemExit(f"missing {bundle}/strat.json — run the dispatcher with ARMS_ONLY={aid}, or rsync it back")
+    rows, kappa, alphabet = read_rows(bundle)
+
+    want = ns_idx if alphabet == "aa" else list(range(n_rows))
+    got = [int(r["rec"]) for r in rows]
+    if got != want:
+        j = next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), "n/a")
+        raise SystemExit(f"[{aid}] rows do not line up with the held-out split: {len(got)} rows "
+                         f"(expected {len(want)}), first mismatch at {j}")
+    by_rec = {int(r["rec"]): r for r in rows}
+
+    for i in (ns_idx if alphabet == "aa" else range(n_rows)):     # role must match the committed split
+        if (int(by_rec[i]["role"]) == 0) != bool(ns[i]):
+            raise SystemExit(f"[{aid}] rec {i}: row role {by_rec[i]['role']} disagrees with committed ns={ns[i]}")
+
+    if alphabet != "aa":                                          # ig_aa_code ties it to the same corpus/code
+        bad = [j for j, i in enumerate(ns_idx) if abs(float(by_rec[i]["ig_aa_code"]) - code_ref[j]) > 1e-6]
+        if bad:
+            j = bad[0]; i = ns_idx[j]
+            raise SystemExit(f"[{aid}] ig_aa_code disagrees with the committed column on {len(bad)} rows "
+                             f"(first rec {i}: {by_rec[i]['ig_aa_code']} vs {code_ref[j]}) — wrong corpus?")
+
+    col = {"label": arm["label"], "alphabet": alphabet, "kappa": _f(kappa), "ig_aa": [], "rq_aa": []}
+    if alphabet != "aa":
+        col["ig"] = [_f(by_rec[i]["ig"]) for i in range(n_rows)]
+        col["ig_ns"], col["rq_ns"] = [], []
+    for i in ns_idx:
+        r = by_rec[i]
+        col["ig_aa"].append(_f(r["ig_aa"]))
+        col["rq_aa"].append(_f(r["rq_aa"]))
+        if alphabet != "aa":
+            col["ig_ns"].append(_f(r["ig_ns"]))
+            col["rq_ns"].append(_f(r["rq_ns"]))
+            if r["ig_aa"] < r["ig_ns"] - 1e-6:                    # the 19L projection can only raise info gain
+                raise SystemExit(f"[{aid}] rec {i}: ig_aa {r['ig_aa']} < ig_ns {r['ig_ns']}")
+
+    arms[aid] = col
+    scores["arms"] = {k: arms[k] for k in order if k in arms}     # keep the manifest's arm order
+    json.dump(scores, open(args.out, "w"), allow_nan=False)
+    print(f"added arm [{aid}] (alphabet {alphabet}, kappa {kappa:.3f}) to {args.out}; "
+          f"arms now: {list(scores['arms'])}", flush=True)
+
+    src = bundle / "card_curve.jsonl"                             # its training curve travels with the scores
+    if src.exists():
+        curves = pathlib.Path(args.out).parent / "curves"
+        curves.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src, curves / f"{aid}.jsonl")
+        print(f"copied {src} -> {curves / (aid + '.jsonl')}", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", required=True, help="<analysis>/source-data/ablation/ablation.yaml")
     ap.add_argument("--bundles", required=True, help="dir with one <arm-id>/strat.json per arm")
-    ap.add_argument("--corpus", required=True, help="the pinned substitutions corpus the arms were scored on")
-    ap.add_argument("--trees", required=True, nargs="+", help="the pinned Auspice tree(s) the corpus came from")
-    ap.add_argument("--anchor", required=True, help="the committed primary bundle's strat.json")
+    ap.add_argument("--corpus", help="the pinned substitutions corpus the arms were scored on (full build)")
+    ap.add_argument("--trees", nargs="+", help="the pinned Auspice tree(s) the corpus came from (full build)")
+    ap.add_argument("--anchor", help="the committed primary bundle's strat.json (full build)")
     ap.add_argument("--out", required=True)
-    run(ap.parse_args())
+    ap.add_argument("--add-arm", dest="add_arm", default=None,
+                    help="incremental mode: add ONLY this one already-scored arm to an existing --out "
+                         "scores.json (no --corpus/--trees/--anchor; validated against that file)")
+    args = ap.parse_args()
+    if args.add_arm:
+        run_add_arm(args)
+        return
+    missing = [f"--{n}" for n in ("corpus", "trees", "anchor") if getattr(args, n) is None]
+    if missing:
+        ap.error("full build needs " + ", ".join(missing))
+    run(args)
 
 
 if __name__ == "__main__":

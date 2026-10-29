@@ -115,6 +115,19 @@ for a in arms:
 PYEOF
 )
 
+# Optional subset: ARMS_ONLY="lambda1 aa" restricts the run to those arm ids (for adding one arm to an
+# already-scored ablation without retraining the rest). Default empty = every arm, the usual full run.
+if [[ -n "${ARMS_ONLY:-}" ]]; then
+  _filtered=()
+  for row in "${ARMS[@]}"; do
+    IFS=$'\t' read -r _id _ <<< "$row"
+    for want in $ARMS_ONLY; do [[ "$_id" == "$want" ]] && _filtered+=("$row"); done
+  done
+  [[ ${#_filtered[@]} -gt 0 ]] || { echo "ERROR: ARMS_ONLY='$ARMS_ONLY' matched no arm" >&2; exit 2; }
+  ARMS=("${_filtered[@]}")
+  echo "ARMS_ONLY='$ARMS_ONLY' -> ${#ARMS[@]} arm(s)"
+fi
+
 BASE_CONFIG="$("$PY" -c "import yaml;print(yaml.safe_load(open('$ABLATION'))['base_config'])")"
 
 # complete <curve> <steps> — true when the card curve's last row reached <steps>.
