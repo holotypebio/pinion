@@ -18,6 +18,9 @@ proteins:
   # Rubisco: green-plant rbcL (Rubisco large subunit) — the S9 primary recipe on one rbcL tree.
   rubisco:
     sources: [rbcL]
+  # Spike: SARS-CoV-2 spike S1 region — the S9 primary recipe on one viral-spike tree.
+  spike:
+    sources: [spike]
 
 # Workflow flag for the model stage on the GPU host: true (default) trains and exports model weights locally;
 # false reuses pinned weights staged by the laptop. Publishing new weights to S3 is an explicit laptop target.
