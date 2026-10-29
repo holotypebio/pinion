@@ -36,6 +36,8 @@ scripts/
   build_climb_set.py        # the climb eval set: keyframes along lineages        (rule trellis_build_climb)
   climb_score.py            # a model on the climb set, per candidate             (rule trellis_climb_score)
   climb_summary.py          # truth vs model per arm and step                    (rule trellis_climb_summary)
+  entrenchment.py           # substitutions followed along the climb walks: folds / score / run
+                            #   (rules trellis_entrenchment_folds, _score, trellis_entrenchment)
   adopt_prepared.sh         # mark copied-in prepared data up to date on a GPU host
   promote_cards.sh          # GPU-host cards -> source-data/cards*/ (the seam; by hand)
   publish_weights.py        # weights -> S3 + model.pin.yaml                     (rule trellis_publish_weights)
@@ -53,6 +55,8 @@ source-data/                # VERSIONED
   cards/trained/            # the lattice arms' committed report cards: THE SEAM (no producing rule)
   cards-best/core50/        # the scaling fine-tunes' best-validation cards (the scaling figure; same seam)
   best-checkpoints.tsv      # every best-validation checkpoint's step and validation value (promote_cards.sh)
+  climb-summary.json        # the climb figure's seam (promoted by hand from data/climb/summary.json)
+  entrenchment.json         # the entrenchment figure's seam (promoted by hand from data/entrenchment/summary.json)
 data/                       # GITIGNORED: upstream mirror, tables, corpus, MLM streams, eval sets, runs, weights, cards
 ```
 
@@ -309,6 +313,127 @@ ligands) are not drawn. Differences between arms below are ± 1 s.e., clustered 
   - The empirical synonymous-clock dN/dS matches its own expectation. Because it pools fixations, it weights each
     sequence by 1/(ω(x) + S/N), where S/N is the ratio of synonymous to nonsynonymous mutational opportunity. It
     therefore runs below the mean expected dN/dS early in the climb (held-out trajectory, steps 1–10: 4.0 vs 6.0).
+
+## The entrenchment figure (`entrenchment` in sweep.yaml)
+
+What happens to a substitution after it fixes? Under epistasis a residue's standing changes as the rest of the
+protein evolves: reverting can grow more deleterious as the background adapts to the new residue (entrenchment), and
+the substitution itself may have needed the background it arrived on (contingency). This is the rbcL design
+(`rubisco/scripts/entrenchment.py`) on the climb set's lattice walks, where the oracle gives the truth. The figure
+component, `viz/entrenchment/`, is shared with rubisco.
+
+- **Walks.** The climb set's 800 whole walks: 8 per ligand, the 50 matched training ligands' held-out walks
+  (*held-out trajectory*) and the 50 held-out ligands' walks (*held-out ligand*). Frames F₀…F₉₉ are the keyframes of
+  steps 1–100.
+- **Focal substitution:** every nonsynonymous step t ≤ 99, P = F_{t−1} → C = F_t at site i, a → b. Its phase is
+  *plateau* if it arrives at step `plateau_from` (31) or later, else *climb* (a figure toggle).
+- **Divergence k:** the other 17 sites at which a frame differs from C (descendants and the next change) or from P
+  (ancestors).
+- **Selection** at frame x, site i, resident r → v: the oracle's log φ(γ) = log Ne·P_fix(g(x[i←v]) − g(x)) under
+  the v2 law (the climb figure's φ-equivalent γ); the model's γ = κ·(logp_x,i(v) − logp_x,i(r)), the card's
+  readout at the amino-acid level. Mutation weights: the oracle's are the ligand's q, the model's its μ head. The
+  model is `climb.models` (the three λ\* fine-tunes), their mean.
+
+Three panels:
+
+1. **Rates around the substitution** (log fold change from arrival, selection only). Descendants (later frames up to
+   the next amino-acid change at i): the reversion, log φ(γ_D(b→a)) − log φ(γ_C(b→a)), and the onward rate,
+   log Σ μ_C·φ(γ_D(b→v)) − (the same at C) over the routes v ≠ a one nucleotide from C's codon (μ held at arrival).
+   Ancestors (earlier frames before P that still carry a): the substitution itself and the other alternatives, the
+   mirror forms from P. Each substitution counts once per divergence bin (its frames averaged first); a bin's value is
+   the **median** over substitutions (some reversions turn effectively lethal, so means follow the tail).
+2. **Reversion share of the next change.** At the next amino-acid change at i (from X = the frame before it):
+   observed is whether it returns to a; expected is a's share of X's one-nucleotide nonsynonymous moves at i,
+   ∝ μ_X·φ(γ), with selection from X (current background; the oracle's is the exact law, which observed estimates)
+   or from C (frozen at arrival), and mutation only. A walk is one lineage, so a substitution has at most one next
+   change: current − frozen on the same events is the change along the lineage.
+3. **Forward vs reverse.** Every nonsynonymous step's γ_P(a→b) against γ_C(b→a). The oracle's Δg is exactly
+   antisymmetric; the model has no such constraint.
+
+Intervals resample ligands (1,000 draws). The pipeline (`scripts/entrenchment.py`):
+
+- `folds` (prep env, rule `trellis_entrenchment_folds`): the proteins the analysis reads beyond the climb set's
+  folds, found by running the analysis walk itself: the 31,889 distinct walk proteins and 142,367 mutants that are
+  not one-nucleotide neighbours of their frame (3.9% of what it reads), plus 2,000 neighbours as a check. ~20 min on
+  8 laptop cores, cached per ligand.
+- `score` (manifold env, rule `trellis_entrenchment_score`): each model's full log-softmax and μ-head u at every walk
+  frame, ~1 min per model on CPU.
+- `run` (numpy, rule `trellis_entrenchment`): the summary, after hard anchors. The model's γ and information gain
+  at every walk candidate must equal the climb scores'; the oracle's fitness chain g(F_f) + Δg = g(F_{f+1}) and
+  the re-folded neighbours must agree with the climb set's Δg; the climb set's p_true must be the v2 law on its Δg.
+
+### Entrenchment results
+
+Plateau arrivals, both held-out arms pooled (14,128 focal substitutions, 7,508 next changes at the site): medians with
+ligand-cluster 95% intervals. The two arms agree within their intervals; the figure shows each.
+
+**Descendants** (change in log rate since arrival; *specific* = reversion − onward, per frame):
+
+| differences | n | oracle reversion | model reversion | oracle onward | model onward | oracle specific | model specific |
+|---|---|---|---|---|---|---|---|
+| 1 | 10,972 | −0.04 [−0.06, −0.03] | −0.04 [−0.04, −0.03] | −0.00 | −0.02 | −0.03 | −0.01 |
+| 2 | 8,572 | −0.17 [−0.24, −0.11] | −0.09 [−0.10, −0.07] | −0.02 | −0.06 | −0.12 | −0.02 |
+| 3–4 | 6,624 | −0.40 [−0.62, −0.27] | −0.19 [−0.22, −0.16] | −0.04 | −0.13 | −0.29 | −0.06 |
+| 5–8 | 3,707 | −0.86 [−1.30, −0.51] | −0.41 [−0.49, −0.35] | −0.07 | −0.29 | −0.56 [−0.84, −0.36] | −0.12 [−0.14, −0.09] |
+| 9+ | 641 | −1.46 [−2.50, −0.68] | −0.84 [−1.04, −0.73] | −0.32 | −0.62 | −1.15 | −0.22 |
+
+**Ancestors** (the substitution itself and the other alternatives in older backgrounds):
+
+| differences | n | oracle substitution | model substitution | oracle alternatives | model alternatives | oracle specific | model specific |
+|---|---|---|---|---|---|---|---|
+| 1 | 11,695 | −0.02 | −0.00 | −0.01 | +0.02 | −0.00 | −0.02 |
+| 2 | 10,020 | −0.10 | +0.00 | −0.07 | +0.04 | −0.03 | −0.04 |
+| 3–4 | 8,728 | −0.32 [−0.40, −0.24] | +0.01 | −0.22 | +0.09 | −0.09 | −0.08 |
+| 5–8 | 6,873 | −1.13 [−1.43, −0.93] | +0.07 | −0.66 | +0.32 | −0.41 | −0.24 |
+| 9+ | 4,414 | −5.24 [−6.12, −4.39] | +0.33 | −1.44 | +1.07 | −2.85 | −0.64 |
+
+**Reversion share of the next change** (current − frozen with intervals):
+
+| differences | events | observed | oracle current | oracle frozen | model current | model frozen | mutation only | oracle current − frozen | model current − frozen |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 2,486 | 0.409 | 0.412 | 0.412 | 0.384 | 0.384 | 0.284 | 0 | 0 |
+| 1 | 1,604 | 0.408 | 0.402 | 0.418 | 0.375 | 0.378 | 0.278 | −0.015 [−0.022, −0.010] | −0.003 [−0.006, −0.000] |
+| 2 | 1,096 | 0.377 | 0.369 | 0.389 | 0.346 | 0.355 | 0.266 | −0.020 [−0.032, −0.009] | −0.009 [−0.014, −0.003] |
+| 3–4 | 1,299 | 0.357 | 0.376 | 0.417 | 0.350 | 0.366 | 0.261 | −0.041 [−0.055, −0.028] | −0.015 [−0.021, −0.009] |
+| 5–8 | 909 | 0.337 | 0.340 | 0.395 | 0.323 | 0.345 | 0.252 | −0.055 [−0.078, −0.037] | −0.022 [−0.031, −0.013] |
+| 9+ | 114 | 0.298 | 0.335 | 0.398 | 0.319 | 0.357 | 0.260 | −0.064 [−0.128, −0.006] | −0.038 [−0.067, −0.016] |
+
+- **Entrenchment is real here, and the share test sees it.** Reverting grows steadily less likely as the background
+  moves on: the oracle's reversion rate falls by a median 0.86 log units by 5–8 differences (a third to half of the
+  other 17 sites), and nearly all of that is specific to the reversion (onward −0.07). The observed reversion share
+  falls from 0.41 to 0.34 while the oracle frozen at arrival stays at ~0.40: the decline is a change along each
+  lineage (current − frozen −0.055 at 5–8), not a change in which substitutions persist.
+- **Contingency too.** In older ancestors the substitution was less favorable (−1.13 at 5–8, −5.2 at 9+), more so
+  than the other alternatives at the site (specific −0.41, −2.85).
+- **The model sees part of it.** Its reversion falls about half as far (−0.41 at 5–8), but mostly through a generic
+  decline that it applies to every change at the site (onward −0.29; specific −0.12 against the oracle's −0.56). Its
+  current − frozen share gap is about 40% of the oracle's (−0.022 at 5–8). In ancestors it reads older backgrounds as
+  more open to every change (alternatives +0.32 at 5–8) and keeps only part of the specific contingency (−0.24 vs
+  −0.41). Seed sd is ≤ 0.04 on the reversion and ≤ 0.008 on the share gap through 5–8.
+- **Forward vs reverse.** The oracle's Δg is exactly antisymmetric (its φ-equivalent γ is +2.44 forward, −2.56
+  reverse at the median). The model has no rubisco-like asymmetry: forward and reverse are both positive on 0.5% of
+  plateau steps (rubisco: 81%). Its own bias favours the residue a sequence carries: median forward −0.29, reverse
+  −1.99 (sum −1.99, −1.9 to −2.1 across seeds).
+- **Climb arrivals** (steps 1–30, 18,086 substitutions) are a different regime. The oracle's reversion falls fast
+  over the first few differences (−1.05 at 2, −1.25 at 3–4), then recovers and turns positive at 9+ (+2.1): once the
+  lineage has climbed, many early adaptive residues lose their standing. The reversion share rises with divergence
+  (0.04 → 0.15), with current above frozen at 9+ (+0.025). The model misses the recovery (reversion −2.0 at 9+). Its
+  forward and reverse γ are both positive on 15% of climb steps.
+- **Checks.** The model's γ and nonsynonymous information gain at every walk candidate match the climb scores to
+  3e-4 (the same trunk, κ and μ head, scored on another machine). The oracle's fitness chain along every walk and the
+  2,000 re-folded neighbours agree with the climb set's Δg to 2e-6, and the climb set's p_true is the v2 law on its Δg
+  exactly. Observed shares fall within their intervals around the oracle's current expectation in every bin.
+- **Cost:** folds ~20 min on 8 laptop cores (cached per ligand), scores ~1 min per model, summary ~70 s.
+
+**Reproduce** (laptop; `build_climb_set.py` is newer than the adopted `climb.npz`, so restrict the rules; the
+manifold env on a laptop without one: `trellis.manifold_python: "env PYTHONPATH=../manifold/src python"`):
+
+```
+snakemake trellis/data/entrenchment/summary.json -j 8 --allowed-rules trellis_entrenchment_folds \
+    trellis_entrenchment_score trellis_entrenchment
+cp trellis/data/entrenchment/summary.json trellis/source-data/entrenchment.json    # promote the seam
+snakemake trellis_entrenchment_fig
+```
 
 ## Published weights
 

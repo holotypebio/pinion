@@ -78,6 +78,12 @@ TRELLIS_CLIMB_MODELS = list(TRELLIS_CLIMB.get("models") or [])
 TRELLIS_CLIMB_EVAL = "trellis/data/eval/climb.npz"
 TRELLIS_CLIMB_PIN = "trellis/source-data/derived-climb.sha256"
 TRELLIS_CLIMB_FOLDS = TRELLIS.get("climb_folds", "trellis/data/eval/folds-climb")
+# The entrenchment figure (sweep.yaml `entrenchment`; no training): the climb set's walks, folded further where the
+# analysis reads proteins beyond each frame's one-nucleotide neighbours, and `climb.models` rescored per frame.
+TRELLIS_ENTRENCH = dict(_TRELLIS_SWEEP.get("entrenchment") or {})
+TRELLIS_ENTRENCH_DIR = "trellis/data/entrenchment"
+TRELLIS_ENTRENCH_SEAM = "trellis/source-data/entrenchment.json"
+TRELLIS_ENTRENCH_FIG = "viz/entrenchment/data/trellis.json"
 TRELLIS_REF_MU = _TRELLIS_SWEEP["reference_mu_arm"]
 TRELLIS_LEVELS = list(_TRELLIS_SWEEP["levels"])                 # full + the thinned identities
 TRELLIS_LIGANDS = f"trellis/{_TRELLIS_SWEEP['ligands']}"
@@ -97,9 +103,11 @@ wildcard_constraints:
 
 
 rule all_trellis:
-    """Laptop seam: the lattice figure data, from the committed cards (no GPU, no fetch)."""
+    """Laptop seam: the lattice figure data, from the committed cards (no GPU, no fetch), and the entrenchment
+    figure data from its committed seam."""
     input:
         "viz/metrics/data/thinning.json",
+        *([TRELLIS_ENTRENCH_FIG] if TRELLIS_ENTRENCH else []),
 
 
 # ---- data prep (CPU) --------------------------------------------------------------------------------------
@@ -621,6 +629,115 @@ if TRELLIS_CLIMB:
         weights take the fetch path (pinned on S3, or already on the host)."""
         input:
             "trellis/data/climb/summary.json",
+
+
+# ---- the entrenchment figure: substitutions followed along the climb set's walks (laptop CPU) -------------------
+
+if TRELLIS_ENTRENCH and TRELLIS_CLIMB:
+
+    rule trellis_entrenchment_folds:
+        """Fold what the entrenchment analysis reads beyond the climb set (scripts/entrenchment.py folds; prep env):
+        every distinct walk protein, every mutant it reads that is not a one-nucleotide neighbour of its frame, and
+        a seeded sample of neighbours as a check on the climb set's dg. ~175k proteins, ~15 min on 8 laptop cores;
+        a per-ligand cache makes it resumable."""
+        input:
+            eval=TRELLIS_CLIMB_EVAL,
+            manifest=f"{TRELLIS_UPSTREAM}/parameters.json",
+            script="trellis/scripts/entrenchment.py",
+            lib="trellis/scripts/lattice.py",
+        output:
+            f"{TRELLIS_ENTRENCH_DIR}/folds.npz",
+        params:
+            plateau_from=TRELLIS_ENTRENCH.get("plateau_from", 31),
+            seed=TRELLIS_ENTRENCH.get("seed", 0),
+        threads: TRELLIS_CORES
+        log:
+            "logs/trellis/entrenchment_folds.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/trellis
+            nice -n 10 {TRELLIS_PREP_PY} {input.script} folds --eval {input.eval} --upstream {TRELLIS_UPSTREAM} \
+                --out {output} --cache {TRELLIS_ENTRENCH_DIR}/fold-cache --cores {threads} \
+                --plateau-from {params.plateau_from} --seed {params.seed} 2>&1 | tee {log}
+            """
+
+    rule trellis_entrenchment_score:
+        """One climb model's full log-softmax (18 x 20) and mu-head u at every walk frame (scripts/entrenchment.py
+        score; manifold env, CPU, ~1 min), with its kappa from its committed trained-draw card."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_CLIMB_MODELS),
+        input:
+            weights="trellis/data/weights/{run}/model.safetensors",
+            card="trellis/source-data/cards/trained/{run}.json",
+            eval=TRELLIS_CLIMB_EVAL,
+            script="trellis/scripts/entrenchment.py",
+            lib="trellis/scripts/card.py",
+        output:
+            f"{TRELLIS_ENTRENCH_DIR}/scores/{{run}}.npz",
+        threads: max(1, TRELLIS_CORES // 3)
+        log:
+            "logs/trellis/entrenchment_score/{run}.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p "$(dirname {log})"
+            CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS={threads} {TRELLIS_MANIFOLD_PY} {input.script} score \
+                --eval {input.eval} --ckpt "$(dirname {input.weights})" --card {input.card} --out {output} \
+                --device cpu --threads {threads} > {log} 2>&1
+            """
+
+    rule trellis_entrenchment:
+        """The entrenchment summary (scripts/entrenchment.py run; numpy): oracle vs model rates around every
+        nonsynonymous walk step (median over substitutions), the reversion share of the next change (current vs
+        frozen at arrival), forward vs reverse gamma, by phase (climb / plateau) and arm, with ligand-cluster
+        intervals. Anchored to the climb scores (same gamma and information gain) and the oracle chain. Promoted by
+        hand to source-data/entrenchment.json, the seam."""
+        input:
+            eval=TRELLIS_CLIMB_EVAL,
+            folds=f"{TRELLIS_ENTRENCH_DIR}/folds.npz",
+            scores=[f"{TRELLIS_ENTRENCH_DIR}/scores/{r}.npz" for r in TRELLIS_CLIMB_MODELS],
+            climb_scores=[f"trellis/data/climb/scores/{r}.npz" for r in TRELLIS_CLIMB_MODELS],
+            script="trellis/scripts/entrenchment.py",
+            lib=["trellis/scripts/climb_summary.py", "scripts/entrenchment_stats.py"],
+        output:
+            f"{TRELLIS_ENTRENCH_DIR}/summary.json",
+        params:
+            plateau_from=TRELLIS_ENTRENCH.get("plateau_from", 31),
+            boot=TRELLIS_ENTRENCH.get("boot", 1000),
+            seed=TRELLIS_ENTRENCH.get("seed", 0),
+        log:
+            "logs/trellis/entrenchment.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/trellis
+            {TRELLIS_PREP_PY} {input.script} run --eval {input.eval} --folds {input.folds} --scores {input.scores} \
+                --climb-scores {input.climb_scores} --out {output} --plateau-from {params.plateau_from} \
+                --boot {params.boot} --seed {params.seed} 2>&1 | tee {log}
+            """
+
+
+if TRELLIS_ENTRENCH:
+
+    rule trellis_entrenchment_fig:
+        """The trellis entrenchment figure data (viz/entrenchment/data/trellis.json + upsert of the component's
+        meta.json) from the committed seam alone."""
+        input:
+            script="scripts/build_entrenchment_figure.py",
+            palette="scripts/palette.py",
+            seam=TRELLIS_ENTRENCH_SEAM,
+        output:
+            TRELLIS_ENTRENCH_FIG,
+        log:
+            "logs/trellis/entrenchment_fig.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p logs/trellis
+            python {input.script} --entrenchment {input.seam} --dataset trellis --out-dir viz/entrenchment/data \
+                2>&1 | tee {log}
+            """
 
 
 rule trellis_publish_weights:

@@ -3,6 +3,10 @@
     {
       "id": "rubisco",
       "label": "Rubisco large subunit (rbcL) entrenchment"
+    },
+    {
+      "id": "trellis",
+      "label": "Lattice-protein entrenchment (trellis walks, oracle vs model)"
     }
   ],
   "default": "rubisco"

@@ -66,6 +66,11 @@ climb:                                        # the climb figure: the model alon
   seed: 0
   min_ligands: 25                             # the figure draws a step when at least this many ligands contribute
 
+entrenchment:                                 # the entrenchment figure: substitutions followed along the climb set's walks
+  plateau_from: 31                            # arrival step that starts the plateau (the climb figure's 31-100 range)
+  boot: 1000                                  # ligand-cluster bootstrap draws
+  seed: 0                                     # bootstrap and fold-check seed; the models are climb.models
+
 arms:
   - {id: mlm-full-s0, exp: A, level: full, lambda: 0.0, mu_head: global, seed: 0}
   - {id: mlm-full-s1, exp: A, level: full, lambda: 0.0, mu_head: global, seed: 1}
