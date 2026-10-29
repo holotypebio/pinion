@@ -24,7 +24,8 @@ source-data/              # VERSIONED
   context/                # committed context-dependence seam: context_gain.json (Analysis 1) +
                           #   preference_embedding.json (Analysis 2: per-node PCA/UMAP + positive-selection counts) +
                           #   c4_convergence.json (C3->C4 landscape convergence) +
-                          #   effect_shifts.json, effect_shifts.branches.tsv (Analysis 3: branch effect shifts)
+                          #   effect_shifts.json, effect_shifts.branches.tsv (Analysis 3: branch effect shifts) +
+                          #   entrenchment.json (what happens to a substitution after it fixes)
   ablation/               # the one-lever model ablation: ablation.yaml (arms) + scores.json, curves/ (promoted
                           #   seam) + ablation.json (the table, built from scores.json)
 data/                     # GITIGNORED: the model stage's corpora, tree, runs, weights, bundle; the analyses' outputs
@@ -122,6 +123,11 @@ cp rubisco/data/context/c4_convergence.json rubisco/source-data/context/
 python rubisco/scripts/dnds_calibration.py self-test
 snakemake --cores 8 rubisco_dnds
 cp rubisco/data/context/dnds.json rubisco/source-data/fitness-effects/
+
+# entrenchment and reversion (~2.5 min)
+python rubisco/scripts/entrenchment.py self-test
+snakemake --cores 8 rubisco_entrenchment
+cp rubisco/data/context/entrenchment.json rubisco/source-data/context/
 ```
 
 ### 7. Model ablation (host, then laptop)
@@ -185,6 +191,7 @@ git status --short rubisco/source-data viz manuscript/figures
 
 - `viz/fitness-effects/data/rubisco.json` (`?dataset=rubisco`);
 - `viz/context-dependence/data/rubisco.json`;
+- `viz/entrenchment/data/rubisco.json`;
 - `source-data/ablation/ablation.json`;
 - `manuscript/figures/rubisco-ablation-fitness-effects.svg`.
 
@@ -334,6 +341,28 @@ It runs on the laptop (step 6), from the logp dump, the tree, the uncapped scori
 about 5 min) and the additive β. As anchors, the short-branch fixed-γ medians must reproduce the committed
 `dfe.json` and `dfe.additive.json`. `dnds.json` is promoted beside the eval bundle and feeds panels D and E of the
 fitness-effects figure.
+
+### Entrenchment and reversion
+
+What happens to a substitution after it fixes? Reverting it may grow more deleterious as the rest of the protein
+evolves around it (entrenchment), or the resident may lose ground as the landscape moves on (senescence).
+`rubisco/scripts/entrenchment.py` follows every amino-acid substitution a→b on an internal branch P→C at a confident
+column: descendants of C that keep b and ancestors of P that still carry a, with divergence k = the other confident
+columns at which a node differs from C (or P).
+
+- **Rates** (the model; change in log rate since arrival, selection only): the reversion and the onward rate in
+  descendants; the substitution itself and the other alternatives in ancestors. Each substitution counts once per
+  divergence bin (its nodes averaged first); a bin's value is the **median** over substitutions, with family-cluster
+  intervals.
+- **Reversion share** of the next change at the site on each lineage: observed against the expectations with the
+  current background, with the background frozen at arrival, from the context-free β, and from mutation alone; and
+  within substitutions (events at k ≤ 4 vs k ≥ 9).
+- **Forward vs reverse** γ on single-amino-acid branches.
+
+Laptop, from the logp dump, the tree, the MuHead (μ, checked against `mu.json`) and `context_gain.json` (step 6).
+The figure (`viz/entrenchment/`, built by `scripts/build_entrenchment_figure.py` from the committed seam) is shared
+with the trellis lattice walks, where the oracle gives the truth (`trellis/README.md`, *The entrenchment figure*;
+`notes/2026-10-29-trellis-entrenchment.md`).
 
 ### The context figure
 

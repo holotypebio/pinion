@@ -68,6 +68,13 @@ RUBISCO_STRUCT_DIST = "rubisco/data/structure/8ruc_min_dist.npz"
 RUBISCO_SHIFTS = "rubisco/source-data/context/effect_shifts.json"
 RUBISCO_SHIFTS_OUT = ["rubisco/data/context/effect_shifts.json", "rubisco/data/context/effect_shifts.branches.tsv"]
 RUBISCO_CONTEXT_FIG = "viz/context-dependence/data/rubisco.json"
+# Entrenchment: what happens to a substitution after it fixes (rates of reverting / moving on along descendants, of
+# the substitution itself in ancestors, the reversion share of the next change, forward vs reverse gamma). Laptop
+# from the same logp.rbcL.npz dump, the tree and the MuHead; entrenchment.json is the committed seam (promoted by
+# hand). The figure (viz/entrenchment) is shared with the trellis lattice walks (trellis/trellis.smk).
+RUBISCO_ENTRENCH = "rubisco/source-data/context/entrenchment.json"
+RUBISCO_ENTRENCH_OUT = "rubisco/data/context/entrenchment.json"
+RUBISCO_ENTRENCH_FIG = "viz/entrenchment/data/rubisco.json"
 # C3->C4 landscape convergence: do independent origins shift the full selective-effect profile the same way?
 # Laptop/CPU from the same logp.rbcL.npz dump + the tree; c4_convergence.json is the committed seam (promoted by hand).
 RUBISCO_CONVERGENCE = "rubisco/source-data/context/c4_convergence.json"
@@ -117,6 +124,7 @@ rule all_rubisco:
         RUBISCO_DNDS,
         RUBISCO_FIG,
         RUBISCO_CONTEXT_FIG,
+        RUBISCO_ENTRENCH_FIG,
         RUBISCO_ABLATION_TABLE,
         RUBISCO_ABLATION_DFE_FIG,
 
@@ -419,6 +427,56 @@ rule rubisco_effect_shifts:
         python rubisco/scripts/effect_shifts.py run \
             --dump {input.dump} --auspice {input.auspice} --corpus {input.corpus} --weights {input.weights} \
             --strat {input.strat} --structure {input.structure} --out-dir rubisco/data/context 2>&1 | tee {log}
+        """
+
+
+rule rubisco_entrenchment:
+    """Entrenchment, contingency and reversion around every internal-branch substitution (rubisco/scripts/
+    entrenchment.py): the model's rates along descendants that keep the new residue and ancestors that still carry
+    the old one (median over substitutions), the observed reversion share of the next change against the current,
+    frozen-at-arrival and context-free expectations, and forward vs reverse gamma. Laptop (the MuHead on MPS when
+    available, ~2.5 min); writes to gitignored rubisco/data/context/, promote to the committed seam by hand."""
+    input:
+        script="rubisco/scripts/entrenchment.py",
+        lib=["rubisco/scripts/context_gain.py", "rubisco/scripts/preference_profiles.py",
+             "rubisco/scripts/effect_shifts.py", "scripts/entrenchment_stats.py"],
+        dump=RUBISCO_LOGP,
+        weights=RUBISCO_WEIGHTS,
+        auspice=RUBISCO_AUSPICE,
+        context_gain=RUBISCO_CONTEXT,
+        mu="rubisco/data/bundle/mu.json",
+    output:
+        RUBISCO_ENTRENCH_OUT,
+    threads: 8
+    log:
+        "logs/rubisco/entrenchment.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco rubisco/data/context
+        python rubisco/scripts/entrenchment.py run --dump {input.dump} --auspice {input.auspice} \
+            --weights {input.weights} --context-gain {input.context_gain} --mu-json {input.mu} \
+            --out {output} 2>&1 | tee {log}
+        """
+
+
+rule rubisco_entrenchment_fig:
+    """The rubisco entrenchment figure data (viz/entrenchment/data/rubisco.json + upsert of the component's
+    meta.json) from the committed seam alone."""
+    input:
+        script="scripts/build_entrenchment_figure.py",
+        palette="scripts/palette.py",
+        seam=RUBISCO_ENTRENCH,
+    output:
+        RUBISCO_ENTRENCH_FIG,
+    log:
+        "logs/rubisco/entrenchment_fig.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/rubisco
+        python {input.script} --entrenchment {input.seam} --dataset rubisco --out-dir viz/entrenchment/data \
+            2>&1 | tee {log}
         """
 
 
