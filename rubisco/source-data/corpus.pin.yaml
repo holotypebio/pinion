@@ -4,27 +4,29 @@
 # defaults/rubisco.yaml in the substitutions repo), built from the curated tree of the rubisco repo (NCBI snapshot
 # 2026-10-09; reviewed exclusions, IQ-TREE inside literature backbone constraints, 492 codons): 61,193 tips ->
 # 53,934 after tip dereplication (prune_tree max_per_parent=4), 91,638 nodes. Rooted upstream
-# (Chlorophyta/Streptophyta), so no reroot and no outlier pruning. The corpus is used as-is: its records carry the
-# single group `rubisco-nt-full-rbcL` (one kappa). 166,006 records (155,173 train / 10,833 test; 63,693 nonsyn).
+# (Chlorophyta/Streptophyta), so no reroot and no outlier pruning. One source, `rbcL` (corpus_rbcL + auspice_rbcL):
+# its records already carry the recipe's group `rubisco-nt-full-rbcL` (one kappa), so the model stage's pool of
+# this one source is its own records, byte for byte. 166,006 records (155,173 train / 10,833 test; 63,693 nonsyn).
 # data-prep tag: rubisco-corpus-rbcL-derep4-v2   (v1: data_prep_commit ecc1dc0, tree of 2026-10-11, superseded)
 # data_prep_commit: 3f153eb   (substitutions; clean, built_at 2026-10-13T21:00:54Z)
 #
 # The corpus + auspice sha256/bytes are prefilled from the upstream S3 meta.json `outputs`, so the first fetch is a
 # cross-check against what upstream recorded (not trust-on-first-use); a mismatch fails the fetch rule
-# (scripts/verify_pin.py). mlm_narrow is built locally (rubisco_narrow_mlm_corpus) and IS trust-on-first-use:
+# (scripts/verify_pin.py). mlm_narrow is built locally (model_narrow_mlm_corpus) and IS trust-on-first-use:
 # the first build records its sha, later builds must match it.
 tag: rubisco-corpus-rbcL-derep4-v2
 data_prep_commit: 3f153eb
 assets:
-  corpus:
+  corpus_rbcL:
     s3: "s3://pegasus-training-data/substitutions/rubisco-nt-full-rbcL/substitutions.jsonl.zst"
     sha256: "ab0cbc39831a2566530936bc107901f1fa7aeb7cc3a1e59bb0f9ce433d4ca432"
     bytes: 3386250
   # Labeled Auspice tree (node_id-stamped, train/test-split, tip-dereplicated). Three consumers: the narrow MLM
-  # corpus (every train node), the uncapped scoring corpus (every branch), and the fitness annotation (its
-  # node_id hashes equal the corpus child_id, sha256("{analysis}|{name}")[:20]).
-  auspice:
+  # corpus (every train node), the uncapped scoring corpus (every branch), and the fitness annotation. `analysis`
+  # is its node_id namespace: node_id = sha256("{analysis}|{name}")[:20], the same hash as the corpus child_id.
+  auspice_rbcL:
     s3: "s3://pegasus-training-data/substitutions/rubisco-nt-full-rbcL/auspice.json"
+    analysis: "rubisco-nt-full-rbcL"
     sha256: "6ce0ebd02f7ba4bac23eb70b943be6d6945f3a2e971f4f930d7974e02ebda36d"
     bytes: 62372507
   # Narrow rbcL MLM rehearsal stream: dedup ORF-aa of every train node of the tree (build_narrow_mlm_corpus.py).

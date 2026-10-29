@@ -1,48 +1,99 @@
 #!/usr/bin/env bash
-# Pull the current (possibly partial) sweep card curves from the training host into the committed seam
-# s9/source-data/sweep/curves/<arm>.jsonl, mapping run_name -> arm id via sweep.yaml. Safe to re-run as the
-# run progresses: lever arms are copied at whatever length they've reached; the anchor is only copied once it
-# is COMPLETE (step 20000), so the full reference line (currently the conatus curve) stays intact meanwhile.
+# Stage a COMPLETE recipe sweep from the GPU host in s9/data/sweep/curves/<arm>.jsonl.
+# All arms must download, parse, and reach their manifest step targets before replacing the previous stage.
+# A missing or partial remote run leaves both the previous stage and the committed curves untouched.
+# Uses Bash 3-compatible syntax so the laptop's /bin/bash works on macOS.
 #
-#   HOST=ubuntu@64.181.198.137 REMOTE=~/nsp bash s9/scripts/pull_sweep_curves.sh
+#   HOST=user@host bash s9/scripts/pull_sweep_curves.sh
+# Env: HOST (required), REMOTE (default ~/next-step-prediction), PY (default python3).
+# Promote the validated stage explicitly, then rebuild: see s9/README.md.
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$REPO_ROOT"
-HOST="${HOST:?set HOST=user@ip}"
-REMOTE="${REMOTE:-~/nsp}"
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
+HOST="${HOST:?set HOST=user@host}"
+REMOTE="${REMOTE:-~/next-step-prediction}"
+PY="${PY:-python3}"
 SWEEP="s9/source-data/sweep/sweep.yaml"
-CURVES="s9/source-data/sweep/curves"
-ANCHOR_ID="$(python3 -c "import yaml;print(yaml.safe_load(open('$SWEEP'))['anchor'])")"
+STAGE_ROOT="s9/data/sweep"
+CURVES="$STAGE_ROOT/curves"
 
-# emit "<arm_id>\t<run_name>" for every arm
-mapfile -t ROWS < <(python3 -c "
-import yaml
-d=yaml.safe_load(open('$SWEEP'))
-for a in d['arms']: print(a['id']+'\t'+a['run'])
-")
+# Command substitution propagates manifest errors; no mapfile or process-substitution reader is needed.
+ROWS="$("$PY" - "$SWEEP" <<'PYEOF'
+import re, sys, yaml
+manifest = yaml.safe_load(open(sys.argv[1]))
+seen = set()
+for arm in manifest["arms"]:
+    aid, run = arm["id"], arm["run"]
+    if not all(re.fullmatch(r"[A-Za-z0-9_-]+", value) for value in (aid, run)):
+        raise SystemExit(f"invalid arm id or run name: {aid!r}, {run!r}")
+    if aid in seen:
+        raise SystemExit(f"duplicate arm id: {aid}")
+    seen.add(aid)
+    print(f"{aid}\t{run}")
+if not seen:
+    raise SystemExit("sweep manifest has no arms")
+PYEOF
+)"
 
-mkdir -p "$CURVES"
-for row in "${ROWS[@]}"; do
-  IFS=$'\t' read -r arm run <<< "$row"
-  remote="$REMOTE/s9/data/runs/$run/card_curve.jsonl"
-  # does the remote curve exist, and (for the anchor) is it complete?
-  laststep=$(ssh -o ConnectTimeout=20 "$HOST" "tail -1 $remote 2>/dev/null | grep -oE '\"step\": [0-9]+' | grep -oE '[0-9]+' || echo ''")
-  if [ -z "$laststep" ]; then
-    # No remote curve. The anchor keeps its committed reference (conatus) until the Lambda anchor completes;
-    # any other arm's local curve is now ORPHANED (the run was reset/not started) — drop it so the figure
-    # never shows stale data for an arm that has no current run.
-    if [ "$arm" = "$ANCHOR_ID" ]; then
-      echo "  $arm: no remote yet — keeping the committed reference curve"
-    elif [ -f "$CURVES/$arm.jsonl" ]; then
-      rm -f "$CURVES/$arm.jsonl"; echo "  $arm: no remote curve — removed orphaned local curve"
-    else
-      echo "  $arm: (no remote curve yet — skip)"
-    fi
-    continue
+mkdir -p "$STAGE_ROOT"
+SCRATCH="$(mktemp -d "$STAGE_ROOT/.pull.XXXXXX")"
+INCOMING="$SCRATCH/curves"
+PREVIOUS="$SCRATCH/previous"
+mkdir -p "$INCOMING"
+
+cleanup() {
+  local status=$?
+  # If installing the validated directory failed, put the previous stage back.
+  if [[ -d "$PREVIOUS" && ! -e "$CURVES" ]]; then
+    mv "$PREVIOUS" "$CURVES" || return 1
   fi
-  if [ "$arm" = "$ANCHOR_ID" ] && [ "$laststep" -lt 20000 ]; then
-    echo "  $arm: Lambda anchor still partial (step $laststep) — keeping the complete reference curve"; continue
-  fi
-  scp -q "$HOST:$remote" "$CURVES/$arm.jsonl"
-  echo "  $arm: pulled ($(wc -l < "$CURVES/$arm.jsonl") rows, last step $laststep)"
-done
-echo "done. rebuild the figure: snakemake --cores 1 viz/card-curve/data/s9-sweep.json"
+  rm -rf "$SCRATCH"
+  return "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+while IFS=$'\t' read -r arm run; do
+  remote="${REMOTE%/}/s9/data/runs/$run/card_curve.jsonl"
+  echo "  $arm: downloading $remote"
+  scp -q -o ConnectTimeout=20 "$HOST:$remote" "$INCOMING/$arm.jsonl" || {
+    echo "ERROR: could not fetch $arm; previous staged curves were preserved" >&2
+    exit 1
+  }
+done <<< "$ROWS"
+
+"$PY" - "$SWEEP" "$INCOMING" <<'PYEOF'
+import json, math, pathlib, sys, yaml
+
+manifest = yaml.safe_load(open(sys.argv[1]))
+base = yaml.safe_load(open(pathlib.Path("s9") / manifest["base_config"]))
+curves = pathlib.Path(sys.argv[2])
+for arm in manifest["arms"]:
+    overrides = dict(manifest.get("shared_overrides") or {})
+    overrides.update(arm.get("overrides") or {})
+    target = int(overrides.get("train.steps", base["train"]["steps"]))
+    path = curves / f"{arm['id']}.jsonl"
+    try:
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        steps = [row["step"] for row in rows]
+        if not steps or any(not isinstance(step, (int, float)) or not math.isfinite(step) for step in steps):
+            raise ValueError("no valid step sequence")
+        if any(right <= left for left, right in zip(steps, steps[1:])):
+            raise ValueError("steps are not strictly increasing")
+        if steps[-1] < target:
+            raise ValueError(f"only reached step {steps[-1]}, expected {target}")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SystemExit(f"ERROR: {arm['id']}: {error}; previous staged curves were preserved")
+    print(f"  {arm['id']}: complete ({len(rows)} rows, final step {steps[-1]})")
+print(f"validated all {len(manifest['arms'])} sweep arms")
+PYEOF
+
+# Swap directories only after every download and validation succeeds. The EXIT trap restores the old
+# directory if the second move fails; neither step touches source-data/.
+[[ ! -e "$CURVES" ]] || mv "$CURVES" "$PREVIOUS"
+mv "$INCOMING" "$CURVES"
+echo "staged complete sweep in $CURVES/"
+echo "Promote explicitly: cp $CURVES/*.jsonl s9/source-data/sweep/curves/"
+echo "Then rebuild: snakemake --cores 1 s9"

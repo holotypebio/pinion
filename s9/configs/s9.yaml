@@ -2,11 +2,11 @@
 # S9-specific MLM rehearsal, co-train lambda=0.5, trained to 1 epoch (10,000 steps); block dropout OFF,
 # mask-only MLM, contextual mu head, single shared kappa via one pooled `group`.
 #
-# Paths are relative to the run cwd, which is this analysis dir (`s9/`) — the s9.smk rules `cd s9` before
-# invoking manifold.
+# Paths are relative to the run cwd, which is this protein dir (`s9/`) — the model-stage rules (model/model.smk)
+# `cd s9` before invoking manifold.
 #
-#   cd s9 && manifold train-card --config configs/s9_crossphylum.yaml
-#   cd s9 && manifold eval-card  --config configs/s9_crossphylum.yaml --ckpt data/runs/s9_crossphylum/checkpoint-10000 --out-dir source-data/fitness-effects/
+#   cd s9 && manifold train-card --config configs/s9.yaml
+#   cd s9 && manifold eval-card --config configs/s9.yaml --ckpt data/weights/s9.safetensors --out-dir data/bundle
 #
 # Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
 model:
@@ -15,9 +15,9 @@ model:
   z_source: none
   mu_head: contextual                       # per-parent mutation spectrum (the pooled phyla differ)
 data:
-  corpus: data/substitutions.jsonl.zst      # pooled 5-phylum corpus (built by s9_pool_corpus); per-record split/group
+  corpus: data/substitutions.jsonl.zst      # pooled 5-phylum corpus (model_pool_corpus); per-record split/group
   mlm_data: data/mlm/narrow.faa.zst         # narrow S9-specific MLM rehearsal (all train nodes; build_narrow_mlm_corpus.py)
-  group: s9_crossphylum                     # display/fallback label; the pooled corpus carries one shared `group`
+  group: s9_crossphylum                     # the one shared tag the pool writes on every record (one kappa)
 loss:
   lambda_subst: 0.5
   parent_dropout: 0
@@ -30,12 +30,12 @@ optim:
   warmup: 100
   weight_decay: 0.05
 train:
-  run_name: s9_crossphylum
+  run_name: s9
   out_dir: data/runs                        # train outputs stay in the gitignored data/ tree
   batch_size: 16
 
   steps: 10000                              # 1 epoch on the 5-phylum pool (159,620 train / batch 16 ≈ 9,976 steps/epoch)
-  save_steps: 10000                         # save only the final (epoch-1) checkpoint; s9_select_ckpt then picks it
+  save_steps: 10000                         # save only the final (epoch-1) checkpoint; model_select_ckpt then picks it
   save_limit: 20
   card_eval_steps: 500                      # held-out fixation info-gain -> data/runs/<run>/card_curve.jsonl
   card_eval_dfe_train_limit: 4000           # train-DFE card metric sampled over 4,000 nonsyn fixations

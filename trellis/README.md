@@ -383,8 +383,8 @@ cp trellis/data/climb/summary.json trellis/source-data/climb-summary.json    # o
 ## Validation
 
 The port was checked against contour on 2026-10-16, using contour's 100-ligand × 8-epoch regime and its caches on
-conatus: the substitution tables and all nine thinned MLM streams byte-identical; eval keyframes and folded Δg
-bit-identical across 288 segments; contour's checkpoints, converted, reproduced their committed cards to 1e-7; and
+the training host: the substitution tables and all nine thinned MLM streams byte-identical; eval keyframes and
+folded Δg bit-identical across 288 segments; contour's checkpoints, converted, reproduced their committed cards to 1e-7; and
 manifold-trained trunks matched contour's cards within contour's seed spread. Details, and the findings that changed
 the analysis (contour's confounded eval, the 950 × 1 regime, the from-scratch plateau that led to
 base-then-fine-tune), are in `notes/2026-10-17-trellis-lattice-port.md`.

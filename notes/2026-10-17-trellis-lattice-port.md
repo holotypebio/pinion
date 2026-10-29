@@ -12,7 +12,7 @@ Commits on `main`: 31e1cf3 (the port, 950-ligand sweep), c083512 (the first 88 c
 ## 2026-10-16: provenance and the port
 
 - **Where the old cards came from.** contour `scripts/v2/exp{A,B,C}_{sweep,card}.sh` → `train_substitution.py` +
-  `report_card_v2.py`, run on conatus `~/contour`. That tree was dirty with a stale HEAD (71eed3a); the real code is
+  `report_card_v2.py`, run in `~/contour` on the shared GPU host. That tree was dirty with a stale HEAD (71eed3a); the real code is
   contour's local commits fe16d3c..5e98948 (2026-09-09 – 09-11), and the committed cards are the 5e98948 re-score
   (`--seen 32 --heldout 16`). The 100-ligand subset is `contour/scripts/v2/cotrain_subset_100.txt`.
 - **The port.** manifold gained `model.kind: small` in the train-card path (contour's MaskedAAModel geometry), on
@@ -20,7 +20,7 @@ Commits on `main`: 31e1cf3 (the port, 950-ligand sweep), c083512 (the first 88 c
   checkpoint was scored on two draws: `faithful` (contour's exact draw, to validate the replication) and `trained`
   (the trained ligands, for the manuscript). λ was set directly rather than through contour's gradient-norm ratio.
   The independent-trajectory tables use `n_max = 2000` (contour's registry said null; its caches prove 2000).
-- **Validation gates**, against contour's caches on conatus:
+- **Validation gates**, against contour's caches on the shared GPU host:
   - G1: the substitution tables were byte-identical for all 100 ligands.
   - G2: all nine thinned MLM streams were identical (thinned N_θ exact).
   - G3: 288/288 faithful eval segments matched in keyframe hash and folded Δg, bit for bit.
@@ -150,4 +150,4 @@ The C arms were added only after the B cards had fixed λ\*.
 
 - The lattice figures use 1× (5,003-step) bases. The scaling sweep's long-budget control showed such bases are
   still improving, so revisit the lattice figures now that the scaling experiment is done.
-- The 100 × 8 runs and pilots are on conatus under `~/nsp-trellis/trellis/data/{c100,c950}` (conatus is on hold).
+- The 100 × 8 runs and pilots are on the shared GPU host under `~/nsp-trellis/trellis/data/{c100,c950}` (the host is on hold).

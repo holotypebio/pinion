@@ -1,6 +1,7 @@
 # Pinned S3 source data for the pooled cross-phylum S9 (bac120 ribosomal protein S9) experiment.
 #
-# Four per-phylum corpora (PF00380.20), pooled under one shared group tag at build time. The upstream trees are
+# Five per-phylum sources (PF00380.20: actino, bacillota, bacter, cyano, pseudo), each a corpus_<src> + auspice_<src>
+# pair, pooled under one shared group tag by the model stage (model/model.smk, in config.yaml's source order). The upstream trees are
 # tip-dereplicated (prune_tree max_per_parent=4), saturation-filtered (max_branch_substitution_fraction, drops
 # garbled bad-gene-call tips), and REROOTED (reroot_tree.py) so substitution directionality (A->B vs B->A) is
 # correct; each phylum's auspice.json and substitutions.jsonl.zst derive from the same pruned+rerooted tree.
@@ -32,7 +33,7 @@ assets:
   corpus_pseudo:
     # Fifth phylum, same rerooted + saturation-filtered + tree-derep4 build as the other four (uploaded
     # 2026-10-09 alongside them). Added so the pooled corpus the s9_pseudo5_s20k run + this sweep train on is
-    # reproducible on-pin. The 5-phylum s9_pool_corpus output is byte-identical (decompressed) to the ad-hoc
+    # reproducible on-pin. The 5-phylum pool (model_pool_corpus) is byte-identical (decompressed) to the ad-hoc
     # substitutions_pooled5.jsonl.zst the anchor trained on (verified 2026-10-09).
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/substitutions.jsonl.zst"
     sha256: "e136194504659eb4dbbf5d08aeb4e889ec0d69cf8d0256d93f1207f90d7822fd"
@@ -42,29 +43,40 @@ assets:
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
   # Per-phylum Auspice trees (labeled: node_id-stamped, train/test-split, tip-dereplicated, saturation-filtered,
-  # rerooted), one per phylum under the same S3 prefix as the matching corpus_<phylum>. Two consumers:
-  #   - auspice_actino feeds the fitness-annotation workflow (s9_score_gamma -> s9_annotate_auspice): its node_id
-  #     hashes are the same sha256("{analysis}|{name}")[:20] as the corpus child_id, so scored branches join
-  #     straight onto tree nodes.
-  #   - all five feed s9_narrow_mlm_corpus (build_narrow_mlm_corpus.py), which walks every train node to build the
-  #     narrow MLM rehearsal stream. The four non-actino shas are trust-on-first-use (recorded on first fetch).
+  # rerooted), one per phylum under the same S3 prefix as the matching corpus_<phylum>. `analysis` is the tree's
+  # node_id namespace: node_id = sha256("{analysis}|{name}")[:20], the same hash as the corpus child_id. Two uses:
+  #   - all five feed the narrow MLM corpus (build_narrow_mlm_corpus.py walks every train node).
+  #   - the scored tree (actino; config.yaml `scored`) is rebuilt as an uncapped scoring corpus under its
+  #     analysis, scored per branch on the GPU and annotated (branch_fitness, cumulative_fitness).
   auspice_actino:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/auspice.json"
+    analysis: "bac120-nt-full-actino-PF00380.20"
     sha256: "e0bb4d8fdf085448cd8f83226e85af99e42e28d867e97c50364841c5edd3875c"
     bytes: 10638385
   auspice_bacillota:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/auspice.json"
+    analysis: "bac120-nt-full-bacillota-PF00380.20"
     sha256: "a56b15397c36b5b45bcb33ea4b68552de39af6714d2f7ce5d7b1f2c88871e1b1"
     bytes: 7802573
   auspice_bacter:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/auspice.json"
+    analysis: "bac120-nt-full-bacter-PF00380.20"
     sha256: "ec8114695425e8eb875f50f79bb7a5a1a2a6d996de359ea333105c3fab50ec18"
     bytes: 5040243
   auspice_cyano:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/auspice.json"
+    analysis: "bac120-nt-full-cyano-PF00380.20"
     sha256: "2596fbcbae5ef11c6476fc412859991e3c358f9f279e782b06b803bf068c75c3"
     bytes: 907899
   auspice_pseudo:
     s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/auspice.json"
+    analysis: "bac120-nt-full-pseudo-PF00380.20"
     sha256: "090aef3c57d19ae8b0649cd86bb623bf9e982116fe487b56adc6a766a0ff8bb9"
     bytes: 17353593
+  # Narrow S9 MLM rehearsal stream: dedup ORF-aa of every train node of the five trees, in source order
+  # (build_narrow_mlm_corpus.py). Built locally by model_narrow_mlm_corpus and checked here; the same sha is
+  # recorded in source-data/sweep/sweep.yaml (mlm_corpora.narrow), the corpus the sweep trained on.
+  mlm_narrow:
+    path: "s9/data/mlm/narrow.faa.zst"
+    sha256: "f85a0d041ae307c76024c4a3c0f71d832874e7e320e50b708d2c7c8048776ac8"
+    bytes: 379770

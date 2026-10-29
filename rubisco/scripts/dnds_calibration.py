@@ -38,7 +38,7 @@ Inputs are all laptop-side: the logp dump (gamma for every node), the tree, the 
 ``self-test`` checks the codon tables against the vendored enumerator, recovers phi from simulated
 substitutions, and checks that the tiles partition the branches.
 
-    dnds_calibration.py run --dump data/bundle/logp.npz --auspice data/auspice/rbcL.auspice.json \\
+    dnds_calibration.py run --dump data/bundle/logp.rbcL.npz --auspice data/auspice/rbcL.auspice.json \\
         --corpus data/auspice/rbcL.scoring.jsonl.zst --weights data/weights/rubisco.safetensors \\
         --context-gain source-data/context/context_gain.json --full-bundle source-data/fitness-effects \\
         --out data/context/dnds.json

@@ -6,7 +6,7 @@
 snakemake
 pyyaml
 numpy
-# For the s9_scoring_corpus rule (vendored build_substitutions.py rebuilds an uncapped per-branch corpus from
+# For the model_scoring_corpus rule (vendored build_substitutions.py rebuilds an uncapped per-branch corpus from
 # the fetched auspice.json so every tree branch can be scored). biopython = Bio.Data.CodonTable; zstandard =
 # read/write the .zst corpus. Only this rule needs them; the rest of the laptop flow does not.
 biopython
@@ -16,6 +16,11 @@ zstandard
 # = UMAP on the retained PCs. Only that rule needs them; it consumes the GPU logp.npz dump.
 scikit-learn
 umap-learn
+# For the rubisco context analyses (rubisco/scripts/context_gain.py, effect_shifts.py, dnds_calibration.py): torch runs
+# the trained model's DNA-only mutation-spectrum head (scripts/vendor/mu_head.py) on CPU or MPS, and safetensors
+# loads its weights from the model file. No ESM-C and no manifold.
+torch
+safetensors
 # For the rubisco ablation's supplementary SVG (rubisco/scripts/build_ablation_dfe_figure.py): fonttools subsets the
 # embedded IBM Plex faces, brotli writes them as WOFF2, and scipy (also a scikit-learn dependency) gives Spearman rho.
 fonttools

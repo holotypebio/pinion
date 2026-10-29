@@ -1,46 +1,46 @@
 # Top-level configuration for the reproducible analysis workflow.
 #
-# Each entry in `analyses` is a top-level subdirectory (e.g. `s9/`) with its own `.smk` rules,
-# vendored recipe, pinned source data, and committed eval bundle. See `s9/README.md`.
+# Each protein under `proteins` is a top-level subdirectory (`s9/`, `rubisco/`) whose model is built by the shared
+# model stage (model/model.smk; see model/README.md) and whose own analyses live in its `<protein>.smk`. The
+# trellis lattice analysis (`trellis/`) has its own training path and config block below.
 
-analyses:
-  - s9
-  - rubisco
-  - trellis
+# Proteins. A protein's model is trained on the pool of its `sources` (upstream trees, each a corpus_<src> +
+# auspice_<src> pair in <protein>/source-data/corpus.pin.yaml), pooled in this order under its recipe's data.group
+# (one kappa). `scored` (default: all sources) are the trees whose every branch is scored and every node forwarded
+# on the GPU host (branch fitness, per-node log-probs) and annotated. The rest is by convention: recipe
+# <protein>/configs/<protein>.yaml (train.run_name = <protein>), pins in <protein>/source-data/, weights on S3 under
+# next-step-prediction/<protein>/.
+proteins:
+  # S9: bacterial ribosomal protein S9 (bac120 / PF00380.20), pooled across five phyla under one shared kappa.
+  s9:
+    sources: [actino, bacillota, bacter, cyano, pseudo]
+    scored: [actino]           # the committed branch_fitness seam covers actino only
+  # Rubisco: green-plant rbcL (Rubisco large subunit) — the S9 primary recipe on one rbcL tree.
+  rubisco:
+    sources: [rbcL]
 
-# Workflow flag: true (default) trains the model from scratch on the GPU host and uploads its weights to
-# S3; false reuses the pinned weights (downloads them) to regenerate the eval bundle without retraining.
-# Override per run with `snakemake --config retrain=false ...`.
+# Workflow flag for the model stage on the GPU host: true (default) trains and exports model weights locally;
+# false reuses pinned weights staged by the laptop. Publishing new weights to S3 is an explicit laptop target.
+# Override with `snakemake --cores 1 s9_gpu --config gpu=true retrain=false` (targets before --config).
 retrain: true
 
-# manifold is the GPU-host tool that runs train-card / eval-card. It is NOT needed on a laptop
+# Workflow flag for the GPU host: true defines the model stage's GPU rules (train-card, eval-card, score_gamma,
+# dump_logp). The host passes `--config gpu=true`; on the laptop (false) those rules don't exist, so their outputs,
+# synced back from the host, are plain inputs that a laptop build can never schedule or delete.
+gpu: false
+
+# Flip to true once the S3 buckets are public (passes --no-sign-request to every aws s3 cp).
+aws_no_sign_request: false
+
+# manifold is the GPU-host tool that runs train-card / eval-card for the model stage. It is NOT needed on a laptop
 # (the laptop only fetches/verifies inputs and reproduces downstream from the committed bundle).
 # Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
 manifold:
-  repo: "git+https://github.com/pegasus-research/manifold.git"
-  ref: "65c6db7"        # branch card-curve-dfe (one commit past main 05f5450): logs train/test DFE
-                        # mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
-                        # Required by the S9 recipe sweep + the committed s9_pseudo5_s20k bundle curve.
+  repo: "git+https://github.com/holotypebio/manifold.git"
+  ref: "65c6db7"        # tag s9-primary-65c6db7 (was branch card-curve-dfe, one commit past main 05f5450): logs
+                        # train/test DFE mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
+                        # Required by the S9 recipe sweep + the committed s9 bundle curve.
   torch_index: "https://download.pytorch.org/whl/cu128"
-
-# S9: bacterial ribosomal protein S9 (bac120 / PF00380.20) fixation forecast.
-s9:
-  group: "s9_crossphylum"                     # shared tag the pool rule relabels every record to (one kappa)
-  run_name: "s9_crossphylum"                  # must match train.run_name in s9/configs/s9_crossphylum.yaml
-  corpus_pin: "s9/source-data/corpus.pin.yaml"
-  model_pin: "s9/source-data/model.pin.yaml"  # trained weights on S3, keyed by run_name (see retrain flag)
-  auspice_analysis: "bac120-nt-full-actino-PF00380.20"  # --analysis namespace for the scoring-corpus rebuild
-                                              # (must match how the tree was labeled, so child_id == node_id)
-  aws_no_sign_request: false                  # flip to true once the S3 bucket is public
-
-# Rubisco: green-plant rbcL (Rubisco large subunit) fixation forecast — the S9 primary recipe on one rbcL tree.
-rubisco:
-  group: "rubisco-nt-full-rbcL"                    # the corpus's native group tag (one analysis -> one kappa; no pooling)
-  run_name: "rubisco"                              # must match train.run_name in rubisco/configs/rubisco.yaml
-  corpus_pin: "rubisco/source-data/corpus.pin.yaml"
-  model_pin: "rubisco/source-data/model.pin.yaml"  # trained weights on S3, keyed by run_name
-  auspice_analysis: "rubisco-nt-full-rbcL"         # --analysis namespace for the scoring-corpus rebuild (child_id == node_id)
-  aws_no_sign_request: false
 
 # Trellis: lattice-protein (trellis-v2) next-substitution modeling — the three lattice figures (thinning, lambda,
 # interaction) and the scaling figure: MLM bases trained from scratch, then fine-tuned on top, through manifold's

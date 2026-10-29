@@ -4,7 +4,7 @@
 # data build), so arm definitions live in exactly one place. Each arm trains `manifold train-card` on the
 # pooled 5-phylum S9 corpus for 20,000 steps (= 2.00 epochs; 9,976 train records/epoch at batch 16), each
 # isolating one recipe lever (co-train λ, MLM corpus) against the shared broad λ=0.5 anchor. Every arm sets its
-# levers explicitly via `overrides` + `shared_overrides` (the base config, configs/s9_crossphylum.yaml, is now
+# levers explicitly via `overrides` + `shared_overrides` (the base config, configs/s9.yaml, is now
 # the narrow 1-epoch primary — not the sweep's reference point). The committed per-arm card_curve.jsonl under
 # curves/ is the seam (promoted by hand like source-data/fitness-effects/, no producing rule).
 #
@@ -15,14 +15,14 @@
 # default_rng(1) over 4000 nonsyn fixations — neither depends on train.seed), so arms are directly comparable.
 #
 # Provenance: trained on a Lambda 8×A100-80GB box (manifold 65c6db7, ESM-C esmc_600m, torch 2.9.1+cu128),
-# 2026-10-09. The earlier conatus (H100) anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
+# 2026-10-09. The earlier H100 anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
 # but info-gain differing ~0.1-0.4% (cross-hardware float rounding) — hence the same-hardware re-run.
 
 manifold_ref: "65c6db7"              # branch card-curve-dfe; the DFE card-curve fields exist only here (not 05f5450)
-base_config: "configs/s9_crossphylum.yaml"       # the clean recipe each arm overrides (relative to the s9/ run cwd)
+base_config: "configs/s9.yaml"       # the clean recipe each arm overrides (relative to the s9/ run cwd)
 
 corpus:
-  path: "data/substitutions.jsonl.zst"                                   # canonical 5-phylum pool (s9_pool_corpus)
+  path: "data/substitutions.jsonl.zst"                                   # canonical 5-phylum pool (model_pool_corpus)
   decompressed_sha256: "a63cd9e9fd795c1899116cdf1355e623369c81fb28c6e5185a5a9fde03219841"
   records: 173595                                                        # 159,620 train / 13,975 test
   note: "5-phylum pool, group tag s9_crossphylum. The committed sweep curves + bundle were produced from the byte-identical-except-group s9-crossphylum pool (old sha 90b1d3eb…); the group is a single-pool label, so results are invariant to the rename."

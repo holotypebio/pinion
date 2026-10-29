@@ -19,7 +19,7 @@ Emits the committed seam ``source-data/context/preference_embedding.json`` (per-
 reproducibility _meta). The Auspice annotation (``scripts/annotate_auspice_embedding.py``) pushes PC1/PC2/
 UMAP + the positive count onto the fitness tree. ``self-test`` plants a low-rank profile and checks recovery.
 
-    preference_profiles.py run --dump data/bundle/logp.npz --context-gain source-data/context/context_gain.json \
+    preference_profiles.py run --dump data/bundle/logp.rbcL.npz --context-gain source-data/context/context_gain.json \
         --auspice data/auspice/rbcL.auspice.json --out source-data/context/preference_embedding.json
     preference_profiles.py self-test
 """

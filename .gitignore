@@ -32,6 +32,7 @@ environment*
 # For Python #
 ##############
 *.pyc
+.venv/
 .tox/
 .cache/
 

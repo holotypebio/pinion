@@ -16,7 +16,7 @@ Output ``8ruc_min_dist.npz``: ``dist`` (492, 492) float32, NaN where either colu
 spinach residue; ``resolved`` (492,) bool; ``meta`` json (pdb id, assembly, chains, identity, cif sha256).
 Laptop-runnable (Biopython + numpy); used by ``effect_shifts.py`` (Analysis 3).
 
-    structure_distances.py --cif data/structure/8RUC-assembly1.cif --dump data/bundle/logp.npz \
+    structure_distances.py --cif data/structure/8RUC-assembly1.cif --dump data/bundle/logp.rbcL.npz \
         --spinach 658706e6c9a1f5958b82 --out data/structure/8ruc_min_dist.npz
 """
 from __future__ import annotations

@@ -29,7 +29,7 @@ Writes ``effect_shifts.json`` (summaries, curves, cases, and per-node shift for 
 ``effect_shifts.branches.tsv`` (the single-AA branch table). ``self-test`` checks the estimators on a toy
 landscape: a planted coupling is found only where planted, and an additive landscape gives exactly zero.
 
-    effect_shifts.py run --dump data/bundle/logp.npz --auspice data/auspice/rbcL.auspice.json \\
+    effect_shifts.py run --dump data/bundle/logp.rbcL.npz --auspice data/auspice/rbcL.auspice.json \\
         --corpus data/substitutions.jsonl.zst --weights data/weights/rubisco.safetensors \\
         --strat source-data/fitness-effects/strat.json --structure data/structure/8ruc_min_dist.npz \\
         --out-dir data/context
