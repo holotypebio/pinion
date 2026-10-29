@@ -266,6 +266,16 @@ For $\gamma$ and information gain, we weight the full model distribution by know
 Controls switch between evaluation groups and between the mean and median over lineages.
 :::
 
+:::figure{#fig:trellis-entrenchment component=entrenchment dataset=trellis phase=plateau arm=trajectory}
+**What happens to a lattice-protein substitution after it fixes.**
+Each nonsynonymous substitution along the lineages of [@fig:climb] is followed forward through descendants that keep the new residue and backward through ancestors that still carry the old one, with divergence counted as amino-acid differences at the other 17 sites.
+(A) Median change in log rate since the moment of arrival for the substitution's own pair (solid: the substitution itself in ancestors, its reversion in descendants) and for the other changes at the site (dashed), for the oracle (black) and the $\lambda = 0.4$ co-trained model (blue; mean of three seeds).
+Bands give 95% intervals from resampling ligands.
+(B) Of the next changes at the site, the share that return to the old residue: observed (points with 95% intervals), against the expectation with the current background (solid), with the background frozen at the moment of arrival (dashed), and from mutation alone (dotted).
+(C) The model's $\gamma$ of each substitution against $\gamma$ of its reversal immediately after; any fitness function puts every point on the dashed line.
+Controls switch between substitutions that arrived on the plateau (step 31 onward) or during the climb (steps 1–30), and between held-out trajectories and held-out ligands.
+:::
+
 ## Empirical analyses
 
 ### Purifying selection and nearly neutral substitutions in ribosomal protein S9
