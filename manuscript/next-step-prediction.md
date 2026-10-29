@@ -388,14 +388,14 @@ Finally, we examine how individual substitutions reshape fitness effects at othe
 Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-dependence]E).
 Much of this comes from immediate sequence neighbors, but non-local structural contacts still carry 11% of the shift, compared with 2% under permutation.
 
-### Predicting amino acid substitutions and comparison to other methods
+### Performance comparison to other methods
 
 We compare model performance of the primary co-trained model with comparison model ([@tbl:model-comparison]).
 This comparison transformer model directly predicts logits of next amino acid substitutions based on parent sequence rather than operating through fitness comparisons.
 Because the comparison model operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19L$ amino acid mutations on top of a parent amino acid sequence $a$. 
 We score AA-space information gain for realized amino acid substitutions and we score fraction of the the time that the realized amino acid substitution is in the top 10% of model candidates, ie hit@10.
 We observe improved performance of our model over comparison model for S9 (+0.51 nats of info gain), for Rubisco (+0.21 nats of info gain) and for PROTEIN3 (XXX nats of info gain).
-Here, we used a large phylogeny of XXX taxa and XXX substitutions to train both our model and the comparison model.
+Here, we used a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both our model and the comparison model.
 
 :::table{#tbl:model-comparison}
 **Next-substitution prediction in amino-acid space.**
@@ -426,7 +426,31 @@ Additionally, our direct representation of fitness allows for biological investi
 
 # Discussion
 
-TODO
+Discussion points:
+1. Positioning as a neural, context-dependent mutation–selection model (Halpern–Bruno, MutSel and their epistatic extensions)
+   - This assumes weak mutation and successive fixations
+   - Classic MutSel fits site-specific fitness independently per alignment, and epistatic extensions are limited to small sets of interacting sites; here a single network learns fitness for every possible mutation in every genetic background 
+   - Fitness becomes amortized: a function from sequence to landscape that generalizes to backgrounds never seen in training (held-out clades), rather than parameters tied to one alignment
+   - Reference DASM and antiGen as related efforts
+2. Substitutions objective gives a complementary signal to train pLMs in addition to the standard MLM objective
+   - This objective doesn't require the same equilibrium assumptions as the MLM objective
+   - It also doesn't require thinning of genetically proximal sequences
+   - This marshals additional signal for training pLMs broadly
+   - (Limitation) this requires accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy
+   - (Future) we imagine that foundation models could be improved with broad evolutionary training
+3. Training or co-training with substitutions calibrates fitness estimates from pLMs allowing evolutionary forecasting
+   - This yields scaled fitness effects for potential mutations and realized substitutions
+   - These fitness effects are in the natural population genetics units of $\gamma = 2 N_e s$
+   - dN/dS is the ubiquitous coarse metric; we demonstrate that Rubisco shows substantial positive selection (median fixed γ > 0) while dN/dS is about 0.13
+   - This gives advantages of McDonald-Kreitman while not requiring polymorphism data
+   - This is effectively a much more powerful dN/dS to detect positive and negative selection and how it varies based on sequence context
+   - (Limitation) need to really test with rigorous forward-in-time prediction, not only held-out clades 
+   - (Future) point at applications including pathogen surveillance (influenza, SARS-CoV-2), resistance evolution, antibody maturation
+4. This provides a new evolutionary microscope to measure fitness landscapes and see how they vary
+   - Bookend the introduction of "predictability and contingency" where we see remarkable convergence in consistent changes in fitness effects in Rubisco with independent C3 to C4 transitions
+   - The context-free model loses most of the apparent adaptive signal. That suggests much "adaptation" is a sequence tracking its own shifting landscape
+   - (Future) we imagine future models to condition fitness on environment more directly, separating environmental effects from genetic-background effects, e.g. conditioning on C₄ pathway, temperature or host. 
+5. Brief conclusion: models trained on the evolutionary record at scale, and conditioned on environment, become instruments both for forecasting evolution and for understanding it
 
 # Methods
 
