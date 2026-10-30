@@ -56,12 +56,11 @@ bootstrap:
 # `overrides` on top of shared_overrides and then scores it with the SAME overrides (eval-card takes its
 # flags from the config, not from the checkpoint). Every arm is a row of the table.
 #
-# NO RETRAINING NOISE FLOOR, as in the S9 ablation: no same-recipe re-run (train.seed=1, =2) is trained. The
-# intervals below come from resampling held-out clades, which covers sampling over the held-out set but NOT
-# run-to-run variability from data order, the MLM masks and initialization. So a null here reads
-# "indistinguishable given sampling", not "inside the retraining floor". The seed plumbing is in place
-# (train.seed reaches data order and the MLM masks at the manifold ref above), so adding the floor later is two
-# arms and ~4 h on one H100.
+# THE RETRAINING NOISE FLOOR, as in the S9 ablation: the intervals come from resampling held-out clades, which
+# covers sampling over the held-out set but NOT run-to-run variability from data order, the MLM masks and
+# initialization. The two `replicate: true` arms measure that: the primary recipe re-trained unchanged except for
+# train.seed (1 and 2; the primary ran at manifold's default, 42). Their Δ from the primary is retraining noise,
+# the yardstick for reading any other arm's Δ.
 arms:
   - id: primary
     label: "Primary (committed recipe)"
@@ -70,6 +69,24 @@ arms:
     overrides: {}
     lambda: 0.5
     note: "the committed rbcL model; re-scored here as the anchor (must reproduce the committed strat.json)"
+
+  - id: seed1
+    label: "Primary recipe re-trained (train.seed=1)"
+    train: true
+    run: rubisco_ab_seed1
+    overrides: {train.seed: 1, train.run_name: rubisco_ab_seed1}
+    replicate: true
+    note: >
+      the retraining noise floor: the primary recipe with only its seed changed, which sets the fresh heads'
+      init, the data order and the MLM masks. Its Δ from the primary is run-to-run variability.
+
+  - id: seed2
+    label: "Primary recipe re-trained (train.seed=2)"
+    train: true
+    run: rubisco_ab_seed2
+    overrides: {train.seed: 2, train.run_name: rubisco_ab_seed2}
+    replicate: true
+    note: "the second same-recipe re-run, as seed1"
 
   - id: zeroshot
     label: "No fine-tuning (ESM-C as published)"
