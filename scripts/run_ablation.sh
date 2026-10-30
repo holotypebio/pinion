@@ -9,19 +9,23 @@
 #   LANES=1  (default)  one arm at a time
 #   LANES=N  (>1)       N arms concurrently; lane g runs on GPU g % <n GPUs>, so lanes > GPUs share a GPU
 #
+# The GPUs are every GPU nvidia-smi lists, or the ones named in CUDA_VISIBLE_DEVICES if it is set: e.g.
+# CUDA_VISIBLE_DEVICES=1 keeps a dispatcher on GPU 1, so two dispatchers can split a multi-GPU host.
+#
 # On one 80 GB H100 the S9 recipe peaks at ~31 GB, so two lanes fit; the rbcL recipe peaks at ~46 GB, so it
 # runs one lane.
 #
 # Run from the repo root, with the analysis as the one argument (s9 or rubisco):
 #     setsid nohup bash scripts/run_ablation.sh s9 > logs/s9/ablation.out 2>&1 < /dev/null &
 #
-# Env: MANIFOLD_SRC / MANIFOLD_BIN / PY (default ~/manifold-ablation), LANES, DRY_RUN=1, SMOKE=1.
+# Env: MANIFOLD_SRC / MANIFOLD_BIN / PY (default ~/manifold-ablation), LANES, DRY_RUN=1, SMOKE=1, ARMS_ONLY,
+# SMOKE_EVAL_ARMS.
 #
 # SMOKE=1 is the pre-flight: every training arm for 20 steps under a _smoke run name, plus a `base` arm with
 # NO overrides (so the default path is exercised end to end — its step-0 test_nonsyn_ig must land on the
 # committed card curve's step-0 value), then an eval of the aa and mu_uniform smoke checkpoints (the two arms
-# whose eval path is new: amino-acid candidates and the no-mu-head checkpoint guard). Nothing in smoke touches
-# the real run dirs or the real <analysis>/data/ablation/ outputs.
+# whose eval path is new: amino-acid candidates and the no-mu-head checkpoint guard; SMOKE_EVAL_ARMS overrides
+# the list). Nothing in smoke touches the real run dirs or the real <analysis>/data/ablation/ outputs.
 set -euo pipefail
 
 ANALYSIS="${1:?usage: run_ablation.sh <analysis>   (s9 or rubisco)}"
@@ -38,14 +42,20 @@ PY="${PY:-$HOME/manifold-ablation/.venv/bin/python}"
 LANES="${LANES:-1}"
 DRY_RUN="${DRY_RUN:-0}"
 SMOKE="${SMOKE:-0}"
-SMOKE_EVAL_ARMS="aa mu_uniform"            # the two arms whose eval path is new
+SMOKE_EVAL_ARMS="${SMOKE_EVAL_ARMS:-aa mu_uniform}"   # smoke-scored arms (default: the two whose eval path is new)
 
 mkdir -p "logs/$ANALYSIS" "$ANALYSIS/data/runs" "$ANALYSIS/data/ablation"
 [[ -d "$MANIFOLD_SRC/manifold" ]] || { echo "ERROR: MANIFOLD_SRC=$MANIFOLD_SRC has no manifold/ package" >&2; exit 2; }
 [[ -x "$MANIFOLD_BIN" ]] || { echo "ERROR: MANIFOLD_BIN=$MANIFOLD_BIN not executable" >&2; exit 2; }
 
-NGPU="$(nvidia-smi --list-gpus 2>/dev/null | wc -l | tr -d ' ')" || NGPU=0   # || : no nvidia-smi (DRY_RUN on a laptop)
-[[ "${NGPU:-0}" -ge 1 ]] || NGPU=1
+if [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]]; then                  # the GPUs this dispatcher may use
+  IFS=',' read -r -a GPUS <<< "$CUDA_VISIBLE_DEVICES"
+else
+  NGPU="$(nvidia-smi --list-gpus 2>/dev/null | wc -l | tr -d ' ')" || NGPU=0   # || : no nvidia-smi (DRY_RUN on a laptop)
+  [[ "${NGPU:-0}" -ge 1 ]] || NGPU=1
+  mapfile -t GPUS < <(seq 0 $((NGPU-1)))
+fi
+NGPU=${#GPUS[@]}
 
 # Guards: the corpus on disk must be the pinned corpus (record count + decompressed sha256) and the primary's
 # weights must match the model pin. The manifold tree's ref is then logged beside the one the manifest names.
@@ -187,12 +197,12 @@ run_arm() {
   echo "[$id] scored in $(( ($(date +%s)-start)/60 )) min"
 }
 
-echo "=== $ANALYSIS model ablation: ${#ARMS[@]} arm(s), LANES=$LANES on $NGPU GPU(s) (smoke=$SMOKE, dry_run=$DRY_RUN) ==="
+echo "=== $ANALYSIS model ablation: ${#ARMS[@]} arm(s), LANES=$LANES on GPU(s) ${GPUS[*]} (smoke=$SMOKE, dry_run=$DRY_RUN) ==="
 
 if [[ "$LANES" -le 1 ]]; then
   for row in "${ARMS[@]}"; do
     IFS=$'\t' read -r id train run ckpt steps overrides <<< "$row"
-    run_arm "$id" "$train" "$run" "$ckpt" "$steps" "$overrides" 0 || true
+    run_arm "$id" "$train" "$run" "$ckpt" "$steps" "$overrides" "${GPUS[0]}" || true
     [[ "$DRY_RUN" == "1" ]] || sleep 15              # let the GPU drain between arms
   done
 else
@@ -202,7 +212,7 @@ else
       for row in "${ARMS[@]}"; do
         if [[ $((i % LANES)) -eq $lane ]]; then
           IFS=$'\t' read -r id train run ckpt steps overrides <<< "$row"
-          run_arm "$id" "$train" "$run" "$ckpt" "$steps" "$overrides" "$((lane % NGPU))" || true
+          run_arm "$id" "$train" "$run" "$ckpt" "$steps" "$overrides" "${GPUS[$((lane % NGPU))]}" || true
         fi
         i=$((i+1))
       done

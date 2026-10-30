@@ -80,7 +80,7 @@ RUBISCO_CONVERGENCE_OUT = "rubisco/data/context/c4_convergence.json"
 RUBISCO_DNDS = "rubisco/source-data/fitness-effects/dnds.json"
 RUBISCO_DNDS_OUT = "rubisco/data/context/dnds.json"
 
-# Model ablation (one lever at a time against the primary recipe; the S9 ablation's six arms, repeated on rbcL).
+# Model ablation (one lever at a time against the primary recipe; the S9 ablation's arms, repeated on rbcL).
 # ablation.yaml is the single source of truth (arms + overrides), read by both the GPU dispatcher
 # (scripts/run_ablation.sh rubisco) and the two laptop builds below, all shared with the S9 ablation (s9/s9.smk).
 # The GPU host writes one eval bundle per arm
@@ -95,7 +95,7 @@ RUBISCO_ABLATION_BUNDLES = "rubisco/data/ablation"                       # eval 
 RUBISCO_ABLATION_SCORES_OUT = f"{RUBISCO_ABLATION_BUNDLES}/scores.json"  # what the join writes (gitignored)
 with open(RUBISCO_ABLATION_YAML) as _rubisco_afh:
     _RUBISCO_ABLATION = yaml.safe_load(_rubisco_afh)
-RUBISCO_ABLATION_ARMS = [a["id"] for a in _RUBISCO_ABLATION["arms"]]     # 6 arms (the S9 ablation's six rows)
+RUBISCO_ABLATION_ARMS = [a["id"] for a in _RUBISCO_ABLATION["arms"]]     # the S9 ablation's rows
 # The ablation's fitness-effects supplement: the primary's panel C (available vs fixed gamma) against the loglinear
 # and aa arms', as a static SVG built from three committed dfe seams in source-data/fitness-effects/: dfe.json (the
 # primary), dfe.loglinear.json (the loglinear arm's eval bundle, promoted as is) and dfe.aa.json (the aa arm
@@ -220,6 +220,7 @@ rule rubisco_ablation_table:
     input:
         script="scripts/build_ablation_table.py",
         scores=RUBISCO_ABLATION_SCORES,
+        manifest=RUBISCO_ABLATION_YAML,                        # the `lambda` keys of the λ-profile arms
     output:
         RUBISCO_ABLATION_TABLE,
     log:
@@ -228,7 +229,8 @@ rule rubisco_ablation_table:
         """
         set -euo pipefail
         mkdir -p logs/rubisco
-        python scripts/build_ablation_table.py --scores {input.scores} --out {output} 2>&1 | tee {log}
+        python scripts/build_ablation_table.py --scores {input.scores} --manifest {input.manifest} \
+            --out {output} 2>&1 | tee {log}
         """
 
 

@@ -2,8 +2,9 @@
 #
 # Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh rubisco`) and
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place. The
-# same seven arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
-# rubisco primary.
+# same ten arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
+# rubisco primary. Five of them (`lambda` key) form the co-train-mix profile λ = 0, 0.25, 0.5 (primary), 0.75, 1,
+# collected into ablation.json's `lambda_profile`.
 #
 # The primary model is ESM-C 600M fine-tuned on the rbcL corpus, co-trained at λ=0.5 against the narrow rbcL MLM
 # corpus for ~1 epoch (10,000 steps at batch 16), with a contextual mutation-spectrum head and the Kimura fixation
@@ -67,6 +68,7 @@ arms:
     train: false
     ckpt: "data/weights/rubisco.safetensors"
     overrides: {}
+    lambda: 0.5
     note: "the committed rbcL model; re-scored here as the anchor (must reproduce the committed strat.json)"
 
   - id: zeroshot
@@ -99,11 +101,41 @@ arms:
     overrides: {model.fixation: loglinear, train.run_name: rubisco_ab_loglinear}
     note: "P ∝ μ·exp(κℓ) instead of μ·φ(κℓ): the DASM-style rate × selection-factor form"
 
+  - id: lambda0
+    label: "MLM only (λ=0, no substitution training)"
+    train: true
+    run: rubisco_ab_lambda0
+    overrides: {loss.lambda_subst: 0, model.mu_head: none, train.run_name: rubisco_ab_lambda0}
+    lambda: 0
+    note: >
+      moves the co-train mix to λ=0: the trunk is fine-tuned on the narrow rbcL MLM corpus alone, so the
+      substitution readout gets no gradient. κ stays at its 1.0 init (κ = exp(log κ), and weight decay holds
+      log κ at 0), and a contextual μ head would stay at its random init, so mu_head is none (μ ≡ 1), which
+      leaves training unchanged. It is scored like `zeroshot` but with the MLM-fine-tuned trunk: against
+      zeroshot it is what narrow-MLM fine-tuning buys, against the primary what co-training on substitutions buys.
+
+  - id: lambda025
+    label: "Co-train mix λ=0.25"
+    train: true
+    run: rubisco_ab_lambda025
+    overrides: {loss.lambda_subst: 0.25, train.run_name: rubisco_ab_lambda025}
+    lambda: 0.25
+    note: "the co-train mix halfway between pure MLM and the primary's λ=0.5; everything else the primary recipe"
+
+  - id: lambda075
+    label: "Co-train mix λ=0.75"
+    train: true
+    run: rubisco_ab_lambda075
+    overrides: {loss.lambda_subst: 0.75, train.run_name: rubisco_ab_lambda075}
+    lambda: 0.75
+    note: "the co-train mix halfway between the primary's λ=0.5 and pure substitution; everything else the primary recipe"
+
   - id: lambda1
     label: "Pure substitution objective (no MLM co-training)"
     train: true
     run: rubisco_ab_lambda1
     overrides: {loss.lambda_subst: 1, train.run_name: rubisco_ab_lambda1}
+    lambda: 1
     note: >
       moves the co-train mix from λ=0.5 to λ=1: the substitution loss alone, with L_MLM weighted to zero (the
       narrow rbcL MLM forward still runs). One lever against the primary — same narrow MLM corpus, same

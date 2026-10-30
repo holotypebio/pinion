@@ -53,7 +53,7 @@ S9_ABLATION_BUNDLES = "s9/data/ablation"                       # eval bundles fr
 S9_ABLATION_SCORES_OUT = f"{S9_ABLATION_BUNDLES}/scores.json"  # what the join writes (gitignored)
 with open(S9_ABLATION_YAML) as _S9_afh:
     _S9_ABLATION = yaml.safe_load(_S9_afh)
-S9_ABLATION_ARMS = [a["id"] for a in _S9_ABLATION["arms"]]                  # 6 arms, one table row each
+S9_ABLATION_ARMS = [a["id"] for a in _S9_ABLATION["arms"]]                  # one table row each
 
 # S3 keys are the single source of truth in the pin; read them at parse time.
 with open("s9/source-data/corpus.pin.yaml") as _S9_fh:
@@ -153,6 +153,7 @@ rule s9_ablation_table:
     input:
         script="scripts/build_ablation_table.py",
         scores=S9_ABLATION_SCORES,
+        manifest=S9_ABLATION_YAML,                             # the `lambda` keys of the λ-profile arms
     output:
         S9_ABLATION_TABLE,
     log:
@@ -161,7 +162,8 @@ rule s9_ablation_table:
         """
         set -euo pipefail
         mkdir -p logs/s9
-        python scripts/build_ablation_table.py --scores {input.scores} --out {output} 2>&1 | tee {log}
+        python scripts/build_ablation_table.py --scores {input.scores} --manifest {input.manifest} \
+            --out {output} 2>&1 | tee {log}
         """
 
 

@@ -2,13 +2,18 @@
 #
 # Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh s9`) and
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place, as
-# in source-data/sweep/sweep.yaml. The rubisco ablation (rubisco/source-data/ablation/) runs the same seven arms.
+# in source-data/sweep/sweep.yaml. The rubisco ablation (rubisco/source-data/ablation/) runs the same ten arms.
 #
 # The primary ("blue dot") model is ESM-C 600M fine-tuned on the pooled 5-phylum S9 corpus, co-trained at
 # λ=0.5 against the narrow MLM corpus for 1 epoch (10,000 steps at batch 16), with a contextual mutation-
 # spectrum head and the Kimura fixation law: configs/s9.yaml, unmodified. Each arm changes ONE
 # lever against it and is scored on the same held-out split, so the table reads as a decomposition of the
 # headline numbers (held-out nonsynonymous info gain 1.53 nats, top-10% recall 73%).
+#
+# Five arms carry a `lambda` key: the co-train mix λ = 0, 0.25, 0.5 (the primary), 0.75 and 1, each otherwise
+# the primary recipe at its 10,000-step budget. The table build collects them into ablation.json's
+# `lambda_profile`. The recipe sweep (source-data/sweep/) also varies λ, but over 20,000 steps on a cosine
+# schedule, so its 10,000-step points are mid-anneal models rather than this recipe at other λ.
 #
 # Weights are not published: the per-fixation scores are the seam, as for the sweep. What is committed is
 # ablation.json (the table) and scores.json + curves/ (the per-fixation rows and training curves the table is
@@ -65,6 +70,7 @@ arms:
     train: false
     ckpt: "data/weights/s9.safetensors"
     overrides: {}
+    lambda: 0.5
     note: "the blue-dot model; re-scored here as the anchor (must reproduce the committed strat.json)"
 
   - id: zeroshot
@@ -97,11 +103,42 @@ arms:
     overrides: {model.fixation: loglinear, train.run_name: s9_ab_loglinear}
     note: "P ∝ μ·exp(κℓ) instead of μ·φ(κℓ): the DASM-style rate × selection-factor form"
 
+  - id: lambda0
+    label: "MLM only (λ=0, no substitution training)"
+    train: true
+    run: s9_ab_lambda0
+    overrides: {loss.lambda_subst: 0, model.mu_head: none, train.run_name: s9_ab_lambda0}
+    lambda: 0
+    note: >
+      moves the co-train mix to λ=0: the trunk is fine-tuned on the narrow MLM corpus alone, so the substitution
+      readout gets no gradient. κ stays at its 1.0 init (κ = exp(log κ), and weight decay holds log κ at 0; the
+      sweep's nlam0 curve logs κ=1.0 throughout), and a contextual μ head would stay at its random init, so
+      mu_head is none (μ ≡ 1), which leaves training unchanged. It is scored like `zeroshot` but with the
+      MLM-fine-tuned trunk: against zeroshot it is what narrow-MLM fine-tuning buys, against the primary what
+      co-training on substitutions buys.
+
+  - id: lambda025
+    label: "Co-train mix λ=0.25"
+    train: true
+    run: s9_ab_lambda025
+    overrides: {loss.lambda_subst: 0.25, train.run_name: s9_ab_lambda025}
+    lambda: 0.25
+    note: "the co-train mix halfway between pure MLM and the primary's λ=0.5; everything else the primary recipe"
+
+  - id: lambda075
+    label: "Co-train mix λ=0.75"
+    train: true
+    run: s9_ab_lambda075
+    overrides: {loss.lambda_subst: 0.75, train.run_name: s9_ab_lambda075}
+    lambda: 0.75
+    note: "the co-train mix halfway between the primary's λ=0.5 and pure substitution; everything else the primary recipe"
+
   - id: lambda1
     label: "Pure substitution objective (no MLM co-training)"
     train: true
     run: s9_ab_lambda1
     overrides: {loss.lambda_subst: 1, train.run_name: s9_ab_lambda1}
+    lambda: 1
     note: >
       moves the co-train mix from λ=0.5 to λ=1: the substitution loss alone, with L_MLM weighted to zero (the
       narrow MLM forward still runs, as in the sweep's nlam1 arm). One lever against the primary — same narrow

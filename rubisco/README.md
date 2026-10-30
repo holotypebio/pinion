@@ -61,7 +61,7 @@ There are three tiers:
   the pinned tree, which the context figure reads.
 - **Re-score the pinned weights (`retrain=false`).** Steps 1–8, without training.
 - **Retrain from scratch (`retrain=true`, the default).** Steps 1–8: about 3 h on one H100 for the primary model
-  (step 4), plus ~9 h for the ablation (step 7).
+  (step 4), plus ~20 h for the ablation at one arm at a time (step 7).
 
 Run every command from the repo root: the laptop checkout, or `~/next-step-prediction` on the host. In every
 laptop shell, first set:
@@ -149,11 +149,11 @@ cd ~/next-step-prediction
 # whose scoring path is new. Nothing it writes collides with the real run.
 SMOKE=1 bash scripts/run_ablation.sh rubisco 2>&1 | tee logs/rubisco/ablation_smoke.out
 
-# The real run: 4 trainings + 6 evals, one arm at a time (~8.8 h on one H100). The rbcL recipe peaks at ~46 GB,
+# The real run: 8 trainings + 10 evals, one arm at a time (~20 h on one H100). The rbcL recipe peaks at ~46 GB,
 # so two fine-tuning arms do not fit on one 80 GB card. DRY_RUN=1 prints the per-arm commands.
 LANES=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     setsid nohup bash scripts/run_ablation.sh rubisco > logs/rubisco/ablation.out 2>&1 < /dev/null &
-tail -f logs/rubisco/ablation.out      # ends "=== ablation finished: all 7 arms trained and scored ==="
+tail -f logs/rubisco/ablation.out      # ends "=== ablation finished: all 10 arms trained and scored ==="
 
 # Then the aa arm's per-node dump (~1 GB), in the ablation's env, for the supplementary figure:
 ~/manifold-ablation/.venv/bin/python scripts/dump_logp.py --auspice rubisco/data/auspice/rbcL.auspice.json \
@@ -170,6 +170,27 @@ cp rubisco/data/ablation/scores.json rubisco/source-data/ablation/
 cp rubisco/data/ablation/curves/*.jsonl rubisco/source-data/ablation/curves/
 cp rubisco/data/ablation/aa/dfe.matched.json rubisco/source-data/fitness-effects/dfe.aa.json
 cp rubisco/data/ablation/loglinear/dfe.json rubisco/source-data/fitness-effects/dfe.loglinear.json
+```
+
+New arms are added to the committed ablation the way the S9 runbook describes: train and score only them
+with `ARMS_ONLY`, then merge each into the committed `scores.json` with `build_ablation_scores.py --add-arm`
+(checked against that file, no corpus or tree needed). With one Rubisco lane, run the arm you most want first:
+
+```bash
+# host
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True setsid nohup bash -c \
+    'ARMS_ONLY=lambda075 bash scripts/run_ablation.sh rubisco; ARMS_ONLY="lambda025 lambda0" bash scripts/run_ablation.sh rubisco' \
+    > logs/rubisco/ablation_lambda.out 2>&1 < /dev/null &
+```
+
+```bash
+# laptop
+for arm in lambda0 lambda025 lambda075; do
+    rsync -a "$HOST:next-step-prediction/rubisco/data/ablation/$arm/" "rubisco/data/ablation/$arm/"
+    python scripts/build_ablation_scores.py --manifest rubisco/source-data/ablation/ablation.yaml \
+        --bundles rubisco/data/ablation --out rubisco/source-data/ablation/scores.json --add-arm "$arm"
+done
+snakemake --cores 1 rubisco/source-data/ablation/ablation.json
 ```
 
 ### 8. Build the figure data and the annotated trees, then commit (laptop)
@@ -355,7 +376,7 @@ annotated tree, not the figure.
 
 What does each modeling choice actually buy on rbcL? `source-data/ablation/` repeats the [S9
 ablation](../s9/README.md#model-ablation-one-lever-at-a-time) against the rubisco primary — the committed model
-behind the fitness-effects and context-dependence figures. The arms and overrides are the same six. Every arm
+behind the fitness-effects and context-dependence figures. The arms and overrides are the same ten. Every arm
 changes exactly **one** thing against the committed model and is scored on the same held-out fixations, so the
 table reads as a decomposition of the headline numbers.
 
@@ -374,8 +395,16 @@ source-data/ablation/
 | `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
 | `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
+| `lambda0` | MLM only: co-train mix λ=0, so the readout is untrained (κ=1, μ≡1) | yes |
+| `lambda025` | co-train mix λ=0.25 | yes |
+| `lambda075` | co-train mix λ=0.75 | yes |
 | `lambda1` | pure substitution objective: co-train mix λ=1, so L_MLM is weighted to zero | yes |
 | `aa` | amino acids only: no codons, no synonymous change, 19·L candidates | yes, 3,700 steps |
+
+`lambda0`, `lambda025`, the primary (λ=0.5), `lambda075` and `lambda1` vary only the co-train mix at the
+primary's 10,000-step budget. `ablation.json` collects them into a `lambda_profile`, sorted by λ, as in S9; the
+S9 README explains the λ=0 arm's untrained readout. rbcL has no recipe sweep, so this profile is its only λ
+comparison.
 
 The amino-acid arm trains one epoch over its **own** records, as in S9: the 59,036 nonsynonymous train records
 at batch 16 are 3,690 steps, rounded to 3,700, with a card eval every 185 steps (the 20 intervals every other
@@ -398,10 +427,12 @@ The arms train and score on a CUDA host with manifold ref `40cf93a` (branch `s9-
 differs from that branch's base only in `callbacks.py`. `scripts/run_ablation.sh` is the driver, shared with the
 S9 ablation like the two laptop builds. It is resumable at both steps (it skips an arm whose curve already reaches
 that arm's own step count, and one whose `strat.json` exists), and it guards the corpus sha and the primary
-weights' sha before starting. Measured end to end, the original six arms (before the `lambda1` arm) take ~8.8 h
-on one H100. A full 10,000-step arm takes ~2 h, about half of it the 20 in-training card evals (~3 min each on
-rbcL); the frozen arm takes 90 min, the amino-acid arm 81 min, and each eval-card 13–18 min. The `lambda1` arm
-is a full 10,000-step nucleotide arm, so it adds ~2 h plus its eval. Reproduce step 7 runs it.
+weights' sha before starting. Measured end to end, the original six arms (before the `lambda1` and λ-profile
+arms) take ~8.8 h on one H100. A full 10,000-step arm takes ~2 h, about half of it the 20 in-training card evals
+(~3 min each on rbcL); the frozen arm takes 90 min, the amino-acid arm 81 min, and each eval-card 13–18 min. The
+four later arms (`lambda1`, then `lambda0`, `lambda025` and `lambda075`) are full 10,000-step nucleotide arms;
+`lambda1` took 2 h 55 min with its eval. They were run on their own and merged into the committed scores
+(reproduce step 7); their timings are in [the λ-profile note](../notes/2026-10-30-lambda-profile.md).
 
 The join is where the checks live. It refuses to write unless every arm's rows line up with the corpus records
 by `rec` (with matching roles), the re-scored primary reproduces the committed bundle's held-out numbers
