@@ -155,6 +155,7 @@ $$L_\mathrm{MLM} = -\frac{1}{|M|}\sum_{i \in M} \log p_{\theta,i}(a_i \mid \tild
 averaged over sequences and choices of $M$.
 When the training corpus represents the stationary distribution on a fixed landscape, the masked conditionals provide estimates of scaled selection.
 This is the standard approach for protein language models to learn fitness of sequences and variants.
+To test this approach on lattice proteins, we train a small transformer with 4.9 million parameters from scratch (see [Methods](#methods)).
 
 However, closely related sequences share inherited residue patterns and densely sampled lineages give these patterns greater weight in the training loss.
 To reduce redundancy, protein language model training commonly clusters sequences by protein identity and samples representatives from the clusters [@meier2021language].
@@ -421,7 +422,7 @@ One such primary difference in model formulation is our working in DNA-space and
 This constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
 We find that an ablated model trained in amino acid space degrades performance with drops in AA-space info gain of −0.21 nats for S9, −0.07 nats for Rubisco and XXX nats for PROTEIN3.
 Another difference in model formulation is co-training with $L_\mathrm{MLM}$ objective rather than solely training under the $L_\mathrm{subst}$ objective.
-We find that moving to pure substitution objective in our primary model results in drops in AA-space info gain of XXX nats for S9, XXX nats for Rubisco and XXX nats for PROTEIN3.
+We find that moving to pure substitution objective in our primary model results in drops in AA-space info gain of –0.15 nats for S9, –0.07 nats for Rubisco and XXX nats for PROTEIN3.
 Additionally, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas the comparator model predicts next substitutions without allowing interrogation of fitness effects.
 
 # Discussion
@@ -432,7 +433,7 @@ Discussion points:
    - Classic MutSel fits site-specific fitness independently per alignment, and epistatic extensions are limited to small sets of interacting sites; here a single network learns fitness for every possible mutation in every genetic background 
    - Fitness becomes amortized: a function from sequence to landscape that generalizes to backgrounds never seen in training (held-out clades), rather than parameters tied to one alignment
    - Reference DASM and antiGen as related efforts
-2. Substitutions objective gives a complementary signal to train pLMs in addition to the standard MLM objective
+2. Substitution objective gives a complementary signal to train pLMs in addition to the standard MLM objective
    - This objective doesn't require the same equilibrium assumptions as the MLM objective
    - It also doesn't require thinning of genetically proximal sequences
    - This marshals additional signal for training pLMs broadly
@@ -449,12 +450,28 @@ Discussion points:
 4. This provides a new evolutionary microscope to measure fitness landscapes and see how they vary
    - Bookend the introduction of "predictability and contingency" where we see remarkable convergence in consistent changes in fitness effects in Rubisco with independent C3 to C4 transitions
    - The context-free model loses most of the apparent adaptive signal. That suggests much "adaptation" is a sequence tracking its own shifting landscape
-   - (Future) we imagine future models to condition fitness on environment more directly, separating environmental effects from genetic-background effects, e.g. conditioning on C₄ pathway, temperature or host. 
+   - (Future) we imagine future models to condition fitness on environment more directly, separating environmental effects from genetic-background effects, e.g. conditioning on C4 pathway, temperature or host. 
 5. Brief conclusion: models trained on the evolutionary record at scale, and conditioned on environment, become instruments both for forecasting evolution and for understanding it
+
+Here, we present an approach to training protein language models on substitutions occurring over evolutionary time.
+This approach yields a neural, context-dependent mutation–selection model that explicitly incorporates Kimura fixation probabilities.
+This work builds on mutation–selection models of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating], which combine mutation rates with Kimura fixation probabilities but fit site-specific fitness independently for each alignment, and on extensions that couple sites through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
+In our approach, a single network learns the fitness effect of every possible mutation in every genetic background.
+This network is a function that maps sequence to landscape and generalizes to backgrounds never seen in training such as held-out clades, rather than parameters tied to one alignment.
+Other recent transformer models of substitution, DASM [@matsen2026separating] and antiGen [@specht2026forecasting], similarly learn from reconstructed evolutionary histories.
+
+Our substitution objective $L_\mathrm{subst}$ gives a complementary signal to train protein language models in addition to the standard masked language modeling objective $L_\mathrm{MLM}$.
+As described above, interpreting MLM predictions as fitness assumes that observed sequences are samples from the equilibrium distribution on a fixed fitness landscape.
+By conditioning on each parent sequence, the substitution objective doesn't require stationarity and permits training on sequences actively climbing in fitness ([@fig:climb]).
+Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:thinning; @fig:interaction]).
+However, substitution training requires accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
+More broadly, we imagine that protein and genome foundation models could benefit from adding substitution training alongside their standard language modeling objectives.
 
 # Methods
 
-## Empirical datasets
+## Empirical data
+
+TODO
 
 ### Ribosomal protein S9 phylogenies
 
