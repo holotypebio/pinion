@@ -66,3 +66,53 @@ rule trellis:
     data-prep and GPU-host rules."""
     input:
         rules.all_trellis.input,
+
+
+# The manuscript's schematic figures: drawn by scripts from no data into manuscript/figures/, committed like the
+# other figures press reads. Not part of `rule all`: run `snakemake schematic_figures`, then
+# `press figures manuscript` for the PNGs the LaTeX build uses.
+# Each figure has its own script; all share scripts/svg_schematic.py (canvas, type scale, running example, IBM Plex
+# embedded from viz/lib/fonts).
+SCHEMATIC_LIB = ["scripts/svg_schematic.py"] + glob.glob("viz/lib/fonts/*.woff2")
+
+
+rule task_figure:
+    """The main text's overview of the next-substitution task."""
+    input:
+        script="scripts/build_task_figure.py",
+        lib=SCHEMATIC_LIB,
+    output:
+        "manuscript/figures/next_substitution_overview_task.svg",
+    shell:
+        "python scripts/build_task_figure.py --out {output}"
+
+
+rule model_figure:
+    """The main text's overview of the next-substitution model."""
+    input:
+        script="scripts/build_model_figure.py",
+        lib=SCHEMATIC_LIB,
+    output:
+        "manuscript/figures/next_substitution_overview_model.svg",
+    shell:
+        "python scripts/build_model_figure.py --out {output}"
+
+
+rule substitutions_figure:
+    """Why next-substitution training needs no equilibrium corpus: sampled substitutions, their wildtype-marginal
+    scores, the Kimura tilt and P(m)."""
+    input:
+        script="scripts/build_substitutions_figure.py",
+        lib=SCHEMATIC_LIB,
+    output:
+        "manuscript/figures/substitutions_recover_gamma.svg",
+    shell:
+        "python scripts/build_substitutions_figure.py --out {output}"
+
+
+rule schematic_figures:
+    """Draw every schematic figure."""
+    input:
+        rules.task_figure.output,
+        rules.model_figure.output,
+        rules.substitutions_figure.output,

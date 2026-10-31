@@ -1,7 +1,7 @@
 # Next substitution modeling recovers protein fitness and enables evolutionary forecasting
 
 This repo is for the manuscript and the analyses behind it. Model training and scoring run through
-[`manifold`](https://github.com/pegasus-research/manifold) on a GPU host. Each analysis commits a small seam of its
+[`manifold`](https://github.com/holotypebio/manifold) on a GPU host. Each analysis commits a small seam of its
 results (report cards or eval bundles), and this repo distills them into the render-ready figure data the
 manuscript uses.
 
@@ -37,12 +37,20 @@ corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build
 
 ## Manuscript
 
-From `manuscript/`, preview or build with [`press`](https://github.com/pegasus-research/press):
+From `manuscript/`, preview or build with [`press`](https://github.com/holotypebio/press):
 
 ```
 press preview manuscript   # live dev server with the interactive figures
 press build manuscript     # self-contained static bundle in manuscript/dist/
 ```
+
+The schematic figures are drawn from no data, one script per figure, into `manuscript/figures/`:
+`scripts/build_task_figure.py` and `scripts/build_model_figure.py` draw the overview of the task and the model
+(`next_substitution_overview_{task,model}.svg`), and `scripts/build_substitutions_figure.py` draws why
+next-substitution training needs no equilibrium corpus (`substitutions_recover_gamma.svg`). They share
+`scripts/svg_schematic.py`: one canvas width and type scale, so their text reads the same size at column width,
+the running example (K L Y G T, Y → F), and IBM Plex embedded from `viz/lib/fonts`. Regenerate them with `snakemake schematic_figures`,
+then their PNGs with `press figures manuscript`.
 
 ### Figure colors
 

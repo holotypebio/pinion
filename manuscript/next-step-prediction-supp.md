@@ -30,8 +30,8 @@ We vary mutation spectra and effective population sizes among ligands and genera
 ## Objective and generalization
 
 Our overall goal is to predict substitutions along evolutionary trajectories.
-We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the single-nucleotide neighbors of the parent sequence.
-We score the substitution that actually occurred using information gain over a uniform baseline and recall hit rate of the fraction of observed substitutions in the model's top 10% of candidates.
+We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence.
+We score the substitution that actually occurred, $m^*$, using information gain over a uniform baseline and recall hit rate of the fraction of observed substitutions in the model's top 10% of candidates.
 Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
 We evaluate each metric on the training sequences themselves, unseen clades from the training trees, independent trajectories on training landscapes and entirely new ligands, a progression of increasing distribution shift ([@fig:evaluation]).
 
@@ -122,7 +122,7 @@ Controls switch between showing combined, simple or complex ligands, and between
 Thinning reduces redundancy, but does not ensure that the remaining sequences represent equilibrium.
 Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
 We instead train the model to predict the observed transitions between sequences ([@fig:substitutions_recover_gamma]).
-In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m$ producing its child.
+In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m^*$ producing its child.
 The entire parent protein $a$ remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
 These wildtype-marginal scores are distinct from the masked conditionals used above.
 We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
@@ -134,7 +134,7 @@ These $\gamma$ estimates values are then converted into fixation probabilities a
 :::
 
 The substitution cross-entropy loss is
-$$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m \mid x),$$
+$$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m^* \mid x),$$
 averaged over observed transitions.
 Synonymous events remain in the loss, with their selective effects fixed at zero.
 Gradients pass through the fixation weights and their normalization into the protein language model and the global calibration parameter $\kappa$.

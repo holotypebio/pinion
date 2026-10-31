@@ -5,7 +5,7 @@ scoring primitives (`candidates.py`, `mu_head.py`) come from `manifold`. Keep th
 
 ## From `manifold` (the scoring tool)
 
-**Verbatim copies** from `github.com/pegasus-research/manifold` at the ref pinned in `../../config.yaml`
+**Verbatim copies** from `github.com/holotypebio/manifold` at the ref pinned in `../../config.yaml`
 (`manifold.ref`, currently `65c6db7`), used by the laptop-side context-dependence analysis
 (`rubisco/scripts/context_gain.py`) so it reproduces the frozen model's candidate pools and mutation supply
 WITHOUT importing manifold or loading the ESM-C trunk:
@@ -24,7 +24,7 @@ src/manifold/models/mu_head.py` is empty before trusting these, and re-run `cont
 ## From the `substitutions` data-prep repo
 
 These three files are **verbatim copies** from the `substitutions` data-prep repo
-(`github.com/pegasus-research/substitutions`, `scripts/`), shared by every analysis here:
+(`github.com/holotypebio/substitutions`, `scripts/`), shared by every analysis here:
 
 - **source commit:** `b82d238b73be90b5188a270ed1801a3569c88460` (the commit these files were vendored from).
   The three files are byte-identical (`git diff` empty) through both pinned data-prep commits:

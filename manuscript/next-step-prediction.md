@@ -58,10 +58,13 @@ Applications to ribosomal protein S9 and rubisco demonstrate improved prediction
 
 :::figure{#fig:next_substitution_overview_task src=figures/next_substitution_overview_task.svg}
 **Next substitution task.**
+For an observed parent → child transition, the model places a distribution $P(m)$ over the $9L$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
 :::
 
 :::figure{#fig:next_substitution_overview_model src=figures/next_substitution_overview_model.svg}
 **Next substitution model.**
+A protein language model (pLM) is co-trained with a masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
+The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.
 :::
 
 # Results
@@ -363,7 +366,7 @@ Training notes:
 ## Evaluation metrics
 
 Core metrics
-  - Information gain. $\log P(m_\mathrm{obs} \mid x) - \log(1/C)$ in nats, averaged over substitutions, against a uniform null over all $C = 9L$ candidates, nonsense included.
+  - Information gain. $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$, averaged over substitutions, against a uniform null over all $C = 9L$ candidates, nonsense included.
   - Nonsynonymous information gain. For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool. This scores the selection model without credit for predicting synonymous changes.
   - Hit@10. The fraction of substitutions whose observed candidate ranks in the model's top 10% of candidates, with ties at the boundary split fractionally. The nonsynonymous version ranks within the nonsynonymous pool.
   - Fitness Spearman (lattice only). The rank correlation between the model's $\gamma$ and the true fitness effect $s$ over every nonsynonymous candidate of a ligand's evaluation parents. It doesn't depend on $\kappa$ or $\mu$.
