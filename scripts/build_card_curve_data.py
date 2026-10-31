@@ -2,15 +2,15 @@
 """Distill the committed S9 recipe-sweep card curves into viz/card-curve/data/s9-sweep.json.
 
 Reads the sweep manifest (s9/source-data/sweep/sweep.yaml) + the per-arm card_curve.jsonl files under
-curves/, and emits one render-ready JSON for the `card-curve` viz component: three lever rows
-(λ@broad / λ@narrow / MLM-corpus), each a set of training-step series, with four metric columns per row
+curves/, and emits one render-ready JSON for the `card-curve` viz component: three lever columns
+(λ@broad / λ@narrow / MLM-corpus), each a set of training-step series, with four metric rows
 (train/test nonsyn info gain, train/test median DFE). Colours are embedded (press component contract).
 
 Colour scheme (the shared palette's roles, scripts/palette.py):
-  - Each λ row takes its corpus's hue: narrow MLM (the flagship arm) = the primary blue, broad MLM = purple. λ runs
+  - Each λ column takes its corpus's hue: narrow MLM (the flagship arm) = the primary blue, broad MLM = purple. λ runs
     0 → 0.5 → 1 dark → base → light along that hue's ramp, so the two λ=0 arms stay told apart by corpus.
-  - The MLM-corpus row is a categorical broad-vs-narrow comparison at λ=0.5, reusing each corpus's own λ=0.5
-    colour, so the same run keeps one colour across rows. Yellow stays free to mean held-out.
+  - The MLM-corpus column is a categorical broad-vs-narrow comparison at λ=0.5, reusing each corpus's own λ=0.5
+    colour, so the same run keeps one colour across columns. Yellow stays free to mean held-out.
 Identity is never colour-alone: every panel carries an ordered legend.
 
 Pure data prep so the component's render() stays pure. Run via `snakemake s9` (rule s9_card_curve_data) or:
@@ -35,17 +35,18 @@ RAMPS = {  # one colour per level in lever `order` (anchor included)
     "lambda_narrow": [BLUE_RAMP[1], BLUE, BLUE_RAMP[6]],                # narrow MLM, λ 0 .5 1: dark, base, light
     "mlm": [PURPLE, BLUE],                                               # broad vs narrow, each at λ=.5
 }
-# Each metric names a column (`col` = train | held-out, the column header) and a measure (`ylabel`, the y-axis
-# label); the two info-gain columns share one y-measure, the two DFE columns another. `label` is the full name
-# used in hover tooltips. `zero` keeps γ=0 (its gridline is the reference) in view on the DFE columns.
+# Each metric names a row of the card-curve figure: its split (`split` = train | held-out clade, the row label)
+# and a measure (`ylabel`, the y-axis label); the two info-gain rows share one y-measure, the two DFE rows another.
+# `label` is the full name used in hover tooltips. `zero` keeps γ=0 (its gridline is the reference) in view on the
+# DFE rows.
 METRICS = [
-    {"key": "train_nonsyn_ig", "col": "train", "ylabel": "Nonsyn info gain (nats)",
+    {"key": "train_nonsyn_ig", "split": "train", "ylabel": "Nonsyn info gain (nats)",
      "label": "train nonsyn info gain (nats)", "zero": False},
-    {"key": "test_nonsyn_ig", "col": "held-out", "ylabel": "Nonsyn info gain (nats)",
+    {"key": "test_nonsyn_ig", "split": "held-out clade", "ylabel": "Nonsyn info gain (nats)",
      "label": "held-out nonsyn info gain (nats)", "zero": False},
-    {"key": "train_dfe_median", "col": "train", "ylabel": "Median substitution γ",
+    {"key": "train_dfe_median", "split": "train", "ylabel": "Median substitution γ",
      "label": "train median substitution γ", "zero": True},
-    {"key": "test_dfe_median", "col": "held-out", "ylabel": "Median substitution γ",
+    {"key": "test_dfe_median", "split": "held-out clade", "ylabel": "Median substitution γ",
      "label": "held-out median substitution γ", "zero": True},
 ]
 
