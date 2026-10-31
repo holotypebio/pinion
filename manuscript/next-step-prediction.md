@@ -18,60 +18,88 @@ links:
 # Abstract
 
 Fitness scores from existing protein language models broadly correlate with experimental measurements from deep mutational scanning.
-However, a direct connection to evolutionary outcomes have been largely lacking.
-Here, we propose a new strategy for training protein language models by next-substitution prediction where the training signal derives from phylogenetic ancestral state reconstruction and substitutions collected from  evolutionary datasets.
-We combine this new substitution objective with traditional masked language modeling objective to arrive a new co-train objective that optimizes performance for synthetic lattice proteins and empirical proteins.
-In training to predict next substitutions the model estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
-In conserved ribosomal protein S9 this shows a preponderance of highly deleterious mutations and a realized nearly neutral walk.
-In rubisco, we observe a subset of highly adaptive substitutions and we map changes in fitness landscape over the evolution of green plants, demonstrating converge in fitness effects during C3 to C4 transitions.
-We believe that this new co-train objective can become a generic addition to training of protein language models providing an orthogonal training signal and calibration to evolutionary outcomes.
+However, a direct connection to evolutionary outcomes has been largely lacking.
+Here, we propose training protein language models by next-substitution prediction, using substitutions inferred by ancestral state reconstruction on large phylogenies.
+We implement this as Mute, a neural mutation–selection model that weights each possible mutation by its rate and by the Kimura fixation probability of its fitness effect.
+In Mute, we co-train the next-substitution objective alongside standard masked language modeling, improving on either objective alone for synthetic lattice proteins and empirical proteins.
+In training to predict substitutions, Mute estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
+In the conserved ribosomal protein S9, most mutations are strongly deleterious and the realized walk is nearly neutral.
+In Rubisco, Mute identifies a subset of highly adaptive substitutions and maps changes in fitness landscapes over the evolution of green plants, revealing convergence in fitness effects during independent C3 to C4 transitions.
+We believe that this approach could become a general addition to training protein language models, providing a complementary training signal and calibration to evolutionary outcomes.
 
 # Introduction
 
 Gould's classic thought experiment of "replaying the tape of life" emphasized the role of historical contingency in shaping evolutionary outcomes [@gould1989wonderful].
 Yet at the molecular scale, adaptation often follows constrained or repeated paths.
-Experiments on β-lactamase show that only a small subset of mutational paths to increased antibiotic resistance are accessible to selection [@weinreich2006darwinian], while distantly related insects have independently evolved parallel amino acid changes in ATPα associated with resistance to plant toxins [@zhen2012parallel].
+Experiments on β-lactamase show that natural selection follows a small subset of mutational paths to increased antibiotic resistance [@weinreich2006darwinian], and distantly related insects independently evolved parallel amino acid changes in ATPα associated with resistance to plant toxins [@zhen2012parallel].
 However, repeated functional adaptation does not always involve the same molecular changes.
-In high-altitude birds, increases in hemoglobin oxygen affinity have evolved repeatedly through different amino acid substitutions whose effects depend on the genetic background [@natarajan2016predictable].
+In high-altitude birds, increases in hemoglobin oxygen affinity evolved repeatedly through different amino acid substitutions with effects dependent on genetic background [@natarajan2016predictable].
 These observations suggest that evolutionary change may be predictable, but that predictability depends on the genetic and environmental context in which mutations arise.
 
 Fitness landscapes provide a conceptual basis for evolutionary prediction by describing how genetic variation affects fitness in a given environment [@wright1932roles; @devisser2014empirical].
 Epistasis makes these effects dependent on genetic background, so the same mutation can be favored in one background and disfavored in another [@starr2016epistasis].
-Under a model of successive fixations, the probability of each next substitution is proportional to its mutation rate multiplied by its fixation probability, which depends on its selective effect and effective population size [@kimura1962probability].
+Under a model of successive fixations, the probability of each next substitution is proportional to its mutation rate multiplied by its fixation probability, which depends on its selective effect and  effective population size [@kimura1962probability].
 This defines a concrete forecasting task: given a current sequence, assign probabilities to its possible next substitutions.
-The challenge is to infer context-dependent fitness effects and translate them into substitution probabilities.
+The challenge is to infer context-dependent fitness effects and translate them into next substitution probabilities.
 
 Protein language models learn patterns of sequence variation and functional constraints from the diversity of naturally occurring proteins [@rives2021biological; @elnaggar2021prottrans; @madani2023large].
 In masked language modeling, models learn the conditional probability of an amino acid given its surrounding sequence.
-The log-odds of a variant residue relative to the reference are commonly used to score mutations, and these scores correlate with functional measurements from deep mutational scanning without requiring experimental labels during training [@meier2021language].
+The log-odds of a variant residue relative to the reference are commonly used to score mutations, and these scores correlate with functional measurements from deep mutational scanning without requiring experimental labels during training [@meier2021language; @notin2023proteingym].
 This success suggests that models trained on sequence variation recover information about the constraints imposed by selection.
-However, correlation with an experimental phenotype does not establish that model scores are calibrated estimates of selective effects in natural populations.
+However, correlation with an experimental phenotype does not establish that model scores are calibrated estimates of selective effects in natural populations [@weinstein2022nonidentifiability].
 Connecting these scores to evolutionary forecasts requires both a population genetic interpretation and evaluation against substitutions that actually occur.
 
 Following DASM [@matsen2026separating] and antiGen [@specht2026forecasting] in learning from reconstructed evolutionary histories, we develop a framework grounded in population genetics for next-substitution prediction, by analogy with the next-token prediction used to train language models.
 We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
 This likelihood provides both a forecasting criterion and a training objective that can be combined with masked language modeling, without requiring experimental fitness labels.
+We call the resulting model Mute, a neural mutation–selection model.
+Classical mutation–selection models of codon substitution fit site-specific fitness to a single alignment [@halpern1998evolutionary; @yang2008mutation], whereas Mute learns the fitness effect of every mutation in every genetic background.
 Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
 Applications to ribosomal protein S9 and rubisco demonstrate improved prediction of held-out substitutions and allow us to examine how genetic background shapes selective effects and evolutionary rates.
 
 # Model
 
-:::figure{#fig:next_substitution_overview_task src=figures/next_substitution_overview_task.svg}
+Our overall goal is to predict substitutions along evolutionary trajectories.
+We evaluate models by predicting the next substitution from a parent coding sequence $x$, encoding a protein $a$ of $n$ amino acids, where a model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence ([@fig:next_substitution_task]).
+We score the substitution that actually occurred, $m^*$, using information gain and top-10% recall.
+Information gain above uniform baseline is defined as $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$ against a uniform null over all $C = 9n$ possible DNA mutation candidates.
+For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared to a uniform null over that pool.
+Top-10% recall is the fraction of observed substitutions that fall in the model's top 10% of candidates.
+We evaluate each metric on unseen clades from training trees.
+
+:::figure{#fig:next_substitution_task src=figures/next_substitution_task.svg}
 **Next-substitution prediction task.**
-For an observed parent → child transition, the model places a distribution $P(m)$ over the $9L$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
+For an observed parent → child transition, the model places a distribution $P(m)$ over the $9n$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
 :::
 
-:::figure{#fig:next_substitution_overview_model src=figures/next_substitution_overview_model.svg}
-**Next-substitution prediction model.**
-A protein language model (pLM) is co-trained with a masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
+We introduce Mute, a neural mutation–selection model designed around this task ([@fig:next_substitution_model]).
+Mute scores amino acid changes with a protein language model $p_\theta$.
+When the mutation $m$ changes residue $i$ of the parent protein $a$ from $r$ to $v$, its wildtype-marginal log-odds,
+$$\ell(m) = \log p_{\theta,i}(v \mid a) - \log p_{\theta,i}(r \mid a),$$
+comes from a single forward pass over the unmasked parent [@meier2021language].
+A learned scale $\kappa$ turns these into scaled selection coefficients $\gamma(m) = \kappa \, \ell(m)$, in the population genetic units of $2N_e s$.
+Each candidate is then weighted by its Kimura fixation probability relative to neutral mutation $\phi(\gamma) = \gamma/(1 - e^{-\gamma})$ [@kimura1962probability] and by its rate under a learned, parent-specific mutation spectrum $\mu(m \mid x)$.
+Normalizing across candidates yields the next-substitution distribution
+$$P(m \mid x) = \frac{\mu(m \mid x) \; \phi(\gamma(m))}{\sum_{m'} \mu(m' \mid x) \; \phi(\gamma(m'))}.$$
+Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
+Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling)).
+
+:::figure{#fig:next_substitution_model src=figures/next_substitution_model.svg}
+**Mute, a neural mutation–selection model.**
+A protein language model (pLM) is co-trained with masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
 The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.
 :::
+
+Selection manifests in both the distribution of extant sequences and the substitutions along evolutionary trajectories.
+In [Supporting Results](supplement/#population-genetics-and-masked-language-modeling), we demonstrate that with calibration the standard masked language modeling objective recovers scaled selection coefficients, but only when sequences are sampled at equilibrium on a fixed fitness landscape.
+The substitution objective conditions on each parent and needs no such assumption, so we co-train one protein model on both, $$L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst},$$
+where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure substitution training.
 
 # Results
 
 ## Purifying selection in ribosomal protein S9
 
-We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
+We apply Mute to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
 We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to an amino-acid sequence corpus and $L_\mathrm{subst}$ follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies (see Methods).
 
 We first apply this model to ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
@@ -102,7 +130,7 @@ If we plot the ratio of fixed substitutions to available mutations we see a clos
 :::figure{#fig:s9-fitness-effects component=fitness-effects dataset=s9}
 **Ribosomal protein S9 substitution forecast and fitness effects.**
 (A) Per-substitution information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
-(B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; where hit@10 performance is indicated by the vertical dashed line.
+(B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; the dashed line marks the model's top 10% of candidates.
 (C) Distribution of fitness effects measured as scaled selective coefficient $\gamma$ for available mutations (filled) versus realized substitutions (blue).
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
@@ -123,7 +151,7 @@ We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, fro
 :::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco panels=metrics+dfe letters=true xmin=-10 xmax=20}
 **Rubisco large subunit rbcL substitution forecast and fitness effects.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
-(B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; where hit@10 performance is indicated by the vertical dashed line.
+(B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; the dashed line marks the model's top 10% of candidates.
 (C) Distribution of fitness effects measured as scaled selective coefficient $\gamma$ for available mutations (filled) versus realized substitutions (blue).
 (D) dN/dS of nonsynonymous substitutions per unit-$\gamma$ class.
 Blue points are all branches, with 95% family-bootstrap CIs; yellow rings are held-out branches.
@@ -202,38 +230,38 @@ Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma
 
 ## Performance comparison to other methods
 
-We compare model performance of the primary co-trained model with comparison model ([@tbl:model-comparison]).
+We compare model performance of the primary Mute model with comparison model ([@tbl:model-comparison]).
 This comparison transformer model directly predicts logits of next amino acid substitutions based on parent sequence rather than operating through fitness comparisons.
-Because the comparison model operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19L$ amino acid mutations on top of a parent amino acid sequence $a$. 
-We score AA-space information gain for realized amino acid substitutions and we score fraction of the the time that the realized amino acid substitution is in the top 10% of model candidates, ie hit@10.
-We observe improved performance of our model over comparison model for S9 (+0.51 nats of info gain), for Rubisco (+0.21 nats of info gain) and for PROTEIN3 (XXX nats of info gain).
-Here, we used a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both our model and the comparison model.
+Because the comparison model operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
+We score AA-space information gain for realized amino acid substitutions and how often the realized amino acid substitution falls in the model's top 10% of candidates.
+We observe improved performance of Mute over comparison model for S9 (+0.51 nats of info gain), for Rubisco (+0.21 nats of info gain) and for PROTEIN3 (XXX nats of info gain).
+Here, we used a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Mute and the comparison model.
 
 :::table{#tbl:model-comparison}
 **Next-substitution prediction in amino-acid space.**
-Each realized substitution is scored against all $19L$ single amino-acid changes available from its parent amino acid sequence $a$.
-Information gain is measured relative to the uniform null and hit@10 is the fraction of substitutions ranked within the top 10% of candidates.
+Each realized substitution is scored against all $19n$ single amino-acid changes available from its parent amino acid sequence $a$.
+Information gain is measured relative to the uniform null and recall@10% is the fraction of substitutions ranked within the top 10% of candidates.
 Parentheses give 95% confidence intervals.
 
-| Protein  | Model            | AA-space info gain | AA-space hit@10 |
+| Protein  | Model            | AA-space info gain | AA-space recall@10% |
 |:---------|:---------------------|:----------------:|:-------------:|
 | S9       | Uniform null         | 0.00             | 10%           |
 |          | Comparison model     | 2.21 (2.04–2.38) | 87% (83%–90%) |
-|          | Our co-trained model | 2.72 (2.55–2.88) | 94% (91%–96%) |
+|          | Mute                 | 2.72 (2.55–2.88) | 94% (91%–96%) |
 | Rubisco  | Uniform null         | 0.00             | 10%           |
 |          | Comparison model     | 3.38 (3.17–3.56) | 91% (89%–93%) |
-|          | Our co-trained model | 3.59 (3.41–3.76) | 92% (91%–94%) |
+|          | Mute                 | 3.59 (3.41–3.76) | 92% (91%–94%) |
 | PROTEIN3 | Uniform null         | XXX              | XXX           |
 |          | Comparison model     | XXX              | XXX           |
-|          | Our co-trained model | XXX              | XXX           |
+|          | Mute                 | XXX              | XXX           |
 :::
 
-Beyond differences in model size and the ability to fine-tune a base pLM, there are other key differences between our model and the comparison transformer model.
+Beyond differences in model size and the ability to fine-tune a base pLM, there are other key differences between Mute and the comparison transformer model.
 One such primary difference in model formulation is our working in DNA-space and translating to amino acids to assign fitness.
 This constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
 We find that an ablated model trained in amino acid space degrades performance with drops in AA-space info gain of −0.21 nats for S9, −0.07 nats for Rubisco and XXX nats for PROTEIN3.
 Another difference in model formulation is co-training with $L_\mathrm{MLM}$ objective rather than solely training under the $L_\mathrm{subst}$ objective.
-We find that moving to pure substitution objective in our primary model results in drops in AA-space info gain of –0.15 nats for S9, –0.07 nats for Rubisco and XXX nats for PROTEIN3.
+We find that moving to pure substitution objective in the primary Mute model results in drops in AA-space info gain of –0.15 nats for S9, –0.07 nats for Rubisco and XXX nats for PROTEIN3.
 Additionally, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas the comparator model predicts next substitutions without allowing interrogation of fitness effects.
 
 # Discussion
@@ -265,14 +293,14 @@ Discussion points:
 5. Brief conclusion: models trained on the evolutionary record at scale, and conditioned on environment, become instruments both for forecasting evolution and for understanding it
 
 Here, we present an approach to training protein language models on substitutions occurring over evolutionary time.
-This approach yields a neural, context-dependent mutation–selection model that explicitly incorporates Kimura fixation probabilities.
+We implement it in Mute, a neural, context-dependent mutation–selection model that explicitly incorporates Kimura fixation probabilities.
 This work builds on mutation–selection models of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating], which combine mutation rates with Kimura fixation probabilities but fit site-specific fitness independently for each alignment, and on extensions that couple sites through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
 In our approach, a single network learns the fitness effect of every possible mutation in every genetic background.
 This network is a function that maps sequence to landscape and generalizes to backgrounds never seen in training such as held-out clades, rather than parameters tied to one alignment.
 Other recent transformer models of substitution, DASM [@matsen2026separating] and antiGen [@specht2026forecasting], similarly learn from reconstructed evolutionary histories.
 
 Our substitution objective $L_\mathrm{subst}$ gives a complementary signal to train protein language models in addition to the standard masked language modeling objective $L_\mathrm{MLM}$.
-As described above, interpreting MLM predictions as fitness assumes that observed sequences are samples from the equilibrium distribution on a fixed fitness landscape.
+Interpreting MLM predictions as fitness assumes that observed sequences are samples from the equilibrium distribution on a fixed fitness landscape (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling) and [@weinstein2022nonidentifiability]).
 By conditioning on each parent sequence, the substitution objective doesn't require stationarity and permits training on sequences actively climbing in fitness ([@fig:climb]).
 Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:thinning; @fig:interaction]).
 However, substitution training requires accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
@@ -321,7 +349,7 @@ In total, the final S9 trees contain 53,594 tips (1,112 to 21,818 per phylum), a
 ## Substitutions
 
 From trees to substitution records
-  - What a record is. Each record is one parent node's sequence plus one observed single-nucleotide substitution on the branch to its child. The candidates are all 3L single-nucleotide neighbours of the parent. Each candidate is synonymous, nonsynonymous or nonsense.
+  - What a record is. Each record is one parent node's sequence plus one observed single-nucleotide substitution on the branch to its child. The candidates are all $9n$ single-nucleotide neighbours of the parent. Each candidate is synonymous, nonsynonymous or nonsense.
   - Branches with several substitutions. On the empirical trees, each substitution becomes its own record against the same parent, because the order within a branch is unknown. Lattice branches always carry exactly one substitution, so this only applies to S9 and rbcL.
   - What is dropped. Indels, observed nonsense substitutions, and parents with an internal stop. Codons with gaps or ambiguous bases are removed from the parent's coding sequence.
   - Synonymous substitutions stay in as targets. S9 has 127,671 synonymous against 31,949 nonsynonymous training records.
@@ -366,14 +394,14 @@ Training notes:
 ## Evaluation metrics
 
 Core metrics
-  - Information gain. $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$, averaged over substitutions, against a uniform null over all $C = 9L$ candidates, nonsense included.
+  - Information gain. $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$, averaged over substitutions, against a uniform null over all $C = 9n$ candidates, nonsense included.
   - Nonsynonymous information gain. For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool. This scores the selection model without credit for predicting synonymous changes.
-  - Hit@10. The fraction of substitutions whose observed candidate ranks in the model's top 10% of candidates, with ties at the boundary split fractionally. The nonsynonymous version ranks within the nonsynonymous pool.
+  - Top-10% recall (recall@10%). The fraction of substitutions whose observed candidate ranks in the model's top 10% of candidates, with ties at the boundary split fractionally. The nonsynonymous version ranks within the nonsynonymous pool.
   - Fitness Spearman (lattice only). The rank correlation between the model's $\gamma$ and the true fitness effect $s$ over every nonsynonymous candidate of a ligand's evaluation parents. It doesn't depend on $\kappa$ or $\mu$.
 
 Amino-acid space for model comparison
-  - Candidates. The $19L$ single amino-acid changes of the parent protein, against a uniform null of $1/19L$.
-  - Projection. Our model's probability for an amino-acid change is the sum of $P$ over the nonsynonymous nucleotide  candidates that produce it, within the nonsynonymous pool. Changes that no single nucleotide change reaches get zero. The comparison model scores the $19L$ changes directly.
+  - Candidates. The $19n$ single amino-acid changes of the parent protein, against a uniform null of $1/(19n)$.
+  - Projection. Our model's probability for an amino-acid change is the sum of $P$ over the nonsynonymous nucleotide  candidates that produce it, within the nonsynonymous pool. Changes that no single nucleotide change reaches get zero. The comparison model scores the $19n$ changes directly.
   - Genetic code alone. A uniform distribution over reachable nucleotide changes already scores 1.21 nats for S9 and 1.20 for rbcL in this space. This part of every model's amino-acid-space information gain reflects reachability rather than prediction.
 
 ## Fitness effects
@@ -383,7 +411,7 @@ Distribution of fitness effects
   - Fixation propensity (S9). The ratio of realized to available $\gamma$ densities in 0.25-wide bins, compared with $\phi(\gamma)$ rescaled to the same mean, so the comparison is of shape only.
 
 dN/dS from synonymous changes (rbcL)
-  - Neutral expectation. A branch's synonymous changes act as its clock. With $n_\mathrm{syn}$ synonymous changes off parent $p$, the expected number of neutral changes in a set $C$ of nonsynonymous candidates is $n_\mathrm{syn}\,\mu(C)/\mu(\mathrm{syn})$, using the model's mutation spectrum. Empirical dN/dS is observed over expected.
+  - Neutral expectation. A branch's synonymous changes act as its clock. With $k_\mathrm{syn}$ synonymous changes off parent $x$, the expected number of neutral changes in a set $\mathcal{S}$ of nonsynonymous candidates is $k_\mathrm{syn}\,\mu(\mathcal{S})/\mu(\mathrm{syn})$, using the model's mutation spectrum. Empirical dN/dS is observed over expected.
   - By $\gamma$ class. Nonsynonymous candidates are binned by $\gamma$ in unit bins, and each bin's dN/dS is compared with the unscaled $\phi(\gamma)$, over all branches and over held-out branches.
   - Tree tiles. The tree is cut bottom-up into disjoint tiles of adjacent branches, each closed once it holds at least 200 synonymous changes. Each tile's empirical dN/dS is compared with the model's expectation from $\omega(x)$ at its parent nodes.
     - Uncertainty. 95% intervals resample plant families.

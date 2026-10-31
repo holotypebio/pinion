@@ -1,7 +1,3 @@
-# Overview
-
-TODO
-
 # Supporting Results
 
 ## Lattice protein corpus generation
@@ -29,9 +25,9 @@ We vary mutation spectra and effective population sizes among ligands and genera
 
 ## Objective and generalization
 
-Our overall goal is to predict substitutions along evolutionary trajectories.
+<!--Our overall goal is to predict substitutions along evolutionary trajectories.
 We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence.
-We score the substitution that actually occurred, $m^*$, using information gain over a uniform baseline and recall hit rate of the fraction of observed substitutions in the model's top 10% of candidates.
+We score the substitution that actually occurred, $m^*$, using information gain over a uniform baseline and top-10% recall, the fraction of observed substitutions in the model's top 10% of candidates.-->
 Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
 We evaluate each metric on the training sequences themselves, unseen clades from the training trees, independent trajectories on training landscapes and entirely new ligands, a progression of increasing distribution shift ([@fig:evaluation]).
 
@@ -99,7 +95,7 @@ $$L_\mathrm{MLM} = -\frac{1}{|M|}\sum_{i \in M} \log p_{\theta,i}(a_i \mid \tild
 averaged over sequences and choices of $M$.
 When the training corpus represents the stationary distribution on a fixed landscape, the masked conditionals provide estimates of scaled selection.
 This is the standard approach for protein language models to learn fitness of sequences and variants.
-To test this approach on lattice proteins, we train a small transformer with 4.9 million parameters from scratch (see [Methods](#methods)).
+To test this approach on lattice proteins, we train a small transformer with 4.9 million parameters from scratch (see [Supporting Methods](#bespoke-transformer-architecture)).
 
 However, closely related sequences share inherited residue patterns and densely sampled lineages give these patterns greater weight in the training loss.
 To reduce redundancy, protein language model training commonly clusters sequences by protein identity and samples representatives from the clusters [@meier2021language].
@@ -112,7 +108,7 @@ Based on these results, we select thinning at 94% identity for our MLM model.
 **Thinning the training corpus improves generalization of fitness prediction from masked language modeling.**
 Performance of models trained solely by masked language modeling as a function of the protein-identity threshold used to thin the training corpus.
 The x-axis ranges from raw sequences without clustering to representatives clustered at 50% identity.
-Panels show information gain over a uniform baseline, recall at 10% and Spearman correlation between model log-odds and true selective effects.
+Panels show information gain over a uniform baseline, top-10% recall and Spearman correlation between model log-odds and true selective effects.
 Points show means over training seeds, with error bars giving $\pm 1$ sd.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
@@ -154,8 +150,8 @@ Both objectives train the same protein model, with their relative weights contro
 $$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
 Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
 
-Using the full training corpus, we find clear evidence that training on substituion signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
-However, we find that intermediate $\lambda$ weights give higher information gain, higher recall hit rate and higher Spearman correlation than pure substitution training as well.
+Using the full training corpus, we find clear evidence that training on substitution signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
+However, we find that intermediate $\lambda$ weights give higher information gain, higher top-10% recall and higher Spearman correlation than pure substitution training as well.
 Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
 We select $\lambda = 0.4$ to move forward with based on optimizing information gain in held-out clades.
 
@@ -164,7 +160,7 @@ We select $\lambda = 0.4$ to move forward with based on optimizing information g
 Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
 $\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
 The training corpus is thinned at 94%.
-Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
+Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
@@ -178,7 +174,7 @@ For held-out clades, nonsynonymous info gain is approximately 1.80 under co-trai
 **Co-training reduces the dependence on corpus thinning.**
 Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda = 0.4$.
 Only the MLM sequence corpus is thinned; the substitution training examples are retained in full.
-Panels show information gain over a uniform baseline, recall hit rate and nonsynonymous fitness Spearman.
+Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
