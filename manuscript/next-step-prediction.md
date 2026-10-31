@@ -1,5 +1,5 @@
 ---
-title: Next substitution modeling recovers protein fitness and enables evolutionary forecasting
+title: Next-substitution prediction recovers protein fitness and enables evolutionary forecasting
 group: Holotype
 author_order: alphabetical
 authors:
@@ -19,7 +19,7 @@ links:
 
 Fitness scores from existing protein language models broadly correlate with experimental measurements from deep mutational scanning.
 However, a direct connection to evolutionary outcomes have been largely lacking.
-Here, we propose a new strategy for training protein language models by next substitution modeling where the training signal derives from phylogenetic ancestral state reconstruction and substitutions collected from  evolutionary datasets.
+Here, we propose a new strategy for training protein language models by next-substitution prediction where the training signal derives from phylogenetic ancestral state reconstruction and substitutions collected from  evolutionary datasets.
 We combine this new substitution objective with traditional masked language modeling objective to arrive a new co-train objective that optimizes performance for synthetic lattice proteins and empirical proteins.
 In training to predict next substitutions the model estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
 In conserved ribosomal protein S9 this shows a preponderance of highly deleterious mutations and a realized nearly neutral walk.
@@ -48,7 +48,7 @@ This success suggests that models trained on sequence variation recover informat
 However, correlation with an experimental phenotype does not establish that model scores are calibrated estimates of selective effects in natural populations.
 Connecting these scores to evolutionary forecasts requires both a population genetic interpretation and evaluation against substitutions that actually occur.
 
-Following DASM [@matsen2026separating] and antiGen [@specht2026forecasting] in learning from reconstructed evolutionary histories, we develop a framework grounded in population genetics for next-substitution prediction.
+Following DASM [@matsen2026separating] and antiGen [@specht2026forecasting] in learning from reconstructed evolutionary histories, we develop a framework grounded in population genetics for next-substitution prediction, by analogy with the next-token prediction used to train language models.
 We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
 This likelihood provides both a forecasting criterion and a training objective that can be combined with masked language modeling, without requiring experimental fitness labels.
 Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
@@ -57,12 +57,12 @@ Applications to ribosomal protein S9 and rubisco demonstrate improved prediction
 # Model
 
 :::figure{#fig:next_substitution_overview_task src=figures/next_substitution_overview_task.svg}
-**Next substitution task.**
+**Next-substitution prediction task.**
 For an observed parent → child transition, the model places a distribution $P(m)$ over the $9L$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
 :::
 
 :::figure{#fig:next_substitution_overview_model src=figures/next_substitution_overview_model.svg}
-**Next substitution model.**
+**Next-substitution prediction model.**
 A protein language model (pLM) is co-trained with a masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
 The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.
 :::

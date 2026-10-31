@@ -117,7 +117,7 @@ Points show means over training seeds, with error bars giving $\pm 1$ sd.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
-## Next substitution modeling
+## Next-substitution prediction
 
 Thinning reduces redundancy, but does not ensure that the remaining sequences represent equilibrium.
 Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
@@ -147,7 +147,7 @@ Similarly, we use a separate nucleotide encoder to predict a parent-specific spe
 These mutation weights multiply the fixation weights, so that the probability of the next substitution is proportional to $\mu_\psi(m \mid x) \cdot \phi(\gamma(m))$.
 We train both components jointly, using synonymous changes to anchor the mutation spectrum and nonsynonymous changes to learn selective effects through the protein model.
 
-## Co-training masked language and next substitution objectives
+## Co-training masked language and next-substitution objectives
 
 We next test whether combining residue reconstruction and substitution prediction improves performance.
 Both objectives train the same protein model, with their relative weights controlled by $\lambda$ so that
@@ -155,7 +155,7 @@ $$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
 Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
 
 Using the full training corpus, we find clear evidence that training on substituion signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
-However, we find that intermediate $\lambda$ weights give higher information gain, higher recall hit rate and higher Spearman correlation than pure substitution modeling as well.
+However, we find that intermediate $\lambda$ weights give higher information gain, higher recall hit rate and higher Spearman correlation than pure substitution training as well.
 Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
 We select $\lambda = 0.4$ to move forward with based on optimizing information gain in held-out clades.
 
