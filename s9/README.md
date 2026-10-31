@@ -124,7 +124,7 @@ failed pull from promoting an older staged set.
 
 ### 7. Model ablation (host, then laptop; optional)
 
-The ten-arm ablation uses a separate manifold export at `source-data/ablation/ablation.yaml`'s `manifold_ref`
+The twelve-arm ablation uses a separate manifold export at `source-data/ablation/ablation.yaml`'s `manifold_ref`
 (`40cf93a`), which implements its additional model switches. It reuses the step-2 inputs and primary weights.
 The dispatcher checks the corpus and primary-weight hashes before starting.
 
@@ -173,19 +173,19 @@ numerical comparison itself. Investigate a discrepancy before continuing, accoun
 variation noted in step 4. `DRY_RUN=1 bash scripts/run_ablation.sh s9` prints the per-arm commands.
 
 ```bash
-# host: eight trainings + ten evals; two arms fit on one 80 GB H100 (~31 GB peak per fine-tuning arm).
+# host: ten trainings + twelve evals; two arms fit on one 80 GB H100 (~31 GB peak per fine-tuning arm).
 LANES=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     setsid nohup bash scripts/run_ablation.sh s9 > logs/s9/ablation.out 2>&1 < /dev/null &
-tail -f logs/s9/ablation.out              # ends "=== ablation finished: all 10 arms trained and scored ==="
+tail -f logs/s9/ablation.out              # ends "=== ablation finished: all 12 arms trained and scored ==="
 ```
 
-The measured original six-arm run (before the `lambda1` and λ-profile arms) took **2 h 31 min on one H100
-80 GB with `LANES=2`**. The 10,000-step training arms took 57–77 min with lane contention; the 2,000-step
-amino-acid arm took 36 min, and evals took 4–7 min. These are the recorded ablation timings in
-[the S9 lab notebook](../notes/2026-10-20-s9-ablation.md), not timings for a fresh run of this runbook. The four
-later arms (`lambda1`, then `lambda0`, `lambda025` and `lambda075`) each add one more 10,000-step training and
-eval; they were run on their own and merged into the committed scores, as below. Their timings are in
-[the λ-profile note](../notes/2026-10-30-lambda-profile.md).
+The measured original six-arm run (before `lambda1`, the λ-profile arms and the seed arms) took **2 h 31 min
+on one H100 80 GB with `LANES=2`**. The 10,000-step training arms took 57–77 min with lane contention; the
+2,000-step amino-acid arm took 36 min, and evals took 4–7 min. These are the recorded ablation timings in
+[the S9 lab notebook](../notes/2026-10-20-s9-ablation.md), not timings for a fresh run of this runbook. The later
+arms (`lambda1`, then `seed1`, `seed2`, `lambda0`, `lambda025` and `lambda075`) each add one more 10,000-step
+training and eval; they were run on their own and merged into the committed scores, as below. Their timings
+are in [the λ-profile note](../notes/2026-10-30-lambda-profile.md).
 
 ```bash
 # laptop: all five pinned trees from step 2 are needed by this join, as well as the pooled corpus.
@@ -199,17 +199,19 @@ To add arms to the committed ablation without re-running the others, whose weigh
 score only the new ones with `ARMS_ONLY`. Then merge each into the committed `scores.json` with `--add-arm`.
 That merge validates the arm against the committed file (rows line up by `rec`, roles match, and the
 model-free `ig_aa_code` column is reproduced exactly), so it needs neither the corpus nor the trees, and it
-copies the arm's curve into `curves/`:
+copies the arm's curve into `curves/`. On a multi-GPU host, `CUDA_VISIBLE_DEVICES` gives the dispatcher its
+GPUs (lane g runs on the g-th of them, wrapping), so the S9 and Rubisco dispatchers can split one host:
 
 ```bash
-# host
-ARMS_ONLY="lambda0 lambda025 lambda075" LANES=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+# host: five arms on GPUs 5-7, two to a GPU where they wrap
+CUDA_VISIBLE_DEVICES=5,6,7 LANES=5 ARMS_ONLY="seed1 seed2 lambda0 lambda025 lambda075" \
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     setsid nohup bash scripts/run_ablation.sh s9 > logs/s9/ablation_lambda.out 2>&1 < /dev/null &
 ```
 
 ```bash
 # laptop
-for arm in lambda0 lambda025 lambda075; do
+for arm in seed1 seed2 lambda0 lambda025 lambda075; do
     rsync -a "$HOST:next-step-prediction/s9/data/ablation/$arm/" "s9/data/ablation/$arm/"
     python scripts/build_ablation_scores.py --manifest s9/source-data/ablation/ablation.yaml \
         --bundles s9/data/ablation --out s9/source-data/ablation/scores.json --add-arm "$arm"
@@ -331,6 +333,7 @@ source-data/ablation/
 | arm | what changes | trained |
 |---|---|---|
 | `primary` | nothing — the committed recipe, re-scored as the anchor | no (pinned weights) |
+| `seed1`, `seed2` | nothing but `train.seed` (1, 2; the primary ran at 42): the retraining noise floor | yes |
 | `zeroshot` | no fine-tuning at all: raw ESM-C, κ=1, every mutation equally likely | no |
 | `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
@@ -350,12 +353,12 @@ arm drops the μ head (μ≡1), which would otherwise stay at its random init. T
 readout of a trunk fine-tuned on the narrow MLM corpus. Against `zeroshot`, it shows what that fine-tuning buys;
 against the primary, what co-training on substitutions buys.
 
-**There is no retraining noise floor.** No same-recipe re-run (the primary recipe at `train.seed=1` and `=2`)
-is trained, so every interval here comes from resampling held-out clades. That covers sampling over the
-held-out set but *not* run-to-run variability from data order, the MLM masks and initialization, so a null
-result reads "indistinguishable given sampling" rather than "inside the retraining floor". The plumbing is in
-place (`train.seed` reaches data order and the MLM masks at the manifold ref below), so adding the floor later
-requires two more trained arms.
+**The retraining noise floor.** Every interval comes from resampling held-out clades, which covers sampling
+over the held-out set but *not* run-to-run variability from data order, the MLM masks and initialization. The
+two `replicate: true` arms measure that variability: the primary recipe re-trained with only `train.seed`
+changed (1 and 2; the primary ran at manifold's default, 42). `ablation.json`'s `noise_floor` gives each
+metric's values across the three runs, with their sd and range. Read another arm's Δ against both the clade
+interval and that spread.
 
 The amino-acid arm is scored on a different candidate set from the others, so only the **amino-acid-space**
 columns compare it with them: each nucleotide arm's probabilities are summed onto the same 19·L grid of

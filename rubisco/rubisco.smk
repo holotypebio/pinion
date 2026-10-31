@@ -220,7 +220,7 @@ rule rubisco_ablation_table:
     input:
         script="scripts/build_ablation_table.py",
         scores=RUBISCO_ABLATION_SCORES,
-        manifest=RUBISCO_ABLATION_YAML,                        # the `lambda` keys of the λ-profile arms
+        manifest=RUBISCO_ABLATION_YAML,                        # its `lambda` (λ profile) and `replicate` (noise floor) keys
     output:
         RUBISCO_ABLATION_TABLE,
     log:

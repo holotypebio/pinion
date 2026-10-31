@@ -2,7 +2,7 @@
 #
 # Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh rubisco`) and
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place. The
-# same ten arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
+# same twelve arms as the S9 ablation (s9/source-data/ablation/ablation.yaml), with the same overrides, against the
 # rubisco primary. Five of them (`lambda` key) form the co-train-mix profile λ = 0, 0.25, 0.5 (primary), 0.75, 1,
 # collected into ablation.json's `lambda_profile`.
 #

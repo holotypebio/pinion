@@ -2,7 +2,7 @@
 #
 # Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh s9`) and
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place, as
-# in source-data/sweep/sweep.yaml. The rubisco ablation (rubisco/source-data/ablation/) runs the same ten arms.
+# in source-data/sweep/sweep.yaml. The rubisco ablation (rubisco/source-data/ablation/) runs the same twelve arms.
 #
 # The primary ("blue dot") model is ESM-C 600M fine-tuned on the pooled 5-phylum S9 corpus, co-trained at
 # λ=0.5 against the narrow MLM corpus for 1 epoch (10,000 steps at batch 16), with a contextual mutation-
