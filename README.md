@@ -46,7 +46,7 @@ press build manuscript     # self-contained static bundle in manuscript/dist/
 
 The schematic figures are drawn from no data, one script per figure, into `manuscript/figures/`:
 `scripts/build_task_figure.py` and `scripts/build_model_figure.py` draw the overview of the task and the model
-(`next_substitution_overview_{task,model}.svg`), and `scripts/build_substitutions_figure.py` draws why
+(`next_substitution_{task,model}.svg`), and `scripts/build_substitutions_figure.py` draws why
 next-substitution training needs no equilibrium corpus (`substitutions_recover_gamma.svg`). They share
 `scripts/svg_schematic.py`: one canvas width and type scale, so their text reads the same size at column width,
 the running example (K L Y G T, Y → F), and IBM Plex embedded from `viz/lib/fonts`. Regenerate them with `snakemake schematic_figures`,

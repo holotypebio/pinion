@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The next-substitution task (manuscript/figures/next_substitution_overview_task.svg, the main text's Model section).
+The next-substitution task (manuscript/figures/next_substitution_task.svg, the main text's Model section).
 
 An observed parent -> child transition on a tree, the parent's protein and coding sequence,
 the nine single-nucleotide neighbors of one codon, and the whole candidate set the model
@@ -10,7 +10,7 @@ Set at the shared canvas width and type scale, so it reads at column width, with
 measuring and the drawing primitives from scripts/svg_schematic.py. Byte-reproducible. Run by
 the Snakefile's task_figure rule (`snakemake schematic_figures`), or directly:
 
-    python3 scripts/build_task_figure.py [--out manuscript/figures/next_substitution_overview_task.svg]
+    python3 scripts/build_task_figure.py [--out manuscript/figures/next_substitution_task.svg]
 """
 import argparse, math
 from pathlib import Path
@@ -140,7 +140,7 @@ def task():
 
     # ---- 4  the whole candidate set ---------------------------------------------
     AX = GX1 + 30
-    txt(AX, GY0 + 9, "9*{L} candidates", size=F_CALL, fill=INK, weight="600")
+    txt(AX, GY0 + 9, "9*{n} candidates", size=F_CALL, fill=INK, weight="600")
     txt(AX, GY0 + 24, "nine per codon", size=F_SMALL, fill=TEXT)
 
     # the model's P(m) as bars over the candidates, gray as the candidate pool and red for m*: most are low
@@ -176,5 +176,5 @@ def task():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", type=Path, default=ROOT / "manuscript/figures/next_substitution_overview_task.svg")
+    ap.add_argument("--out", type=Path, default=ROOT / "manuscript/figures/next_substitution_task.svg")
     emit(ap.parse_args().out, W, 30, 185, task)

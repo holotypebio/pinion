@@ -82,7 +82,7 @@ rule task_figure:
         script="scripts/build_task_figure.py",
         lib=SCHEMATIC_LIB,
     output:
-        "manuscript/figures/next_substitution_overview_task.svg",
+        "manuscript/figures/next_substitution_task.svg",
     shell:
         "python scripts/build_task_figure.py --out {output}"
 
@@ -93,7 +93,7 @@ rule model_figure:
         script="scripts/build_model_figure.py",
         lib=SCHEMATIC_LIB,
     output:
-        "manuscript/figures/next_substitution_overview_model.svg",
+        "manuscript/figures/next_substitution_model.svg",
     shell:
         "python scripts/build_model_figure.py --out {output}"
 

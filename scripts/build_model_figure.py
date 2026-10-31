@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The next-substitution model (manuscript/figures/next_substitution_overview_model.svg, the main text's Model section).
+The next-substitution model (manuscript/figures/next_substitution_model.svg, the main text's Model section).
 
 One shared protein language model, two objectives: masked conditionals (MLM) from a
 sequence corpus, and wildtype-marginal log-odds of observed transitions read out through
@@ -11,7 +11,7 @@ Set at the shared canvas width and type scale, so it reads at column width, with
 measuring and the drawing primitives from scripts/svg_schematic.py. Byte-reproducible. Run by
 the Snakefile's model_figure rule (`snakemake schematic_figures`), or directly:
 
-    python3 scripts/build_model_figure.py [--out manuscript/figures/next_substitution_overview_model.svg]
+    python3 scripts/build_model_figure.py [--out manuscript/figures/next_substitution_model.svg]
 """
 import argparse, math
 from pathlib import Path
@@ -164,5 +164,5 @@ def model():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", type=Path, default=ROOT / "manuscript/figures/next_substitution_overview_model.svg")
+    ap.add_argument("--out", type=Path, default=ROOT / "manuscript/figures/next_substitution_model.svg")
     emit(ap.parse_args().out, W, 258, 270, model)
