@@ -17,13 +17,15 @@
 //                          against a permuted-substitution null
 //
 // data = { dataset, label, colors:{clade,pathway}, embedding, convergence, decay, cases, summary, kappa }
-// opts = { mode?: "inline"|"slide", width?, height?, colorBy?: "clade"|"pathway", case?: number, panels? }
+// opts = { mode?: "inline"|"slide", width?, height?, colorBy?: "clade"|"pathway", case?: number, panels?, letters? }
 //   Defaults (clade coloring, data.default_case, else the first case) are the print state.
 //   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
 //   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A, B, C) and shift (D, E). E.g.
 //   panels="embedding,all" reveals the second row on the next Reveal step. The figure lays out every group any
 //   step uses and hides the others' rows (keeping their space), so its size holds across steps; panel letters
 //   show only for the full figure.
+//   letters: true (or "true", as a figure directive passes it) letters a subset too, in reading order over the panels
+//   shown, so a paper can split the figure: `panels=embedding letters=true` (A-C) and `panels=shift letters=true` (A-B).
 // Pure: no fetching, no ResizeObserver (the host owns both).
 // Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
@@ -271,7 +273,7 @@ export function render(container, data, opts = {}) {
         return Plot.plot(base(width, {
             height: 94 + marginBottom, marginTop: 8, marginBottom, marginLeft: SITES_MARGIN_LEFT,
             x: ax({ label: null, domain: rows.map((r) => r.lab), padding: 0.25, tickRotate: rotate ? -45 : 0 }),
-            y: ax({ label: "Mean C4 shift (RMS Δγ)", grid: true, ticks: 3 }),
+            y: ax({ label: "C4 shift (RMS Δγ)", grid: true, ticks: 3 }),
             marks: [
                 ...axisFrame(),
                 Plot.barY(rows, { x: "lab", y: "rms", fill: "fill",
@@ -466,10 +468,12 @@ export function render(container, data, opts = {}) {
     ].map((r) => ({ ...r, panels: r.panels.filter((p) => !p.when || p.when()) })).filter((r) => r.panels.length);
     const STEPS = parsePanelSteps(opts.panels, ROWS.map((r) => r.group));
     const SHOWN = ROWS.filter((r) => STEPS.union.includes(r.group));
-    // Letters run in reading order over what is laid out (A-E for the full figure); none for a subset.
+    // Letters run in reading order over what is laid out (A-E for the full figure); none for a subset unless
+    // opts.letters asks for them.
+    const lettered = STEPS.full || opts.letters === true || opts.letters === "true";
     const LETTER = {};
     SHOWN.flatMap((r) => r.panels.flatMap((p) => p.letters ?? [p.key]))
-        .forEach((k, i) => { LETTER[k] = STEPS.full ? String.fromCharCode(65 + i) : null; });
+        .forEach((k, i) => { LETTER[k] = lettered ? String.fromCharCode(65 + i) : null; });
     let stepIdx = 0;
     let rowEls = [];
 

@@ -28,7 +28,7 @@
 //   },
 //   contextFree?: { kappa, panels }   // the context-free additive baseline, same panel keys (the Model toggle)
 // }
-// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree", panels? }
+// opts = { mode?: "inline"|"slide", width?, height?, xmin?, xmax?, model?: "full"|"contextFree", panels?, letters? }
 //   xmin / xmax: γ-axis bounds for panels C, D and F (default: the data's xdomain, [-15, 10]). Passed per figure via
 //   the directive, e.g. `:::figure{#fig:x component=fitness-effects dataset=rubisco xmin=-10 xmax=15}`. The γ
 //   panels are binned over the full data range, so any window shows real (not renormalized) densities.
@@ -37,6 +37,8 @@
 //   tiles, and F, fixed γ per clade; rubisco only). E.g. panels="metrics,metrics+dfe,all" builds up the figure over three Reveal steps. The
 //   figure lays out every group any step uses and hides the others' cells (keeping their space), so its size holds
 //   across steps; panel letters show only for the full figure.
+//   letters: true (or "true", as a figure directive passes it) letters a subset too, in order over the panels shown,
+//   so a paper can split the figure: `panels=metrics+dfe letters=true` (A-D) and `panels=dnds letters=true` (A-B).
 //
 // Pure: no fetching, no ResizeObserver (the host owns both).
 // Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
@@ -521,8 +523,9 @@ export function render(container, data, opts = {}) {
     ];
     const present = PANEL_DEFS.filter((d) => P[d.key]);
     const STEPS = parsePanelSteps(opts.panels, [...new Set(present.map((d) => d.group))]);
+    const lettered = STEPS.full || opts.letters === true || opts.letters === "true";
     const PANELS = present.filter((d) => STEPS.union.includes(d.group))
-        .map((d, i) => ({ ...d, letter: STEPS.full ? String.fromCharCode(65 + i) : null }));
+        .map((d, i) => ({ ...d, letter: lettered ? String.fromCharCode(65 + i) : null }));
     let stepIdx = 0;
 
     // Fixed per-panel y-domains spanning BOTH variants, so a toggle slides the marks against a stable

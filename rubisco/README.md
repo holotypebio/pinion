@@ -318,13 +318,13 @@ effects implies an exact dN/dS:
 a nonsynonymous class C is expected to contribute n_S · μ(C) / μ(S) fixations if it were neutral. Two comparisons
 are made, for the full model and the additive baseline:
 
-- **Per γ class (figure panel D).** Observed nonsynonymous fixations over that neutral expectation, per unit γ
+- **Per γ class (`#fig:rubisco-fitness-effects` panel D).** Observed nonsynonymous fixations over that neutral expectation, per unit γ
   bin, against φ(γ) unscaled. Computed for all branches and for held-out branches, with family-bootstrap CIs.
-- **Tree tiles (panel E).** The tree is cut bottom-up into disjoint tiles of at least 200 synonymous changes.
+- **Tree tiles (`#fig:rubisco-dnds` panel A).** The tree is cut bottom-up into disjoint tiles of at least 200 synonymous changes.
   Each tile's empirical dN/dS is compared with the model's exact expectation from its parents' DFEs. The script
   also reports per-clade pooled values, and robustness on internal-only, short-only and held-out-only tiles.
-- **Fixed γ per clade (panel F).** Per major clade, the γ of nonsynonymous fixations on short branches (the
-  panel C set): median, adaptive share (γ > 1) and a 0.25-wide histogram, which the figure builder smooths into a
+- **Fixed γ per clade (`#fig:rubisco-dnds` panel B).** Per major clade, the γ of nonsynonymous fixations on short branches (the
+  `#fig:rubisco-fitness-effects` panel C set): median, adaptive share (γ > 1) and a 0.25-wide histogram, which the figure builder smooths into a
   ridgeline. As a check that γ is on a comparable scale across clades, the γ classes are also repeated within each
   clade, pooling observed over model-expected fixations below, inside and above the drift barrier (|γ| = 1). The
   model matches above the barrier in the land-plant clades (0.81–1.08) but over-expects in chlorophytes (0.56) and
@@ -332,8 +332,9 @@ are made, for the full model and the additive baseline:
 
 It runs on the laptop (step 6), from the logp dump, the tree, the uncapped scoring corpus, the MuHead (μ, on MPS,
 about 5 min) and the additive β. As anchors, the short-branch fixed-γ medians must reproduce the committed
-`dfe.json` and `dfe.additive.json`. `dnds.json` is promoted beside the eval bundle and feeds panels D and E of the
-fitness-effects figure.
+`dfe.json` and `dfe.additive.json`. `dnds.json` is promoted beside the eval bundle and feeds panel D of `#fig:rubisco-fitness-effects` and both
+panels of `#fig:rubisco-dnds`. The paper draws the two figures from the one fitness-effects dataset, as row subsets
+(`panels=metrics+dfe` and `panels=dnds`, with `letters=true`).
 
 ### The context figure
 
@@ -345,6 +346,9 @@ committed context seams plus the tree):
   with the largest mean C4 shift (RMS Δγ per amino acid, family-balanced over origins).
 - **Row 2, single substitutions reshape their 3D neighbourhood:** (D) example heatmaps of single substitutions'
   shifts; (E) shift at all unchanged sites vs 8RUC distance.
+
+The paper shows the two rows as separate figures from the one dataset: `#fig:rubisco-context-pca` (`panels=embedding`,
+row 1 as A–C) and `#fig:rubisco-context-proximity` (`panels=shift`, row 2 as A–B), both with `letters=true`.
 
 Analysis 1 stays on the fitness-effects figure through its Model toggle. The beneficial-set counts (Analysis 2), the
 frozen-ancestor loss curve and later evolution (Analysis 3 stages B and C) stay in the committed seams and the

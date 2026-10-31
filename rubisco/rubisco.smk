@@ -76,7 +76,8 @@ RUBISCO_CONVERGENCE_OUT = "rubisco/data/context/c4_convergence.json"
 # nonsynonymous moves); compared per gamma class and over disjoint tree tiles against the synonymous clock, for the
 # full and the additive model. Laptop (MuHead on MPS, else CPU) from the logp dump + the uncapped scoring corpus.
 # dnds.json is the committed seam (promoted by hand into source-data/fitness-effects/, beside the eval bundle);
-# it feeds panels D (per gamma class) and E (tree tiles) of the fitness-effects figure.
+# it feeds panel D (per gamma class) of #fig:rubisco-fitness-effects and both panels (tree tiles, fixed gamma per clade)
+# of #fig:rubisco-dnds, the paper's two row subsets of the one fitness-effects dataset.
 RUBISCO_DNDS = "rubisco/source-data/fitness-effects/dnds.json"
 RUBISCO_DNDS_OUT = "rubisco/data/context/dnds.json"
 
@@ -126,7 +127,8 @@ rule rubisco_fitness_effects_data:
 
     Passes the context-free additive baseline (strat.additive.json + dfe.additive.json) as a `contextFree`
     variant, so the figure can toggle context-dependent <-> context-free (rubisco/scripts/context_gain.py), and
-    the synonymous-yardstick seam (dnds.json), which re-anchors panel D on synonymous changes and adds panel E."""
+    the synonymous-yardstick seam (dnds.json), which re-anchors panel D on synonymous changes and adds panels E and F
+    (the paper shows E and F as their own figure, #fig:rubisco-dnds)."""
     input:
         script="scripts/build_fitness_effects_data.py",
         palette="scripts/palette.py",
@@ -492,7 +494,8 @@ rule rubisco_context_fig:
     output:
         RUBISCO_CONTEXT_FIG,
     params:
-        # panel C opens on a case whose strongest reshaping is a 3D contact (I225 at 3.3 A), matching panel D
+        # the case panel (#fig:rubisco-context-proximity A) opens on a case whose strongest reshaping is a 3D contact
+        # (I225 at 3.3 A), matching the distance panel (B)
         default_case="A228S",
     log:
         "logs/rubisco/context_fig.txt",
