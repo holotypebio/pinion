@@ -23,7 +23,7 @@ figure to ``viz/metrics/data/`` plus the component's ``viz/metrics/meta.json``. 
                       trajectory / ligand). Steps with fewer than ``climb.min_ligands`` contributing ligands are left
                       out.
 
-Metrics: information gain and recall at 10% (fraction of observed fixations among the model's top 10% of candidates),
+Metrics: information gain and top-10% recall (fraction of observed fixations among the model's top 10% of candidates),
 each over ALL fixations and over NONSYNONYMOUS fixations scored within the nonsynonymous candidate pool — the same
 pair the S9 / rubisco fitness-effects panels show — plus the nonsynonymous Spearman correlation with true fitness
 effects. Records carry ``subset`` ("all" | "nonsyn") for the subset metrics; the component's subset toggle picks one.
@@ -68,7 +68,7 @@ DEFAULT_SUBSET = "nonsyn"
 METRICS = [
     {"key": "info_gain", "label": "Information gain (nats)", "dir": "up", "ceiling": True,
      "card": {"all": "info_gain", "nonsyn": "info_gain_ns"}},
-    {"key": "recall10", "label": "Recall at 10%", "dir": "up", "ceiling": True,
+    {"key": "recall10", "label": "Top-10% recall", "dir": "up", "ceiling": True,
      "card": {"all": "recall10", "nonsyn": "recall10_ns"}},
     {"key": "spearman", "label": "Nonsynonymous Spearman", "dir": "up", "ceiling": False,
      "card": {None: "spearman"}},

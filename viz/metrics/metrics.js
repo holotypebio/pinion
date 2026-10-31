@@ -1,4 +1,4 @@
-// Model-metrics small multiples: one panel per metric (information gain, recall at 10%, nonsyn
+// Model-metrics small multiples: one panel per metric (information gain, top-10% recall, nonsyn
 // Spearman) sharing an x-axis of report-card cells, a line per series with ±sd-over-seeds error
 // bars, and — on the ceiling metrics — the oracle ceiling as a dashed line (when on scale).
 // Every series draws at once, with a legend: one per evaluation arm (held-out clade, held-out
