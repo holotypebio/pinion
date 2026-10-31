@@ -320,8 +320,8 @@ That is, for mutations at a given $\gamma$, the model predicts a dN/dS of $\phi(
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
 We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
 
-:::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco xmin=-10 xmax=20}
-**Rubisco large subunit rbcL substitution forecast, fitness effects and dN/dS comparison.**
+:::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco panels=metrics+dfe letters=true xmin=-10 xmax=20}
+**Rubisco large subunit rbcL substitution forecast and fitness effects.**
 (A) Per-fixation information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; where hit@10 performance is indicated by the vertical dashed line.
 (C) Distribution of fitness effects measured as scaled selective coefficient $\gamma$ for available mutations (filled) versus realized substitutions (blue).
@@ -329,11 +329,7 @@ We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, fro
 Blue points are all branches, with 95% family-bootstrap CIs; yellow rings are held-out branches.
 The dashed curve is the Kimura fixation probability $\phi(\gamma)$, unscaled.
 The dotted line at 1 is the synonymous rate: classes with $\gamma > 0$ substitute faster than synonymous changes, and classes with $\gamma < 0$ more slowly.
-(E) The empirical dN/dS of 886 disjoint tree tiles against the model's expectation from their nodes' fitness-effect distributions.
-Each tile closes at 200 or more synonymous changes; dot area is proportional to its synonymous changes, dots are colored by major clade as in (F), and the dashed line is 1:1.
-(F) Distribution of scaled selective coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade (the substitutions of C, smoothed with a Gaussian kernel of bandwidth 0.75), with the median marked (black tick).
-Right: each clade's empirical dN/dS and median $\gamma$.
-A _Model_ toggle switches all six panels between the context-dependent full model (default) and the context-free additive baseline $\gamma_\mathrm{add}(i: r \to v) = \beta_i(v) - \beta_i(r)$, with one fitted preference $\beta_i(v)$ per alignment column $i$ and residue $v$, which keeps the identical mutation supply and fixation law but without sequence background shaping a site's score.
+A _Model_ toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline $\gamma_\mathrm{add}(i: r \to v) = \beta_i(v) - \beta_i(r)$, with one fitted preference $\beta_i(v)$ per alignment column $i$ and residue $v$, which keeps the identical mutation supply and fixation law but without sequence background shaping a site's score.
 :::
 
 Gene-wide dN/dS then follows by averaging $\phi$ over the distribution of fitness effects.
@@ -344,11 +340,20 @@ Only 2.0% of nonsynonymous mutations have $\gamma > 0$, but because $\phi$ is la
 The model predicts a gene-wide dN/dS of 0.129, against an empirical 0.130.
 
 This agreement extends across the tree.
-We cut the phylogeny into 886 disjoint tiles of adjacent branches, each with at least 200 synonymous substitutions, and compare each tile's empirical dN/dS to the model's expectation from $\omega(x)$ at its parent nodes ([@fig:rubisco-fitness-effects]E).
+We cut the phylogeny into 886 disjoint tiles of adjacent branches, each with at least 200 synonymous substitutions, and compare each tile's empirical dN/dS to the model's expectation from $\omega(x)$ at its parent nodes ([@fig:rubisco-dnds]A).
 We find that empirical and model dN/dS are closely correlated across tiles (Spearman $\rho = 0.81$, 95% CI $[0.76, 0.84]$ from bootstrapping plant families).
 Pooled within major clades, empirical dN/dS is 0.050 in chlorophytes (model 0.061) and 0.197 in angiosperms (model 0.188).
 
-Adaptive substitution also varies across the tree ([@fig:rubisco-fitness-effects]F).
+:::figure{#fig:rubisco-dnds component=fitness-effects dataset=rubisco panels=dnds letters=true xmin=-10 xmax=20}
+**Rubisco dN/dS across the tree.**
+(A) The empirical dN/dS of 886 disjoint tree tiles against the model's expectation from their nodes' fitness-effect distributions.
+Each tile closes at 200 or more synonymous changes; dot area is proportional to its synonymous changes, dots are colored by major clade as in (B), and the dashed line is 1:1.
+(B) Distribution of scaled selective coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade (the substitutions of [@fig:rubisco-fitness-effects]C, smoothed with a Gaussian kernel of bandwidth 0.75), with the median marked (black tick).
+Right: each clade's empirical dN/dS and median $\gamma$.
+A _Model_ toggle switches both panels between the context-dependent full model (default) and the context-free additive baseline of [@fig:rubisco-fitness-effects].
+:::
+
+Adaptive substitution also varies across the tree ([@fig:rubisco-dnds]B).
 Algal clades show less adaptive evolution, with median $\gamma$ of –1.94 and 22% of substitutions adaptive ($\gamma > 1$) in chlorophytes and –0.34 and 43% in streptophyte algae.
 Every land-plant clade has a positive median $\gamma$ (1.95 to 5.60) and a majority of adaptive substitutions (54% to 71%), while dN/dS remains well below 1 throughout (0.067 to 0.201).
 Within each land-plant clade, the number of realized substitutions in $\gamma > 1$ classes is close to the model's expectation (observed/expected 0.81 to 1.08), but it is lower in chlorophytes (0.56) and streptophyte algae (0.60).
@@ -356,12 +361,12 @@ This adaptive signal depends on genetic background: under the context-free model
 
 Accounting for genetic background increases nonsynonymous information gain by 0.68 nats compared to a context-free model with fixed per-site preferences.
 The context-free model also fails to capture variation in dN/dS across the tree (Spearman $\rho = -0.04$).
-Given these context results, we next examine how the distribution of fitness effects varies by genetic background ([@fig:rubisco-context-dependence]).
-We find that fitness landscapes shift over the course of green plant evolution, with major clades occupying distinct regions of landscape space ([@fig:rubisco-context-dependence]A).
+Given these context results, we next examine how the distribution of fitness effects varies by genetic background ([@fig:rubisco-context-pca]).
+We find that fitness landscapes shift over the course of green plant evolution, with major clades occupying distinct regions of landscape space ([@fig:rubisco-context-pca]A).
 The first two principal components capture 39% of the variance in fitness effects across phylogeny nodes and clade membership accounts for 75% of the variation along these two components.
 
-:::figure{#fig:rubisco-context-dependence component=context-dependence dataset=rubisco}
-**Context dependence of the Rubisco fitness landscape.**
+:::figure{#fig:rubisco-context-pca component=context-dependence dataset=rubisco panels=embedding letters=true}
+**Shifts in the Rubisco fitness landscape across the tree and at C3→C4 transitions.**
 (A) Fitness landscapes across the tree: the first two principal components of each node's within-site-centered selective-effect profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_{i}})$ over 475 confident sites $\times$ 20 amino acids, for a clade- and pathway-balanced sample of nodes.
 PC1 runs vertically and both axes share one scale, so each axis's spread reflects its component's variance.
 Branches join each node to its nearest drawn ancestor in the phylogeny.
@@ -371,23 +376,27 @@ For each of 36 independent origins in 10 families, the cosine between its landsc
 The top row gives the mean over origins against the placebo sets.
 (C) Sites with the largest mean landscape shift across C4 origins: the RMS over amino acids of $\Delta\tilde\gamma$ averaged across origins, weighting each family equally, with ticks at the 95th percentile of matched placebo branches.
 The known C4 substitutions A281S and A328S are in red.
-(D) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (E).
-Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
-A selector steps through six prespecified cases.
-(E) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
-Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
 :::
 
 A clear pattern in these shifts is convergence after transitions from C3 to C4 photosynthesis.
-Across 36 independent C4 origins in 10 families, the landscape shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI [0.35, 0.70]) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-dependence]B).
+Across 36 independent C4 origins in 10 families, the landscape shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI [0.35, 0.70]) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-pca]B).
 We observe positive cosine alignment for 34 of 36 origins.
 Convergence holds at sites that kept their ancestral residue (mean cosine similarity 0.54), so it does not simply reflect shared substitutions.
-The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S, which arose in 29 and 21 of the 36 origins ([@fig:rubisco-context-dependence]C).
+The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S, which arose in 29 and 21 of the 36 origins ([@fig:rubisco-context-pca]C).
 Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma$ per amino acid in a consistent direction, compared with 0.5 for the 95th percentile of placebo branches.
 
-Finally, we examine how individual substitutions reshape fitness effects at other sites, using A228S as an example ([@fig:rubisco-context-dependence]D).
-Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-dependence]E).
+Finally, we examine how individual substitutions reshape fitness effects at other sites, using A228S as an example ([@fig:rubisco-context-proximity]A).
+Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-proximity]B).
 Much of this comes from immediate sequence neighbors, but non-local structural contacts still carry 11% of the shift, compared with 2% under permutation.
+
+:::figure{#fig:rubisco-context-proximity component=context-dependence dataset=rubisco panels=shift letters=true}
+**Single substitutions reshape fitness effects at structurally nearby sites.**
+(A) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (B).
+Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
+A selector steps through six prespecified cases.
+(B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
+Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
+:::
 
 ### Performance comparison to other methods
 
