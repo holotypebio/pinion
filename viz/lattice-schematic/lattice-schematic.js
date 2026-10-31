@@ -2,11 +2,11 @@
 //
 // Small-multiple of folds for a single amino-acid sequence on the 2D square
 // lattice. Each panel is one self-avoiding-walk conformation, annotated with its
-// equilibrium fraction f(T) = exp(-E/T) / Z.
+// equilibrium fraction EQ = exp(-E/T) / Z.
 //
 // The "Ligand" toggle crossfades between two faithful ensembles. Off: the six
 // folds most occupied without the ligand (highest fraction folded), no ligand
-// drawn. On: the six highest-fitness folds (F = f × (−BE)) with the one fixed
+// drawn. On: the six highest-fitness folds (f = EQ × (−BE)) with the one fixed
 // ligand docked — the best binders, so it is always well-contacted. Each panel
 // crossfades its apo fold to its holo fold.
 //
@@ -282,13 +282,13 @@ export function render(container, data, opts = {}) {
         });
         wrap.dataset.chrome = "panel";      // non-data chrome a theme may restyle
 
-        // readout: apo "f = …" (ligand off) and holo "f × (−BE) = …" (on)
+        // readout: apo "EQ = …" (ligand off) and holo "EQ × (−BE) = …" (on)
         const readWrap = document.createElement("div");
         Object.assign(readWrap.style, {
             position: "relative", height: `${baseFont + 5}px`, marginBottom: "4px",
         });
         const apoReadout = document.createElement("span");
-        apoReadout.innerHTML = `<i>f</i> = <b>${formatFrac(apoF.apo_fraction)}</b>`;
+        apoReadout.innerHTML = `EQ = <b>${formatFrac(apoF.apo_fraction)}</b>`;
         Object.assign(apoReadout.style, {
             position: "absolute", right: "0", top: "0", fontFamily: MONO, whiteSpace: "nowrap",
         });
@@ -296,7 +296,7 @@ export function render(container, data, opts = {}) {
         if (holoF) {
             const negBE = -holoF.binding_energy;
             holoReadout.innerHTML =
-                `<i>f</i> × (−BE) = ${formatFrac(holoF.holo_fraction)} × ${negBE.toFixed(1)} = ` +
+                `EQ × (−BE) = ${formatFrac(holoF.holo_fraction)} × ${negBE.toFixed(1)} = ` +
                 `<b>${formatFitness(holoF.fitness)}</b>`;
         }
         Object.assign(holoReadout.style, {

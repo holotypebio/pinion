@@ -12,7 +12,7 @@ links:
   - name: holotype.bio
     url: https://holotype.bio/posts/next-step-prediction
   - name: github.com
-    url: https://github.com/pegasus-research/next-step-prediction
+    url: https://github.com/holotypebio/next-step-prediction
 ---
 
 # Abstract
@@ -333,7 +333,7 @@ The dotted line at 1 is the synonymous rate: classes with $\gamma > 0$ substitut
 Each tile closes at 200 or more synonymous changes; dot area is proportional to its synonymous changes, dots are colored by major clade as in (F), and the dashed line is 1:1.
 (F) Distribution of scaled selective coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade (the substitutions of C, smoothed with a Gaussian kernel of bandwidth 0.75), with the median marked (black tick).
 Right: each clade's empirical dN/dS and median $\gamma$.
-A _Model_ toggle switches all six panels between the context-dependent full model (default) and the context-free additive baseline $F_\mathrm{add}(x) = \sum_i \beta_i(x_i)$, which keeps per-site residue preferences and the identical mutation supply and fixation law but without sequence background shaping a site's score.
+A _Model_ toggle switches all six panels between the context-dependent full model (default) and the context-free additive baseline $\gamma_\mathrm{add}(i: r \to v) = \beta_i(v) - \beta_i(r)$, with one fitted preference $\beta_i(v)$ per alignment column $i$ and residue $v$, which keeps the identical mutation supply and fixation law but without sequence background shaping a site's score.
 :::
 
 Gene-wide dN/dS then follows by averaging $\phi$ over the distribution of fitness effects.
@@ -469,46 +469,174 @@ More broadly, we imagine that protein and genome foundation models could benefit
 
 # Methods
 
-## Empirical data
+## Lattice protein synthetic data
 
-TODO
+The folding and evolutionary models follow the lattice protein literature [@lau1989lattice; @bloom2004stability]; here we give their parameters.
+
+Folding and fitness
+  - Conformations. All self-avoiding walks of the 18-residue chain on the square lattice that avoid the ligand's sites are enumerated exhaustively (about 5.8M).
+  - Energies. Miyazawa–Jernigan contact energies [@miyazawa1985estimation] (Table V, as in Bloom's latticeproteins package), at temperature $T = 1$.
+  - Low-contact conformations. Conformations with fewer than 4 contacts enter the partition function through a mean-field approximation [@bloom2005thermodynamic], so about 795K are scored explicitly.
+  - Fitness. $f = \mathrm{EQ} \times (-\mathrm{BE})$, as defined in Results.
+
+Ligands
+  - Simple. 500 straight four-residue ligands, one row below the protein's first residue.
+  - Complex. 500 bent ligands at varied placements, 125 of four residues and 375 of six. Chosen in a pilot because they make landscapes less correlated across ligands while staying evolvable.
+  - Split. 950 training ligands and 50 held out, 25 from each family.
+
+Evolutionary dynamics
+  - Selection coefficient. $s = f_\mathrm{mutant} - f_\mathrm{parent}$, an absolute fitness difference.
+  - Fixation. $P_\mathrm{fix}(s) = (1 - e^{-2s}) / (1 - e^{-2 N_e s})$ [@kimura1962probability], continuous at $s = 0$ with limit $1/N_e$, so neutral dN/dS is 1.
+  - Next substitution. Drawn among all 162 single-nucleotide mutants in proportion to $q(r \to v)\,P_\mathrm{fix}(s)$.
+  - Effective population size $N_e$. Drawn per ligand from $\{10, 15, \ldots, 50\}$.
+  - Mutation spectrum. A per-ligand set of 12 rates $q$ built to resemble a real spectrum: transition/transversion ratio of 2–9, a GC-to-AT bias of 1–4 and a mild strand asymmetry, normalized to geometric mean 1.
+  - Start sequences. Random sense codons, redrawn until fitness exceeds 0. Each trajectory and each tree root has its own start.
+
+Trajectories and phylogenies
+  - Independent trajectories. 1,000 per ligand, 100 substitutions each.
+  - Phylogenies. One tree per ligand, grown for 100 steps by Yule-with-sampling on these dynamics. At each step a lineage becomes a sampled tip with probability 0.05; otherwise it leaves two daughters with probability 0.8, or else one, each with its own sampled substitution. Active lineages are capped at 70, with the excess retired as tips.
+  - Every branch carries exactly one substitution. Trees average about 5,000 tips and 11,000 nodes.
+
+## Empirical data
 
 ### Ribosomal protein S9 phylogenies
 
-We downloaded all NCBI RefSeq [@oleary2016refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the
-NCBI Datasets command-line tool [@oleary2024datasets]. The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk]
-version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally. In total 450,770 assemblies had at least one bac120 marker. We retained the
-nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to
-the median single-copy length was kept. This yielded 2,475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781
-for Pseudomonadota. Sequences were translated (genetic code 11), and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
+We downloaded all NCBI RefSeq [@oleary2016refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the NCBI Datasets command-line tool [@oleary2024datasets].
+The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk] version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.
+In total 450,770 assemblies had at least one bac120 marker.
+We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to the median single-copy length was kept.
+This yielded 2,475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781 for Pseudomonadota.
+Sequences were translated (genetic code 11), and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`, run single-threaded since multi-threaded runs are non-deterministic.
-Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment. Columns occupied by fewer than 2% of sequences were removed.
-Ancestral sequences were inferred using TreeTime version 0.11.4 [@sagulenko2018treetime], and each tree was exported using Augur version 32.1.0 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] 
-with its root sequence and per-branch nucleotide mutations. 
+Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment.
+Columns occupied by fewer than 2% of sequences were removed.
+Ancestral sequences were inferred using TreeTime version 0.11.4 [@sagulenko2018treetime], and each tree was exported using Augur version 32.1.0 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] with its root sequence and per-branch nucleotide mutations. 
 Note that branch lengths are those of the protein tree, not nucleotide substitutions per site.
 
 ### Rubisco large subunit phylogeny
 
 The rbcL dataset follows the S9 procedure above, with the following differences. 
-Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) 
-and the annotated rbcL CDS was extracted from each record (326,483 candidates). We kept complete and near-complete sequences 
-(≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1,902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and
-manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
+Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) and the annotated rbcL CDS was extracted from each record (326,483 candidates).
+We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1,902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
 
 Codon alignment (FAMSA version 2.4.1) was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
 The tree was inferred from the 492-codon alignment rather than from proteins, as rbcL is much less divergent than S9.
-Furthermore, as rbcL alone misplaces parts of the Panicoideae, Chenopodiaceae and Cyperaceae backbones, the tree was constrained to 36 splits from published
-phylogenies (listed with their sources at https://github.com/pegasus-research/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv). 
+Furthermore, as rbcL alone misplaces parts of the Panicoideae, Chenopodiaceae and Cyperaceae backbones, the tree was constrained to 36 splits from published phylogenies (listed with their sources at [github.com/holotypebio/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv](https://github.com/holotypebio/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv)). 
 
 IQ-TREE version 3.1.4 [@wong2026iqtree3] was used with parameters `-m GTR+F+G4 -fast` from a VeryFastTree starting tree, then the tree was rooted between Chlorophyta and Streptophyta. 
-In TreeTime version 0.12.1, terminal gaps were treated as missing data at ends annotated as partial, and as gaps elsewhere. Finally, each tip was
-labelled C3, C4, C3–C4, or CAM from published rule tables [@sage2016; @osborne2014; @lundgren2017; @gilman2023], and pathways at internal nodes were reconstructed with the mugration model of TreeTime via Augur. All rbcL steps used Augur 34.1.4.
+In TreeTime version 0.12.1, terminal gaps were treated as missing data at ends annotated as partial, and as gaps elsewhere.
+Finally, each tip was labelled C3, C4, C3–C4, or CAM from published rule tables [@sage2016; @osborne2014; @lundgren2017; @gilman2023], and pathways at internal nodes were reconstructed with the mugration model of TreeTime via Augur.
+All rbcL steps used Augur 34.1.4.
 
 ### Tree post-processing
 
-For both proteins above, we capped each internal node at four leaf children (internal children are always kept), so that large polytomies (nodes with many children) do not
-dominate the training data. The S9 trees were further processed in two steps. First, subtrees of at most 20 tips were pruned when their stem branch had a
-divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
-Second, since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species
-representatives by genome accession (at least 10 basal tips). In total, the final S9 trees contain 53,594 tips (1,112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
+For both proteins above, we capped each internal node at four leaf children (internal children are always kept), so that large polytomies (nodes with many children) do not dominate the training data.
+The S9 trees were further processed in two steps.
+First, subtrees of at most 20 tips were pruned when their stem branch had a divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
+Second, since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species representatives by genome accession (at least 10 basal tips).
+In total, the final S9 trees contain 53,594 tips (1,112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
+
+## Substitutions
+
+From trees to substitution records
+  - What a record is. Each record is one parent node's sequence plus one observed single-nucleotide substitution on the branch to its child. The candidates are all 3L single-nucleotide neighbours of the parent. Each candidate is synonymous, nonsynonymous or nonsense.
+  - Branches with several substitutions. On the empirical trees, each substitution becomes its own record against the same parent, because the order within a branch is unknown. Lattice branches always carry exactly one substitution, so this only applies to S9 and rbcL.
+  - What is dropped. Indels, observed nonsense substitutions, and parents with an internal stop. Codons with gaps or ambiguous bases are removed from the parent's coding sequence.
+  - Synonymous substitutions stay in as targets. S9 has 127,671 synonymous against 31,949 nonsynonymous training records.
+
+## Data splits
+
+Held-out clades (shared by both data types)
+  - Algorithm. Pick a random tip and walk back until at least 5 nucleotide mutations have accumulated. Mark that ancestor's whole clade, including the ancestor, as test. Skip clades larger than 1% of tips, and repeat until 10% of tips are test.
+  - Branch labels. A branch takes its child's label, so the stem branch into a test clade is a test branch.
+  - Realised shares. About 8% of S9 substitutions and 6.5% of rbcL substitutions end up held out.
+  - Held-out clade sequences appear in neither training stream. The MLM corpora are built only from training-split nodes: training keyframes on the lattice, and training tips plus reconstructed ancestors on the empirical trees.
+
+Lattice-only levels
+  - Held-out trajectories are independent walks from the test shard.
+  - Held-out ligands are the 50 landscapes never trained on.
+  - Training mix. Each ligand's training corpus is its tree's branches plus 2,000 transitions sampled from its training trajectories. 
+
+Validation for checkpoint selection
+  - Lattice. A separate validation set comes from the training region: seeded sub-clades of at least 20 nodes covering about 10%, plus 10% of trajectories held out whole.
+  - Empirical. There is no separate validation set. Held-out clades serve both for selection (the one-epoch length, λ and the MLM corpus in the S9 sweep) and for reporting.
+
+## Model architecture and training
+
+### Bespoke transformer model for lattice proteins
+
+Architecture notes:
+  - Encoder-only transformer over the 18-residue protein. The vocabulary is the 20 amino acids plus a mask token, with learned positional embeddings. The output is a distribution over the 20 amino acids at each position.
+  - 6 layers, width 256, 4 attention heads, feed-forward width 1,024; pre-layer-norm, GELU activations, no dropout. 4.9M parameters.
+  - The model never sees the ligand.
+  - Readout from the unmasked parent sequence gives wildtype-marginal log-odds $\ell$, and $\gamma = \kappa \ell$ with one global, learned $\kappa$. 
+  - The mutation head is a separate small nucleotide transformer (2 layers, width 128, 4 heads, about 0.6M parameters). It reads the 54-nt parent and averages over positions to give 12 logits for the directed nucleotide changes, with $\mu = \exp(u - \mathrm{mean}(u))$. The 4.9M parameter count doesn't include it.
+
+Training notes:
+  - Two stages with (1) an MLM base trained from scratch ($\lambda = 0$) for one epoch and then (2) a fine-tune from the base, with a new mutation head and $\kappa$, under $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$ with ($\lambda = 0.4$), for another epoch.
+  - Data consists of 10.2M training DNA substitutions from 950 training ligands (hoist this to Results); one epoch is 5,003 steps at batch size 2,048. MLM sequences are the training parents themselves, thinned within each ligand at 94% identity to give 2.07M amino acid sequences.
+  - Masking of 15% of positions, at least one per sequence, with the BERT 80/10/10 rule: 80% become the mask token, 10% a random amino acid, 10% stay unchanged.
+  - Optimizer is AdamW at a constant learning rate of $2.8 \times 10^{-3}$ ($10^{-3} \times \sqrt{\mathrm{batch}/256}$), no warmup, weight decay $10^{-4}$, gradients clipped at norm 1. $\kappa$ has its own learning rate, $3 \times 10^{-4}$, with no weight decay. Full fp32 precision.
+  - Replicates and selection. Three seeds per setting (each fine-tune shares its base's seed); the final checkpoint is reported.
+  - Scaling sweep. Sizes: 0.85M (width 128, 4 layers), 4.9M and 26M (width 512, 8 layers). Learning rate per size from a pilot, up to three epochs. The checkpoint with the best validation information gain is reported, from checkpoints saved every 1,000 steps.
+  - Compute. One A100 40 GB per run, about 21 minutes per one-epoch run.
+
+### Fine-tuned ESMC for empirical proteins
+
+Architecture notes:
+  - ESM C 600M [@candido2026language], fully fine-tuned from its pretrained weights, with no conditioning input.
+  - Readout as for the lattice model: wildtype-marginal log-odds $\ell$ from the unmasked parent, and $\gamma = \kappa \ell$ with one learned $\kappa$ per protein (the five S9 phyla share one $\kappa$).
+  - The same mutation head as the lattice model (2 layers, width 128, 4 heads), reading the parent's full coding sequence (about 435 nt for S9 and 1,430 nt for rbcL) and averaging over positions to give 12 logits.
+  - Candidates are all single-nucleotide changes of the parent coding sequence; synonymous changes have $\gamma = 0$ and nonsense changes are excluded.
+
+Training notes:
+  - One stage from the pretrained weights under $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$ with $\lambda = 0.5$, for 10,000 steps at batch size 16 (1.0 epoch for S9, 1.03 for rbcL).
+  - S9 data are 159,620 training substitutions (31,949 nonsynonymous) pooled across five phyla, with 13,975 in held-out clades. rbcL data are 155,173 training substitutions (59,036 nonsynonymous), with 10,833 held out. Held-out clades are whole clades assigned to the test split.
+  - MLM sequences are every training-split node of the trees, tips and reconstructed ancestors, deduplicated: 42,028 for S9 (mean length 145) and 37,194 for rbcL (mean 476). A batch of 16 is drawn alongside each substitution batch.
+  - Masking of 15% of residues, chosen independently, all replaced by the mask token (no 80/10/10). Special tokens are never masked and there is no per-sequence minimum.
+  - Optimizer is AdamW with learning rate $10^{-4}$ for the pretrained trunk and $2 \times 10^{-3}$ for new parameters ($\kappa$, mutation head), weight decay 0.05 on all parameters, 100 warmup steps then cosine decay to zero, gradients clipped at norm 1. bf16 mixed precision; no dropout or label smoothing.
+  - Replicates and selection. One run per protein (seed 42); the final checkpoint is used. $\lambda$, the MLM corpus and the one-epoch length were chosen from the S9 sweep on held-out-clade information gain, and rbcL uses the S9 recipe unchanged.
+  - S9 sweep. 20,000 steps per arm; $\lambda \in \{0, 0.5, 1\}$ with a broad rehearsal corpus of 500,000 sequences [@candido2026language], and the broad and narrow corpora compared at $\lambda = 0.5$.
+  - Compute. One 80 GB GPU per run; full fine-tuning takes about 1 h for S9 and 2 h for rbcL.
+
+## Evaluation metrics
+
+Core metrics
+  - Information gain. $\log P(m_\mathrm{obs} \mid x) - \log(1/C)$ in nats, averaged over substitutions, against a uniform null over all $C = 9L$ candidates, nonsense included.
+  - Nonsynonymous information gain. For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool. This scores the selection model without credit for predicting synonymous changes.
+  - Hit@10. The fraction of substitutions whose observed candidate ranks in the model's top 10% of candidates, with ties at the boundary split fractionally. The nonsynonymous version ranks within the nonsynonymous pool.
+  - Fitness Spearman (lattice only). The rank correlation between the model's $\gamma$ and the true fitness effect $s$ over every nonsynonymous candidate of a ligand's evaluation parents. It doesn't depend on $\kappa$ or $\mu$.
+
+Amino-acid space for model comparison
+  - Candidates. The $19L$ single amino-acid changes of the parent protein, against a uniform null of $1/19L$.
+  - Projection. Our model's probability for an amino-acid change is the sum of $P$ over the nonsynonymous nucleotide  candidates that produce it, within the nonsynonymous pool. Changes that no single nucleotide change reaches get zero. The comparison model scores the $19L$ changes directly.
+  - Genetic code alone. A uniform distribution over reachable nucleotide changes already scores 1.21 nats for S9 and 1.20 for rbcL in this space. This part of every model's amino-acid-space information gain reflects reachability rather than prediction.
+
+## Fitness effects
+
+Distribution of fitness effects
+  - Estimates. $\gamma = \kappa\,\ell$ from the unmasked parent for every nonsynonymous candidate. Available mutations are all nonsynonymous single-nucleotide candidates of the corpus parents, not weighted by $\mu$. Realized substitutions are the observed nonsynonymous substitutions.
+  - Fixation propensity (S9). The ratio of realized to available $\gamma$ densities in 0.25-wide bins, compared with $\phi(\gamma)$ rescaled to the same mean, so the comparison is of shape only.
+
+dN/dS from synonymous changes (rbcL)
+  - Neutral expectation. A branch's synonymous changes act as its clock. With $n_\mathrm{syn}$ synonymous changes off parent $p$, the expected number of neutral changes in a set $C$ of nonsynonymous candidates is $n_\mathrm{syn}\,\mu(C)/\mu(\mathrm{syn})$, using the model's mutation spectrum. Empirical dN/dS is observed over expected.
+  - By $\gamma$ class. Nonsynonymous candidates are binned by $\gamma$ in unit bins, and each bin's dN/dS is compared with the unscaled $\phi(\gamma)$, over all branches and over held-out branches.
+  - Tree tiles. The tree is cut bottom-up into disjoint tiles of adjacent branches, each closed once it holds at least 200 synonymous changes. Each tile's empirical dN/dS is compared with the model's expectation from $\omega(x)$ at its parent nodes.
+    - Uncertainty. 95% intervals resample plant families.
+
+Context-free baseline
+  - Fit. $\gamma_\mathrm{add}(i: r \to v) = \beta_i(v) - \beta_i(r)$, with $\beta$ fit by minimizing $L_\mathrm{subst}$ on the training substitutions. The mutation spectrum is fixed to the trained model's and the fixation law is unchanged. An L2 penalty is chosen on a held-out-clade validation split, then $\beta$ is refit on all training data.
+
+Landscapes across the tree (rbcL)
+  - Node landscape. Within-site-centered effects $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_i})$ over the 475 alignment columns present in at least 99% of nodes, times 20 amino acids.
+  - Embedding. PCA is fit on up to 400 nodes per major clade, then every node is projected onto it.
+  - C4 origins. An origin is a C4 node whose parent is C3 or C3–C4, with pathway confidence at least 0.9 at both and at least two C4 tips. Its family is the majority family of its C4 tips, and its shift is the mean landscape of its internal C4 descendants minus its parent's. Convergence is the cosine between an origin's shift and the mean shift of the other families, with each family weighted equally.
+  - Placebos and intervals. The null uses pure-C3 internal branches matched by taxonomy, size and depth. Intervals come from a hierarchical bootstrap over families, then origins.
+  - Effect shifts. On single-amino-acid branches, $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at columns that kept their residue. Branches count as confident when at least 80% of descendant tips carry the derived residue, at least 80% of sister tips carry the ancestral one, and branch support is at least 0.8. Distance is the minimum heavy-atom distance in spinach Rubisco (8RUC, spinach numbering). Sequence-local means within 3 columns. A structural contact is under 5 Å and not local. The null permutes substitution sites across branches.
+
+## Reproducible research
+
+All data, analysis workflows and figures are openly available in the GitHub repo [github.com/holotypebio/next-step-prediction](https://github.com/holotypebio/next-step-prediction).
+Code for lattice protein simulations is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
+Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).
