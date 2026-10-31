@@ -269,7 +269,7 @@ Controls switch between evaluation groups and between the mean and median over l
 
 ## Empirical analyses
 
-### Purifying selection and nearly neutral substitutions in ribosomal protein S9
+### Purifying selection in ribosomal protein S9
 
 We apply this model formulation to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
 We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to an amino-acid sequence corpus and $L_\mathrm{subst}$ follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies (see Methods).
@@ -361,8 +361,23 @@ This adaptive signal depends on genetic background: under the context-free model
 
 Accounting for genetic background increases nonsynonymous information gain by 0.68 nats compared to a context-free model with fixed per-site preferences.
 The context-free model also fails to capture variation in dN/dS across the tree (Spearman $\rho = -0.04$).
-Given these context results, we next examine how the distribution of fitness effects varies by genetic background ([@fig:rubisco-context-pca]).
-We find that fitness landscapes shift over the course of green plant evolution, with major clades occupying distinct regions of landscape space ([@fig:rubisco-context-pca]A).
+Thus, context matters and we see individual substitutions reshape fitness effects at other sites, using A228S as one example ([@fig:rubisco-context-proximity]A).
+Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-proximity]B).
+Much of this comes from immediate sequence neighbors, but non-local structural contacts still carry 11% of the shift, compared with 2% under permutation.
+
+:::figure{#fig:rubisco-context-proximity component=context-dependence dataset=rubisco panels=shift letters=true}
+**Single substitutions reshape fitness effects at structurally nearby sites.**
+(A) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (B).
+Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
+A selector steps through six prespecified cases.
+(B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
+Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
+:::
+
+Over many substitutions these local shifts accumulate, so the fitness landscape itself changes along each lineage.
+To view this across the whole tree, we represent each node's landscape by the fitness effect of every amino acid at each of 475 sites.
+Projecting these profiles onto their first two principal components places nodes with similar landscapes close together ([@fig:rubisco-context-pca]A).
+We find that fitness landscapes shift over the course of green plant evolution, with major clades occupying distinct regions of landscape space.
 The first two principal components capture 39% of the variance in fitness effects across phylogeny nodes and clade membership accounts for 75% of the variation along these two components.
 
 :::figure{#fig:rubisco-context-pca component=context-dependence dataset=rubisco panels=embedding letters=true}
@@ -384,19 +399,6 @@ We observe positive cosine alignment for 34 of 36 origins.
 Convergence holds at sites that kept their ancestral residue (mean cosine similarity 0.54), so it does not simply reflect shared substitutions.
 The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S, which arose in 29 and 21 of the 36 origins ([@fig:rubisco-context-pca]C).
 Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma$ per amino acid in a consistent direction, compared with 0.5 for the 95th percentile of placebo branches.
-
-Finally, we examine how individual substitutions reshape fitness effects at other sites, using A228S as an example ([@fig:rubisco-context-proximity]A).
-Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-proximity]B).
-Much of this comes from immediate sequence neighbors, but non-local structural contacts still carry 11% of the shift, compared with 2% under permutation.
-
-:::figure{#fig:rubisco-context-proximity component=context-dependence dataset=rubisco panels=shift letters=true}
-**Single substitutions reshape fitness effects at structurally nearby sites.**
-(A) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (B).
-Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
-A selector steps through six prespecified cases.
-(B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
-Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
-:::
 
 ### Performance comparison to other methods
 
