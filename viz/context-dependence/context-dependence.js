@@ -1,46 +1,50 @@
 // Context-dependence figure: how the rbcL mutational landscape depends on sequence background, distilled from
-// the committed context seams by rubisco/scripts/build_context_figure.py. Five panels in two rows (reading order
-// left -> right, top -> bottom; notes/2026-10-14-rubisco-context-dependence-spec.md):
-//   row 1 — the landscape across the tree, and its convergence (B and C stacked beside A)
-//     A preference space   PC1 (vertical) x PC2 at equal scale, of each node's within-site-centered 20-AA
-//                          preference profile (a clade x pathway-balanced subsample) over the phylogeny connecting
-//                          them; points and branches colored by clade (default) or pathway (analysis 2)
-//     B C4 convergence     per family, each C3->C4 origin's alignment (cosine) with the other families' shift of
-//                          the full landscape, over matched placebo bands (c4_convergence.json)
-//     C mean C4 shift      the sites with the largest family-balanced mean shift over origins (RMS Δγ per amino
-//                          acid), vs the placebo 95th percentile
+// the committed context seams by rubisco/scripts/build_context_figure.py. Six panels in two rows (reading order
+// down each column of row 1, then left -> right; notes/2026-10-14-rubisco-context-dependence-spec.md):
+//   row 1 — the landscape across the tree (A over B), and its convergence (C over D)
+//     A preference space   each node's within-site-centered 20-AA preference profile (a clade x pathway-balanced
+//                          subsample) on PC1 x PC2, rotated 45° to fit the panel, at equal scale, over the phylogeny
+//                          connecting them; colored by clade; a compass shows the PC1 / PC2 directions
+//     B angiosperms        the angiosperms in the same rotated plane, larger, colored by pathway (labeled in-plot)
+//     C C4 convergence     per family, each C3->C4 origin's alignment (cosine) with the other families' shift of
+//                          the full landscape, over matched C3 placebo bands (c4_convergence.json); origins in red and
+//                          placebos in blue-gray, the C4 and C3 pathway colors in B
+//     D mean C4 shift      the sites with the largest family-balanced mean shift over origins (RMS Δγ per amino
+//                          acid), a dot over a band to the matched placebo 95th percentile; a bracket under the axis
+//                          marks the known C4 sites
 //   row 2 — single substitutions reshape their 3D neighbourhood (analysis 3, effect_shifts.json)
-//     D example            a prespecified substitution's shift Δγ = γ_child − γ_parent at its most-reshaped
+//     E example            a prespecified substitution's shift Δγ = γ_child − γ_parent at its most-reshaped
 //                          sites (ordered by 8RUC distance to it) x 20 AA; accessible cells outlined; later occurrences in the subtree (filled) and
 //                          the sister lineage (hollow); a selector steps through the cases
-//     E shift vs distance  mean site-RMS Δγ at all unchanged sites by 8RUC distance to the substitution,
+//     F shift vs distance  mean site-RMS Δγ at all unchanged sites by 8RUC distance to the substitution,
 //                          against a permuted-substitution null
 //
 // data = { dataset, label, colors:{clade,pathway}, embedding, convergence, decay, cases, summary, kappa }
-// opts = { mode?: "inline"|"slide", width?, height?, colorBy?: "clade"|"pathway", case?: number, panels?, letters? }
-//   Defaults (clade coloring, data.default_case, else the first case) are the print state.
+// opts = { mode?: "inline"|"slide", width?, height?, case?: number, panels?, letters? }
+//   Defaults (data.default_case, else the first case) are the print state.
 //   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
-//   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A, B, C) and shift (D, E). E.g.
+//   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A-D) and shift (E, F). E.g.
 //   panels="embedding,all" reveals the second row on the next Reveal step. The figure lays out every group any
 //   step uses and hides the others' rows (keeping their space), so its size holds across steps; panel letters
 //   show only for the full figure.
 //   letters: true (or "true", as a figure directive passes it) letters a subset too, in reading order over the panels
-//   shown, so a paper can split the figure: `panels=embedding letters=true` (A-C) and `panels=shift letters=true` (A-B).
+//   shown, so a paper can split the figure: `panels=embedding letters=true` (A-D) and `panels=shift letters=true` (A-B).
 // Pure: no fetching, no ResizeObserver (the host owns both).
 // Returns { element, resize(width?,height?), stepCount, setStep(i), destroy() }.
 
 import * as Plot from "../lib/plot.js";
 import { backdrop, buildLegend, colorScale } from "../lib/colors.js";
-import { BLUE, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
+import { BLUE, BLUE_GRAY, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
 const MARGIN_BOTTOM = 42; // px under a panel's x axis (tick labels + axis label)
 const INK = "#333";      // panel letters, rules, frames
-const MUTED = GRAY.gray; // nulls: matched placebo branches, the permuted substitution
-// BLUE (palette primary): the observed series (C3->C4 origins, observed shifts)
-const C4 = RED;          // known C4 sites (the palette's highlight red, as the C4 pathway)
+const MUTED = GRAY.gray; // nulls: the permuted substitution
+const C3 = BLUE_GRAY;    // matched C3 placebo branches (C, D): the C3 pathway's color in B
+// BLUE (palette primary): the observed series (observed shifts in F)
+const C4 = RED;          // C3->C4 origins and their mean shift (C, D): the palette's highlight red, as the C4 pathway in B
 // Δγ heatmap: the palette's blue <-> red diverging ramp in its own orientation, negative blue, positive red.
 const DELTA_RANGE = DIVERGING_BLUE_RED;
 const AAS = "ACDEFGHIKLMNPQRSTVWY".split("");
@@ -50,7 +54,6 @@ export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const axisFont = mode === "slide" ? "13px" : "12px";
     let panelHeight = opts.height ?? (mode === "slide" ? 300 : 270);
-    let colorBy = opts.colorBy === "pathway" ? "pathway" : "clade";
     let caseIdx = Math.min(Math.max(0, opts.case ?? data.default_case ?? 0), Math.max(0, (data.cases?.length ?? 1) - 1));
 
     const root = document.createElement("div");
@@ -126,28 +129,36 @@ export function render(container, data, opts = {}) {
         return bar;
     }
 
-    // --- A: preference space ---
-    // PC1 runs vertically and PC2 horizontally, at one shared scale (px per PC unit), so each axis's spread shows that
-    // component's variance. The data hold [pc1, pc2]; `at` places a point. PC2 is reflected (a component's sign is
-    // arbitrary) so the earlier-diverging lineages sit bottom-left; the Auspice PC2 coloring keeps the stored sign.
+    // --- A, B: preference space, over the whole tree and zoomed to the angiosperms ---
+    // Each node's profile on PC1 x PC2, rotated 45° counter-clockwise (distances unchanged) so the tree's long
+    // diagonal runs vertically and fills a tall panel; hence the axes are rotated components, and a compass in A shows
+    // the PC1 and PC2 directions. Each panel has one px-per-unit scale on both axes, B's larger. The data hold
+    // [pc1, pc2]; `at` places a point: PC2 reflected (a component's sign is arbitrary; the Auspice PC2 coloring keeps
+    // the stored sign), then rotated, which puts the angiosperms at the top with their C3 -> C4 axis left to right.
     const E = data.embedding;
-    const at = (pc1, pc2) => ({ x: -pc2, y: pc1 });
+    const ROT = Math.PI / 4;
+    const turn = (x, y) => ({ x: x * Math.cos(ROT) - y * Math.sin(ROT), y: x * Math.sin(ROT) + y * Math.cos(ROT) });
+    const at = (pc1, pc2) => turn(-pc2, pc1);
     const scales = { clade: colorScale(data.colors.clade), pathway: colorScale(data.colors.pathway) };
-    const pts = E.points.map(([pc1, pc2, c, p]) => ({ ...at(pc1, pc2), clade: E.clades[c], pathway: E.pathways[p] }));
-    // pathway view: C3 underneath so the rarer C4 / CAM / C3-C4 nodes stay visible
-    const ptsByPathway = [...pts].sort((a, b) => (a.pathway === "C3" ? 0 : 1) - (b.pathway === "C3" ? 0 : 1));
+    const node = ([pc1, pc2, c, p]) => ({ ...at(pc1, pc2), clade: E.clades[c], pathway: E.pathways[p] });
+    const pts = E.points.map(node);
     // Phylogeny behind the points: each kept node (the sample closed under LCA) joined to its nearest kept ancestor,
     // colored by the child (as Auspice colors a branch), so pathway transitions show as color changes along branches.
-    const tnodes = E.tree.nodes.map(([pc1, pc2, c, p]) => ({ ...at(pc1, pc2), clade: E.clades[c], pathway: E.pathways[p] }));
+    const tnodes = E.tree.nodes.map(node);
     const segs = E.tree.parent.flatMap((pj, j) => (pj < 0 ? [] : [{ a: tnodes[pj], b: tnodes[j] }]));
-    function branchesMark(sc) {
-        const order = colorBy === "pathway" ? E.pathways : E.clades;      // C3 / early clades underneath
-        return (_index, scales) => {
+    // B: the angiosperms alone, by pathway, C3 underneath so the rarer C4 / CAM / C3-C4 nodes stay visible
+    const ZOOM_CLADE = "angiosperms";
+    const inZoom = (d) => d.clade === ZOOM_CLADE;
+    const zoomPts = pts.filter(inZoom).sort((a, b) => (a.pathway === "C3" ? 0 : 1) - (b.pathway === "C3" ? 0 : 1));
+    const zoomSegs = segs.filter(({ a, b }) => inZoom(a) && inZoom(b));
+    function branchesMark(list, key) {
+        const sc = scales[key], order = key === "pathway" ? E.pathways : E.clades;   // C3 / early clades underneath
+        return (_index, s) => {
             const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
             const d = new Map(order.map((k) => [k, []]));
-            for (const { a, b } of segs) {
-                d.get(b[colorBy])?.push(`M${scales.x(a.x).toFixed(1)},${scales.y(a.y).toFixed(1)}`
-                    + `L${scales.x(b.x).toFixed(1)},${scales.y(b.y).toFixed(1)}`);
+            for (const { a, b } of list) {
+                d.get(b[key])?.push(`M${s.x(a.x).toFixed(1)},${s.y(a.y).toFixed(1)}`
+                    + `L${s.x(b.x).toFixed(1)},${s.y(b.y).toFixed(1)}`);
             }
             for (const [k, parts] of d) {
                 if (!parts.length) continue;
@@ -161,67 +172,123 @@ export function render(container, data, opts = {}) {
             return g;
         };
     }
-    // Equal scale: fit the data extent at the largest common px/unit, then widen the axis with room to spare about its
-    // center so it fills the plot at that same px/unit.
-    function equalDomains(width, height, marginTop) {
-        const b = base(width, { height, marginTop });
-        const xs = tnodes.map((d) => d.x), ys = tnodes.map((d) => d.y);    // the tree nodes include every point
+    // A node set's extent, padded 3%; equal scale fits it at the largest common px/unit, then widens the other axis
+    // so the plot fills at that same px/unit, putting xLeft of any spare x on the left (half, centering, by default).
+    const extent = (nodes) => {
         const ext = (v) => { const lo = Math.min(...v), hi = Math.max(...v), pad = 0.03 * (hi - lo); return [lo - pad, hi + pad]; };
-        const [x, y] = [ext(xs), ext(ys)];
-        const aw = width - b.marginLeft - b.marginRight, ah = height - b.marginTop - b.marginBottom;
-        const k = Math.min(aw / (x[1] - x[0]), ah / (y[1] - y[0]));
-        const grow = ([lo, hi], px) => [(lo + hi) / 2 - px / k / 2, (lo + hi) / 2 + px / k / 2];
-        return { x: grow(x, aw), y: grow(y, ah) };
+        return { x: ext(nodes.map((d) => d.x)), y: ext(nodes.map((d) => d.y)) };
+    };
+    const TREE_EXT = extent(tnodes), ZOOM_EXT = extent(tnodes.filter(inZoom));
+    function equalDomains(e, aw, ah, xLeft = 0.5) {
+        const k = Math.min(aw / (e.x[1] - e.x[0]), ah / (e.y[1] - e.y[0]));
+        const grow = ([lo, hi], px, left) => { const spare = px / k - (hi - lo); return [lo - left * spare, hi + (1 - left) * spare]; };
+        return { x: grow(e.x, aw, xLeft), y: grow(e.y, ah, 0.5) };
     }
-    function plotEmbedding(width, height = panelHeight, marginTop = 12) {
-        const sc = scales[colorBy];
-        const dom = equalDomains(width, height, marginTop);
-        const marks = [
-            ...axisFrame(),
-            branchesMark(sc),
-            Plot.dot(colorBy === "pathway" ? ptsByPathway : pts, { x: "x", y: "y", r: 1.5, fillOpacity: 0.6,
-                fill: (d) => sc.color(d[colorBy]) }),
-        ];
-        const b = base(width, {
-            height, marginTop,
-            x: ax({ label: `PC2 (${(E.evr[1] * 100).toFixed(0)}% of variance)`, domain: dom.x, grid: true }),
-            y: ax({ label: `PC1 (${(E.evr[0] * 100).toFixed(0)}% of variance)`, domain: dom.y, grid: true }),
-            marks,
+    const AXES = { x: "Rotated component 1", y: "Rotated component 2" };
+    // B is as tall as its extent at the full plot width, up to ZOOM_SHARE of the two plots' combined height (a wide
+    // column would otherwise give it all); A takes the rest of the column. B's header has a fixed height so that A's
+    // can be solved for when the column is fit to its neighbour (alignRows).
+    const ZOOM_HEAD = 20, ZOOM_GAP = 6, ZOOM_TOP = 8, ZOOM_SHARE = 0.45;
+    function zoomLayout(width, ahMax = Infinity) {
+        const b = base(width), aw = width - b.marginLeft - b.marginRight;
+        const ah = Math.round(Math.min(ahMax, aw * (ZOOM_EXT.y[1] - ZOOM_EXT.y[0]) / (ZOOM_EXT.x[1] - ZOOM_EXT.x[0])));
+        return { height: ah + ZOOM_TOP + MARGIN_BOTTOM, dom: equalDomains(ZOOM_EXT, aw, ah) };
+    }
+    // The PC1 and PC2 directions in the rotated plane: arrows from a common origin (screen y runs down).
+    function compass(svg, x0, y0) {
+        const NS = "http://www.w3.org/2000/svg", L = 22;
+        const el = (tag, attrs) => {
+            const e = document.createElementNS(NS, tag);
+            for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+            return svg.appendChild(e);
+        };
+        const dirs = [["PC1", at(1, 0), E.evr[0]], ["PC2", at(0, 1), E.evr[1]]];
+        for (const [name, v, evr] of dirs) {
+            const dx = v.x * L, dy = -v.y * L, ux = v.x, uy = -v.y;
+            el("line", { x1: x0, y1: y0, x2: x0 + dx, y2: y0 + dy, stroke: INK, "stroke-width": 1 });
+            // arrowhead: a small triangle at the tip
+            const hx = x0 + dx, hy = y0 + dy, s = 4;
+            el("path", { d: `M${hx + ux * s},${hy + uy * s}L${hx - uy * s * 0.6},${hy + ux * s * 0.6}`
+                + `L${hx + uy * s * 0.6},${hy - ux * s * 0.6}Z`, fill: INK });
+            el("text", { x: hx + ux * (s + 3), y: hy + uy * (s + 3), "text-anchor": ux < 0 ? "end" : "start",
+                "dominant-baseline": "middle", fill: INK, "font-size": "11px" })
+                .textContent = `${name} (${(evr * 100).toFixed(0)}%)`;
+        }
+    }
+    function plotTree(width, height, marginTop) {
+        const b = base(width, { height, marginTop });
+        const aw = width - b.marginLeft - b.marginRight, ah = height - b.marginTop - b.marginBottom;
+        const dom = equalDomains(TREE_EXT, aw, ah, 0.62);       // the tree a little right of center, clear of the legend
+        const svg = Plot.plot({ ...b,
+            x: ax({ label: AXES.x, domain: dom.x, grid: true }),
+            y: ax({ label: AXES.y, domain: dom.y, grid: true }),
+            marks: [
+                ...axisFrame(),
+                branchesMark(segs, "clade"),
+                Plot.dot(pts, { x: "x", y: "y", r: 1.5, fillOpacity: 0.6, fill: (d) => scales.clade.color(d.clade) }),
+            ],
         });
-        // The legend sits inside the plot, in the empty high-PC1 / low-PC2 corner, so the panel header stays one line
-        // (a wrapped legend there would heighten the whole row's headers).
+        svg.style.display = "block";
+        // The rotated tree is a Γ (the seed plants across the top, the earlier lineages down the middle): the legend
+        // (set compact to fit) and the compass sit in the two empty lower corners.
+        compass(svg, width - b.marginRight - 10, height - b.marginBottom - 30);
         const wrap = document.createElement("div");
         wrap.style.position = "relative";
-        const svg = Plot.plot(b);
-        svg.style.display = "block";
-        const leg = legendEmbedding();
+        const leg = legend(scales.clade.majorVariants.map((k) => ({ key: k, color: scales.clade.color(k),
+            label: scales.clade.name(k) })), "vertical");
         leg.dataset.chrome = "legend-panel";
-        Object.assign(leg.style, { position: "absolute", left: `${b.marginLeft + 8}px`, top: `${b.marginTop + 6}px`,
-            padding: "3px 6px", background: backdrop(container, 0.85), borderRadius: "3px" });
+        Object.assign(leg.style, { position: "absolute", left: `${b.marginLeft + 4}px`, bottom: `${b.marginBottom + 4}px`,
+            padding: "3px 6px", background: backdrop(container, 0.85), borderRadius: "3px", fontSize: "11px",
+            lineHeight: "1.2", gap: "1px 0" });
         wrap.append(svg, leg);
         return wrap;
     }
-    function controlsEmbedding() {
-        return segmented([{ key: "clade", label: "clade" }, { key: "pathway", label: "pathway" }], colorBy,
-            (k) => { if (k !== colorBy) { colorBy = k; draw(lastWidth); } });
+    function plotZoom(width, z) {
+        const svg = Plot.plot(base(width, {
+            height: z.height, marginTop: ZOOM_TOP,
+            x: ax({ label: AXES.x, domain: z.dom.x, grid: true }),
+            y: ax({ label: AXES.y, domain: z.dom.y, grid: true, ticks: 3 }),
+            marks: [
+                ...axisFrame(),
+                branchesMark(zoomSegs, "pathway"),
+                Plot.dot(zoomPts, { x: "x", y: "y", r: 1.5, fillOpacity: 0.6, fill: (d) => scales.pathway.color(d.pathway) }),
+                Plot.text(["Angiosperms"], { frameAnchor: "top-left", dx: 6, dy: 0, fill: INK, stroke: bg,
+                    strokeWidth: 3, fontSize: axisFont }),
+            ],
+        }));
+        svg.style.display = "block";
+        return svg;
     }
-    function legendEmbedding() {
-        const sc = scales[colorBy];
-        const series = sc.majorVariants.map((k) => ({ key: k, color: sc.color(k), label: sc.name(k) }));
-        return legend(series, "vertical");
+    // A over B in one column; B gets its own header (letter + pathway legend). Called with the column's full height
+    // when fit to its neighbour, else A takes the default panel height.
+    function plotLandscapePanel(width, height, marginTop = 12) {
+        const fixed = marginTop + ZOOM_GAP + ZOOM_HEAD + ZOOM_TOP + 2 * MARGIN_BOTTOM;   // all but the plots
+        const z = zoomLayout(width, height != null ? ZOOM_SHARE * (height - fixed) : Infinity);
+        const treeH = height != null ? height - ZOOM_GAP - ZOOM_HEAD - z.height : panelHeight;
+        const wrap = document.createElement("div");
+        const tree = plotTree(width, treeH, marginTop);
+        const zoom = cell(LETTER.zoom, null, legend(scales.pathway.majorVariants.map((k) => ({ key: k,
+            color: scales.pathway.color(k), label: scales.pathway.name(k) }))));
+        zoom.el.style.marginTop = `${ZOOM_GAP}px`;
+        Object.assign(zoom.head.style, { height: `${ZOOM_HEAD - 2}px`, minHeight: "0", boxSizing: "border-box" });
+        zoom.slot.append(plotZoom(width, z));
+        wrap.append(tree, zoom.el);
+        return wrap;
     }
 
-    // --- B, C: C3->C4 convergence of the full landscape, and the sites carrying it ---
+    // --- C, D: C3->C4 convergence of the full landscape, and the sites carrying it ---
     const CV = data.convergence;
     // Row-label room, sized as monospace (~0.62 em per character in the figure font).
     const labelMargin = (labels) => Math.ceil(12 + 0.62 * parseFloat(axisFont) * Math.max(...labels.map((l) => l.length)));
-    // The site strip: 12 bars; angle the labels when they would collide at this width.
-    const N_SITES_SHOWN = 12, SITES_MARGIN_LEFT = 46;
+    // The site strip: 12 sites; angle the labels when they would collide at this width. BRACKET is the room under the
+    // tick labels for the "known C4 sites" bracket; the figure's chin grows with it, and B's x axis stays level with
+    // D's (axisInset).
+    const N_SITES_SHOWN = 12, SITES_MARGIN_LEFT = 46, BRACKET = 26;
     function sitesLayout(width) {
         const labels = CV.sites.slice(0, N_SITES_SHOWN).map((s) => `${s.anc}${s.col}${s.der ?? ""}`);
         const step = (width - SITES_MARGIN_LEFT - 14) / N_SITES_SHOWN;
         const rotate = step < 0.6 * parseFloat(axisFont) * Math.max(...labels.map((l) => l.length)) + 6;
-        return { rotate, marginBottom: rotate ? 48 : 34 };
+        return { rotate, marginBottom: (rotate ? 48 : 34) + BRACKET };
     }
     function plotConvergence(width) {
         const S = CV.summary.alignment;
@@ -238,26 +305,26 @@ export function render(container, data, opts = {}) {
         const fmtc = (x) => fmt(x, 2);
         return Plot.plot(base(width, {
             height: Math.max(panelHeight - 40, 30 + 21 * rows.length + 42), marginLeft: labelMargin(rows),
-            // right-anchored, as in E: the family labels leave the plot narrower than this label
+            // right-anchored, as in F: the family labels leave the plot narrower than this label
             x: ax({ label: "Alignment with other families (cosine)", labelAnchor: "right", domain: [lo, 1], grid: true }),
             y: ax({ label: null, domain: rows, padding: 0.25 }),
             marks: [
                 Plot.frame({ anchor: "bottom", stroke: INK }),
                 Plot.ruleX([0], { stroke: INK, strokeOpacity: 0.6 }),
-                Plot.ruleY(band, { y: "y", x1: "q05", x2: "q95", stroke: MUTED, strokeOpacity: 0.35, strokeWidth: 7 }),
-                Plot.ruleY(band, { y: "y", x1: "q25", x2: "q75", stroke: MUTED, strokeOpacity: 0.75, strokeWidth: 7 }),
+                Plot.ruleY(band, { y: "y", x1: "q05", x2: "q95", stroke: C3, strokeOpacity: 0.35, strokeWidth: 7 }),
+                Plot.ruleY(band, { y: "y", x1: "q25", x2: "q75", stroke: C3, strokeOpacity: 0.75, strokeWidth: 7 }),
                 Plot.tickX(band, { y: "y", x: "q50", stroke: bg, strokeWidth: 1.5 }),
                 Plot.ruleY([{ y: ALL, x1: S.placebo_lo, x2: S.placebo_hi }], { y: "y", x1: "x1", x2: "x2",
-                    stroke: MUTED, strokeWidth: 2.5, dy: 4 }),
-                Plot.dot([{ y: ALL, x: S.placebo }], { y: "y", x: "x", fill: MUTED, r: 3.5, dy: 4,
+                    stroke: C3, strokeWidth: 2.5, dy: 4 }),
+                Plot.dot([{ y: ALL, x: S.placebo }], { y: "y", x: "x", fill: C3, r: 3.5, dy: 4,
                     title: () => `placebo sets: mean ${fmtc(S.placebo)} [${fmtc(S.placebo_lo)}, ${fmtc(S.placebo_hi)}]` }),
-                Plot.ruleY([{ y: ALL, x1: S.lo, x2: S.hi }], { y: "y", x1: "x1", x2: "x2", stroke: BLUE,
+                Plot.ruleY([{ y: ALL, x1: S.lo, x2: S.hi }], { y: "y", x1: "x1", x2: "x2", stroke: C4,
                     strokeWidth: 2.5, dy: -4 }),
-                Plot.dot([{ y: ALL, x: S.mean }], { y: "y", x: "x", fill: BLUE, r: 4, symbol: "diamond", dy: -4,
+                Plot.dot([{ y: ALL, x: S.mean }], { y: "y", x: "x", fill: C4, r: 4, symbol: "diamond", dy: -4,
                     title: () => `all origins: mean ${fmtc(S.mean)} [${fmtc(S.lo)}, ${fmtc(S.hi)}] (family bootstrap)` }),
                 // Plot's dy is a per-mark constant, not a channel: one dot layer per within-family stagger offset.
                 ...[...new Set(dots.map((d) => d.dy))].map((dy) => Plot.dot(dots.filter((d) => d.dy === dy), {
-                    y: "y", x: "x", dy, fill: BLUE, fillOpacity: 0.85, r: 3,
+                    y: "y", x: "x", dy, fill: C4, fillOpacity: 0.85, r: 3,
                     title: (d) => `${d.y} origin (${d.tips} C4 tips): ${fmtc(d.x)}` })),
             ],
         }));
@@ -268,28 +335,54 @@ export function render(container, data, opts = {}) {
         const { rotate, marginBottom } = sitesLayout(width);
         const rows = CV.sites.slice(0, N_SITES_SHOWN).map((s) => ({
             ...s, lab: common(s) ? `${s.anc}${s.col}${s.der}` : `${s.anc}${s.col}`,
-            fill: s.c4_literature ? C4 : BLUE,
         }));
-        return Plot.plot(base(width, {
-            height: 94 + marginBottom, marginTop: 8, marginBottom, marginLeft: SITES_MARGIN_LEFT,
+        // The mean C4 shift as a dot over a grey band from 0 to the placebo 95th percentile; linear y from 0, so
+        // heights read as effect sizes.
+        const height = 116 + marginBottom;
+        const svg = Plot.plot(base(width, {
+            height, marginTop: 8, marginBottom, marginLeft: SITES_MARGIN_LEFT,
             x: ax({ label: null, domain: rows.map((r) => r.lab), padding: 0.25, tickRotate: rotate ? -45 : 0 }),
-            y: ax({ label: "C4 shift (RMS Δγ)", grid: true, ticks: 3 }),
+            y: ax({ label: "C4 shift (RMS Δγ)", domain: [0, Math.max(...rows.map((r) => r.rms)) * 1.08], grid: true,
+                ticks: 4 }),
             marks: [
                 ...axisFrame(),
-                Plot.barY(rows, { x: "lab", y: "rms", fill: "fill",
+                Plot.ruleX(rows, { x: "lab", y1: 0, y2: "placebo_q95", stroke: C3, strokeOpacity: 0.6,
+                    strokeWidth: 7 }),
+                Plot.dot(rows, { x: "lab", y: "rms", fill: C4, r: 4,
                     title: (r) => `${r.lab}: mean C4 shift ${r.rms} RMS Δγ (placebo 95th pct ${r.placebo_q95})`
                         + (r.der ? ` · →${r.der} in ${r.n_origins_der}/${CV.summary.n_origins} origins` : " · no change")
                         + (r.c4_literature ? " · known C4 site" : "") }),
-                Plot.tickY(rows, { x: "lab", y: "placebo_q95", stroke: INK, strokeWidth: 1.5 }),
             ],
         }));
+        // "known C4 sites": a bracket under the known sites' tick labels (adjacent here, the top two), its label
+        // centered below. Label widths as in sitesLayout; angled labels end at their tick and run down-left.
+        const known = rows.filter((r) => r.c4_literature);
+        if (known.length) {
+            const NS = "http://www.w3.org/2000/svg", xs = svg.scale("x");
+            const tick = (r) => xs.apply(r.lab) + xs.bandwidth / 2;
+            const labW = (r) => 0.6 * parseFloat(axisFont) * r.lab.length;
+            const [first, last] = [known[0], known.at(-1)];
+            const x1 = rotate ? tick(first) - Math.SQRT1_2 * labW(first) : tick(first) - labW(first) / 2;
+            const x2 = rotate ? tick(last) + 2 : tick(last) + labW(last) / 2;
+            const y = height - BRACKET + 4;
+            const path = document.createElementNS(NS, "path");
+            Object.entries({ d: `M${x1},${y - 4}V${y}H${x2}V${y - 4}`, fill: "none", stroke: INK, "stroke-width": 1 })
+                .forEach(([k, v]) => path.setAttribute(k, v));
+            const text = document.createElementNS(NS, "text");
+            Object.entries({ x: (x1 + x2) / 2, y: height - 4, "text-anchor": "middle", fill: INK })
+                .forEach(([k, v]) => text.setAttribute(k, v));
+            text.textContent = "known C4 sites";
+            svg.append(path, text);
+        }
+        return svg;
     }
-    // B (the alignment) with C (the mean-C4-shift sites) stacked under it in one column; C gets its own header.
+    // C (the alignment) with D (the mean-C4-shift sites) stacked under it in one column; D gets its own header.
     function plotConvergencePanel(width) {
         const wrap = document.createElement("div");
         const top = plotConvergence(width);
         top.style.display = "block";                                // no inline-baseline gap below it
-        const sites = cell(LETTER.sites, null, legend([{ key: "c", color: C4, label: "known C4 site" }]));
+        const sites = cell(LETTER.sites, null, legend([{ key: "o", color: C4, label: "mean over origins" },
+            { key: "p", color: C3, label: "placebo 95%" }]));
         sites.el.style.marginTop = "6px";
         const strip = plotConvergenceSites(width);
         strip.style.display = "block";
@@ -299,11 +392,11 @@ export function render(container, data, opts = {}) {
         return wrap;
     }
     function legendConvergence() {
-        return legend([{ key: "o", color: BLUE, label: "C3→C4 origin" },
-                       { key: "p", color: MUTED, label: "matched C3 placebo" }]);
+        return legend([{ key: "o", color: C4, label: "C3→C4 origin" },
+                       { key: "p", color: C3, label: "matched C3 placebo" }]);
     }
 
-    // --- D: example substitution heatmap ---
+    // --- E: example substitution heatmap ---
     const RAMP_W = 46;      // px: the vertical Δγ ramp to the right of the heatmap
     const HEAT = { right: 4, top: 24, bottom: 8 };   // heatmap margins (the ramp sits right; left fits the row labels)
     // A vertical strip of the heatmap's own color scale (so the two always agree), spanning its cell rows.
@@ -337,7 +430,7 @@ export function render(container, data, opts = {}) {
     function plotCase(width) {
         const cs = data.cases[caseIdx];
         const rowLab = (r) => `${r.ref}${r.col}${r.dist != null ? ` · ${r.dist.toFixed(0)} Å` : ""}`;
-        // the case's most-reshaped sites, nearest to the substitution in 8RUC first (as in E); unresolved sites last
+        // the case's most-reshaped sites, nearest to the substitution in 8RUC first (as in F); unresolved sites last
         const rows = [...cs.rows].sort((a, b) => (a.dist ?? Infinity) - (b.dist ?? Infinity) || a.col - b.col);
         const ylabs = rows.map(rowLab);
         const cells = [], acc = [], refs = [], sub = [], sis = [];
@@ -415,7 +508,7 @@ export function render(container, data, opts = {}) {
         return div;
     }
 
-    // --- E: shift vs 3D distance to the substitution ---
+    // --- F: shift vs 3D distance to the substitution ---
     const D = data.decay;
     // Uniform distance bins at their midpoints; the open last bin (the sites at the 40 Å cap of
     // structure_distances.py) has no midpoint and is left off.
@@ -452,11 +545,11 @@ export function render(container, data, opts = {}) {
         ]);
     }
 
-    // Row groups (opts.panels): embedding (A, with B and C stacked beside it) and shift (D, E). `key` names a panel
-    // (spanOf refers to it); `letters` lists the panel letters it carries (B also letters C, its inner sites header).
+    // Row groups (opts.panels): embedding (A over B, beside C over D) and shift (E, F). `key` names a panel (spanOf
+    // refers to it); `letters` lists the panel letters it carries (each row-1 column letters its inner second panel).
     const ROWS = [
         { group: "embedding", panels: [
-            { key: "embedding", plot: plotEmbedding, controls: controlsEmbedding, spanOf: "convergence" },
+            { key: "embedding", letters: ["embedding", "zoom"], plot: plotLandscapePanel, spanOf: "convergence" },
             { key: "convergence", letters: ["convergence", "sites"], plot: plotConvergencePanel,
               legend: legendConvergence, when: () => !!data.convergence },
         ] },
@@ -468,7 +561,7 @@ export function render(container, data, opts = {}) {
     ].map((r) => ({ ...r, panels: r.panels.filter((p) => !p.when || p.when()) })).filter((r) => r.panels.length);
     const STEPS = parsePanelSteps(opts.panels, ROWS.map((r) => r.group));
     const SHOWN = ROWS.filter((r) => STEPS.union.includes(r.group));
-    // Letters run in reading order over what is laid out (A-E for the full figure); none for a subset unless
+    // Letters run in reading order over what is laid out (A-F for the full figure); none for a subset unless
     // opts.letters asks for them.
     const lettered = STEPS.full || opts.letters === true || opts.letters === "true";
     const LETTER = {};
