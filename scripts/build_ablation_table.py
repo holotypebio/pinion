@@ -4,8 +4,9 @@
 Shared by the S9 and rubisco ablations. Reads the promoted per-fixation scores
 (``<analysis>/source-data/ablation/scores.json``) and reduces them to the table the manuscript section
 reports: each arm's held-out metrics, its paired difference from the primary model with a 95% interval, and
-the genetic-code-alone reference for the amino-acid-space columns. No same-recipe re-run is trained, so the
-table also says that there is no retraining noise floor.
+the genetic-code-alone reference for the amino-acid-space columns. The ``replicate: true`` arms (the primary
+recipe re-trained at other seeds) give the retraining noise floor, reported beside those intervals; without
+them the table says there is none.
 
 Every number is a mean over the same held-out fixations for every arm (the scores file guarantees the rows
 line up), so a difference is paired. The interval comes from resampling **held-out clades**, not fixations:
@@ -14,9 +15,13 @@ every interval look tighter than it is. Resampling clades and pooling their rows
 rubisco/scripts/context_gain.py:bootstrap_delta, computed here from per-clade sums (identical result,
 without rebuilding the index arrays 2,000 times).
 
-Laptop-only: numpy + the committed scores file. Usage (via rule s9_ablation_table or rubisco_ablation_table):
+The arms whose manifest entry carries a ``lambda`` key (the co-train mix λ, with the primary at its 0.5) are
+also collected, sorted by λ, into a ``lambda_profile`` block: the same rows, read as one series.
+
+Laptop-only: numpy + the committed scores file and manifest. Usage (via rule s9_ablation_table or
+rubisco_ablation_table):
     python scripts/build_ablation_table.py --scores s9/source-data/ablation/scores.json \
-        --out s9/source-data/ablation/ablation.json
+        --manifest s9/source-data/ablation/ablation.yaml --out s9/source-data/ablation/ablation.json
 """
 from __future__ import annotations
 
@@ -26,6 +31,7 @@ import math
 import pathlib
 
 import numpy as np
+import yaml
 
 RECALL_Q = 0.1                      # "top-10% recall": the observed change is in the model's top 10%
 
@@ -82,6 +88,61 @@ class Bootstrap:
         return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
+def lambda_profile(manifest: dict, out_arms: list[dict]) -> list[dict]:
+    """The co-train-mix series: every manifest arm with a `lambda` key, as its table row, sorted by λ.
+
+    An arm that sets loss.lambda_subst must set it to its `lambda`. An arm not yet in scores.json is left out
+    (and reported), so the table still builds before every arm has run."""
+    rows = {a["id"]: a for a in out_arms}
+    profile = []
+    for arm in manifest["arms"]:
+        if "lambda" not in arm:
+            continue
+        lam = float(arm["lambda"])
+        set_lam = (arm.get("overrides") or {}).get("loss.lambda_subst")
+        if set_lam is not None and float(set_lam) != lam:
+            raise SystemExit(f"[{arm['id']}] lambda: {lam} but overrides set loss.lambda_subst={set_lam}")
+        if arm["id"] not in rows:
+            print(f"lambda profile: {arm['id']} (λ={lam:g}) not in scores.json yet, left out", flush=True)
+            continue
+        row = rows[arm["id"]]
+        entry = {"lambda": lam, "id": arm["id"], "values": row["values"], "delta": row["delta"]}
+        if lam == 0:
+            entry["note"] = ("no substitution gradient, so κ stays at 1 and μ ≡ 1: an uncalibrated readout of "
+                             "the MLM-fine-tuned trunk")
+        profile.append(entry)
+    return sorted(profile, key=lambda e: e["lambda"])
+
+
+def noise_floor(manifest: dict, out_arms: list[dict]) -> dict:
+    """The retraining noise floor: the primary and its same-recipe re-runs (`replicate: true` arms), per metric.
+
+    Each metric gets the runs' values with their sample sd and range. Until a replicate is in scores.json the
+    block says no floor was measured, so a null never reads as 'inside the retraining floor'."""
+    rows = {a["id"]: a for a in out_arms}
+    reps = [a["id"] for a in manifest["arms"] if a.get("replicate") and a["id"] in rows]
+    if not reps:
+        return {"measured": False,
+                "note": "No same-recipe re-run was trained, so there is no retraining noise floor. Every "
+                        "interval here comes from resampling held-out clades: it covers sampling over the "
+                        "held-out set, NOT run-to-run variability from data order, the MLM masks or "
+                        "initialization. Read a null as 'indistinguishable given sampling', not as 'inside "
+                        "the retraining floor'."}
+    runs = ["primary"] + reps
+    metrics = {}
+    for m in METRICS:
+        vals = [rows[r]["values"][m] for r in runs]
+        if any(v is None for v in vals):
+            continue
+        v = np.asarray(vals, dtype=float)
+        metrics[m] = {"values": dict(zip(runs, vals)), "sd": _f(v.std(ddof=1)), "range": _f(v.max() - v.min())}
+    return {"measured": True, "runs": runs, "metrics": metrics,
+            "note": "The primary recipe re-trained unchanged except for train.seed, scored on the same held-out "
+                    "rows. The sd and range across these runs are run-to-run variability (data order, the MLM "
+                    "masks, the fresh heads' init), which the clade-resampled intervals do not cover: read "
+                    "another arm's Δ against both."}
+
+
 def run(args) -> None:
     scores = json.loads(pathlib.Path(args.scores).read_text())
     meta, arms = scores["_meta"], scores["arms"]
@@ -132,6 +193,10 @@ def run(args) -> None:
     code =_rows(scores.get("ig_aa_code"), "mean")
     code_lo, code_hi = pools["nonsyn"]["boot"].interval(code)
 
+    manifest = yaml.safe_load(pathlib.Path(args.manifest).read_text())
+    profile = lambda_profile(manifest, out_arms)
+    floor = noise_floor(manifest, out_arms)
+
     out = {
         "_meta": {
             "manifold_ref": meta["manifold_ref"], "base_config": meta["base_config"],
@@ -148,14 +213,10 @@ def run(args) -> None:
         "metrics": {m: {"label": spec["label"], "pool": spec["pool"],
                         "higher_is_better": True} for m, spec in METRICS.items()},
         "arms": out_arms,
-        # Stated in the table itself, so a null never reads as "inside the retraining floor".
-        "noise_floor": {"measured": False,
-                        "note": "No same-recipe re-run was trained, so there is no retraining noise floor. "
-                                "Every interval here comes from resampling held-out clades: it covers "
-                                "sampling over the held-out set, NOT run-to-run variability from data "
-                                "order, the MLM masks or initialization. Read a null as "
-                                "'indistinguishable given sampling', not as 'inside the retraining "
-                                "floor'."},
+        # The co-train-mix arms as one series (λ = 0 … 1, the primary at 0.5); each entry repeats its arm row.
+        "lambda_profile": profile,
+        # Stated in the table itself, so a null never reads as "inside the retraining floor" unless it is.
+        "noise_floor": floor,
         "code_only": {"ig_aa": _f(code.mean()), "lo": _f(code_lo), "hi": _f(code_hi),
                       "median": _f(float(np.median(code))),
                       "note": "amino-acid-space information gain of the genetic code alone (a flat "
@@ -173,12 +234,24 @@ def run(args) -> None:
         d = a["delta"].get("ig_ns") or a["delta"].get("ig_aa")
         shown = f"Δ {d['d']:+.3f} [{d['lo']:+.3f}, {d['hi']:+.3f}]" if d else "(reference)"
         print(f"  {a['id']:<11} {a['label']:<42} {shown}", flush=True)
-    print("  no retraining noise floor (no same-recipe re-run); intervals are sampling only", flush=True)
+    if floor["measured"]:
+        f = floor["metrics"]["ig_ns"]
+        print(f"  noise floor ({', '.join(floor['runs'])}): ig_ns sd {f['sd']:.3f}, range {f['range']:.3f}",
+              flush=True)
+    else:
+        print("  no retraining noise floor (no same-recipe re-run); intervals are sampling only", flush=True)
+    print("lambda profile (held-out nonsyn info gain, Δ vs the primary at λ=0.5):", flush=True)
+    for e in profile:
+        d = e["delta"].get("ig_ns")
+        shown = f"Δ {d['d']:+.3f} [{d['lo']:+.3f}, {d['hi']:+.3f}]" if d else "(reference)"
+        print(f"  λ={e['lambda']:<5g} {e['id']:<11} {e['values']['ig_ns']:.4f}  {shown}", flush=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scores", required=True, help="<analysis>/source-data/ablation/scores.json")
+    ap.add_argument("--manifest", required=True,
+                    help="<analysis>/source-data/ablation/ablation.yaml (for the `lambda` keys)")
     ap.add_argument("--out", required=True)
     run(ap.parse_args())
 

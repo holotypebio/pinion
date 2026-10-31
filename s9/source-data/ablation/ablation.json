@@ -79,6 +79,86 @@
    }
   },
   {
+   "id": "seed1",
+   "label": "Primary recipe re-trained (train.seed=1)",
+   "alphabet": "nt",
+   "kappa": 0.832,
+   "values": {
+    "ig": 1.2595,
+    "ig_ns": 1.538,
+    "recall_ns": 0.7338,
+    "ig_aa": 2.7274,
+    "recall_aa": 0.9373
+   },
+   "delta": {
+    "ig": {
+     "d": 0.0017,
+     "lo": -0.006,
+     "hi": 0.0109
+    },
+    "ig_ns": {
+     "d": 0.0101,
+     "lo": -0.0349,
+     "hi": 0.065
+    },
+    "recall_ns": {
+     "d": 0.0,
+     "lo": -0.0156,
+     "hi": 0.0167
+    },
+    "ig_aa": {
+     "d": 0.0097,
+     "lo": -0.0353,
+     "hi": 0.0643
+    },
+    "recall_aa": {
+     "d": 0.0021,
+     "lo": -0.0064,
+     "hi": 0.0137
+    }
+   }
+  },
+  {
+   "id": "seed2",
+   "label": "Primary recipe re-trained (train.seed=2)",
+   "alphabet": "nt",
+   "kappa": 0.8304,
+   "values": {
+    "ig": 1.2601,
+    "ig_ns": 1.544,
+    "recall_ns": 0.7372,
+    "ig_aa": 2.7339,
+    "recall_aa": 0.936
+   },
+   "delta": {
+    "ig": {
+     "d": 0.0023,
+     "lo": -0.005,
+     "hi": 0.0113
+    },
+    "ig_ns": {
+     "d": 0.0161,
+     "lo": -0.0274,
+     "hi": 0.07
+    },
+    "recall_ns": {
+     "d": 0.0034,
+     "lo": -0.0138,
+     "hi": 0.0208
+    },
+    "ig_aa": {
+     "d": 0.0161,
+     "lo": -0.0277,
+     "hi": 0.0705
+    },
+    "recall_aa": {
+     "d": 0.0009,
+     "lo": -0.0081,
+     "hi": 0.0113
+    }
+   }
+  },
+  {
    "id": "zeroshot",
    "label": "No fine-tuning (ESM-C as published)",
    "alphabet": "nt",
@@ -239,6 +319,126 @@
    }
   },
   {
+   "id": "lambda0",
+   "label": "MLM only (\u03bb=0, no substitution training)",
+   "alphabet": "nt",
+   "kappa": 1.0,
+   "values": {
+    "ig": 0.8718,
+    "ig_ns": 0.747,
+    "recall_ns": 0.6587,
+    "ig_aa": 1.9565,
+    "recall_aa": 0.903
+   },
+   "delta": {
+    "ig": {
+     "d": -0.386,
+     "lo": -0.4333,
+     "hi": -0.3442
+    },
+    "ig_ns": {
+     "d": -0.7809,
+     "lo": -0.9962,
+     "hi": -0.5923
+    },
+    "recall_ns": {
+     "d": -0.0751,
+     "lo": -0.1091,
+     "hi": -0.0441
+    },
+    "ig_aa": {
+     "d": -0.7613,
+     "lo": -0.9747,
+     "hi": -0.5754
+    },
+    "recall_aa": {
+     "d": -0.0322,
+     "lo": -0.0522,
+     "hi": -0.0131
+    }
+   }
+  },
+  {
+   "id": "lambda025",
+   "label": "Co-train mix \u03bb=0.25",
+   "alphabet": "nt",
+   "kappa": 0.8022,
+   "values": {
+    "ig": 1.2617,
+    "ig_ns": 1.5711,
+    "recall_ns": 0.7458,
+    "ig_aa": 2.7607,
+    "recall_aa": 0.936
+   },
+   "delta": {
+    "ig": {
+     "d": 0.0039,
+     "lo": -0.003,
+     "hi": 0.0126
+    },
+    "ig_ns": {
+     "d": 0.0432,
+     "lo": 0.005,
+     "hi": 0.0925
+    },
+    "recall_ns": {
+     "d": 0.012,
+     "lo": -0.0022,
+     "hi": 0.0255
+    },
+    "ig_aa": {
+     "d": 0.043,
+     "lo": 0.0049,
+     "hi": 0.092
+    },
+    "recall_aa": {
+     "d": 0.0009,
+     "lo": -0.0055,
+     "hi": 0.0085
+    }
+   }
+  },
+  {
+   "id": "lambda075",
+   "label": "Co-train mix \u03bb=0.75",
+   "alphabet": "nt",
+   "kappa": 0.8687,
+   "values": {
+    "ig": 1.25,
+    "ig_ns": 1.4726,
+    "recall_ns": 0.7162,
+    "ig_aa": 2.6627,
+    "recall_aa": 0.9339
+   },
+   "delta": {
+    "ig": {
+     "d": -0.0078,
+     "lo": -0.0149,
+     "hi": 0.001
+    },
+    "ig_ns": {
+     "d": -0.0553,
+     "lo": -0.0962,
+     "hi": -0.0087
+    },
+    "recall_ns": {
+     "d": -0.0176,
+     "lo": -0.0309,
+     "hi": -0.005
+    },
+    "ig_aa": {
+     "d": -0.0551,
+     "lo": -0.0959,
+     "hi": -0.0085
+    },
+    "recall_aa": {
+     "d": -0.0013,
+     "lo": -0.0095,
+     "hi": 0.009
+    }
+   }
+  },
+  {
    "id": "lambda1",
    "label": "Pure substitution objective (no MLM co-training)",
    "alphabet": "nt",
@@ -307,9 +507,234 @@
    }
   }
  ],
+ "lambda_profile": [
+  {
+   "lambda": 0.0,
+   "id": "lambda0",
+   "values": {
+    "ig": 0.8718,
+    "ig_ns": 0.747,
+    "recall_ns": 0.6587,
+    "ig_aa": 1.9565,
+    "recall_aa": 0.903
+   },
+   "delta": {
+    "ig": {
+     "d": -0.386,
+     "lo": -0.4333,
+     "hi": -0.3442
+    },
+    "ig_ns": {
+     "d": -0.7809,
+     "lo": -0.9962,
+     "hi": -0.5923
+    },
+    "recall_ns": {
+     "d": -0.0751,
+     "lo": -0.1091,
+     "hi": -0.0441
+    },
+    "ig_aa": {
+     "d": -0.7613,
+     "lo": -0.9747,
+     "hi": -0.5754
+    },
+    "recall_aa": {
+     "d": -0.0322,
+     "lo": -0.0522,
+     "hi": -0.0131
+    }
+   },
+   "note": "no substitution gradient, so \u03ba stays at 1 and \u03bc \u2261 1: an uncalibrated readout of the MLM-fine-tuned trunk"
+  },
+  {
+   "lambda": 0.25,
+   "id": "lambda025",
+   "values": {
+    "ig": 1.2617,
+    "ig_ns": 1.5711,
+    "recall_ns": 0.7458,
+    "ig_aa": 2.7607,
+    "recall_aa": 0.936
+   },
+   "delta": {
+    "ig": {
+     "d": 0.0039,
+     "lo": -0.003,
+     "hi": 0.0126
+    },
+    "ig_ns": {
+     "d": 0.0432,
+     "lo": 0.005,
+     "hi": 0.0925
+    },
+    "recall_ns": {
+     "d": 0.012,
+     "lo": -0.0022,
+     "hi": 0.0255
+    },
+    "ig_aa": {
+     "d": 0.043,
+     "lo": 0.0049,
+     "hi": 0.092
+    },
+    "recall_aa": {
+     "d": 0.0009,
+     "lo": -0.0055,
+     "hi": 0.0085
+    }
+   }
+  },
+  {
+   "lambda": 0.5,
+   "id": "primary",
+   "values": {
+    "ig": 1.2578,
+    "ig_ns": 1.5279,
+    "recall_ns": 0.7338,
+    "ig_aa": 2.7177,
+    "recall_aa": 0.9352
+   },
+   "delta": {
+    "ig": null,
+    "ig_ns": null,
+    "recall_ns": null,
+    "ig_aa": null,
+    "recall_aa": null
+   }
+  },
+  {
+   "lambda": 0.75,
+   "id": "lambda075",
+   "values": {
+    "ig": 1.25,
+    "ig_ns": 1.4726,
+    "recall_ns": 0.7162,
+    "ig_aa": 2.6627,
+    "recall_aa": 0.9339
+   },
+   "delta": {
+    "ig": {
+     "d": -0.0078,
+     "lo": -0.0149,
+     "hi": 0.001
+    },
+    "ig_ns": {
+     "d": -0.0553,
+     "lo": -0.0962,
+     "hi": -0.0087
+    },
+    "recall_ns": {
+     "d": -0.0176,
+     "lo": -0.0309,
+     "hi": -0.005
+    },
+    "ig_aa": {
+     "d": -0.0551,
+     "lo": -0.0959,
+     "hi": -0.0085
+    },
+    "recall_aa": {
+     "d": -0.0013,
+     "lo": -0.0095,
+     "hi": 0.009
+    }
+   }
+  },
+  {
+   "lambda": 1.0,
+   "id": "lambda1",
+   "values": {
+    "ig": 1.2333,
+    "ig_ns": 1.3773,
+    "recall_ns": 0.6767,
+    "ig_aa": 2.5679,
+    "recall_aa": 0.93
+   },
+   "delta": {
+    "ig": {
+     "d": -0.0246,
+     "lo": -0.0327,
+     "hi": -0.016
+    },
+    "ig_ns": {
+     "d": -0.1506,
+     "lo": -0.2009,
+     "hi": -0.098
+    },
+    "recall_ns": {
+     "d": -0.0571,
+     "lo": -0.0759,
+     "hi": -0.0391
+    },
+    "ig_aa": {
+     "d": -0.1499,
+     "lo": -0.1999,
+     "hi": -0.0972
+    },
+    "recall_aa": {
+     "d": -0.0052,
+     "lo": -0.016,
+     "hi": 0.0066
+    }
+   }
+  }
+ ],
  "noise_floor": {
-  "measured": false,
-  "note": "No same-recipe re-run was trained, so there is no retraining noise floor. Every interval here comes from resampling held-out clades: it covers sampling over the held-out set, NOT run-to-run variability from data order, the MLM masks or initialization. Read a null as 'indistinguishable given sampling', not as 'inside the retraining floor'."
+  "measured": true,
+  "runs": [
+   "primary",
+   "seed1",
+   "seed2"
+  ],
+  "metrics": {
+   "ig": {
+    "values": {
+     "primary": 1.2578,
+     "seed1": 1.2595,
+     "seed2": 1.2601
+    },
+    "sd": 0.0012,
+    "range": 0.0023
+   },
+   "ig_ns": {
+    "values": {
+     "primary": 1.5279,
+     "seed1": 1.538,
+     "seed2": 1.544
+    },
+    "sd": 0.0081,
+    "range": 0.0161
+   },
+   "recall_ns": {
+    "values": {
+     "primary": 0.7338,
+     "seed1": 0.7338,
+     "seed2": 0.7372
+    },
+    "sd": 0.002,
+    "range": 0.0034
+   },
+   "ig_aa": {
+    "values": {
+     "primary": 2.7177,
+     "seed1": 2.7274,
+     "seed2": 2.7339
+    },
+    "sd": 0.0082,
+    "range": 0.0162
+   },
+   "recall_aa": {
+    "values": {
+     "primary": 0.9352,
+     "seed1": 0.9373,
+     "seed2": 0.936
+    },
+    "sd": 0.0011,
+    "range": 0.0021
+   }
+  },
+  "note": "The primary recipe re-trained unchanged except for train.seed, scored on the same held-out rows. The sd and range across these runs are run-to-run variability (data order, the MLM masks, the fresh heads' init), which the clade-resampled intervals do not cover: read another arm's \u0394 against both."
  },
  "code_only": {
   "ig_aa": 1.2095,
