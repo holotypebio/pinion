@@ -3,9 +3,10 @@
 // down each column of row 1, then left -> right; notes/2026-10-14-rubisco-context-dependence-spec.md):
 //   row 1 — the landscape across the tree (A over B), and its convergence (C over D)
 //     A preference space   each node's within-site-centered 20-AA preference profile (a clade x pathway-balanced
-//                          subsample) on PC1 x PC2, rotated 45° to fit the panel, at equal scale, over the phylogeny
+//                          subsample) on PC1 x PC2, rotated 135° to fit the panel, at equal scale, over the phylogeny
 //                          connecting them; colored by clade; a compass shows the PC1 / PC2 directions
-//     B angiosperms        the angiosperms in the same rotated plane, larger, colored by pathway (labeled in-plot)
+//     B angiosperms        the angiosperms in the same rotated plane, larger, colored by pathway (labeled in-plot);
+//                          a toggle draws each C3->C4 origin as an arrow over faded nodes
 //     C C4 convergence     per family, each C3->C4 origin's alignment (cosine) with the other families' shift of
 //                          the full landscape, over matched C3 placebo bands (c4_convergence.json); origins in red and
 //                          placebos in blue-gray, the C4 and C3 pathway colors in B
@@ -20,8 +21,9 @@
 //                          against a permuted-substitution null
 //
 // data = { dataset, label, colors:{clade,pathway}, embedding, convergence, decay, cases, summary, kappa }
-// opts = { mode?: "inline"|"slide", width?, height?, case?: number, panels?, letters? }
-//   Defaults (data.default_case, else the first case) are the print state.
+// opts = { mode?: "inline"|"slide", width?, height?, origins?: boolean, case?: number, panels?, letters? }
+//   Defaults (no origin arrows in B, data.default_case, else the first case) are the print state.
+//   origins: true (or "true") opens B with its C3->C4 origin arrows on (a toggle in B's header flips them).
 //   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
 //   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A-D) and shift (E, F). E.g.
 //   panels="embedding,all" reveals the second row on the next Reveal step. The figure lays out every group any
@@ -54,6 +56,7 @@ export function render(container, data, opts = {}) {
     const mode = opts.mode ?? "inline";
     const axisFont = mode === "slide" ? "13px" : "12px";
     let panelHeight = opts.height ?? (mode === "slide" ? 300 : 270);
+    let showOrigins = opts.origins === true || opts.origins === "true";
     let caseIdx = Math.min(Math.max(0, opts.case ?? data.default_case ?? 0), Math.max(0, (data.cases?.length ?? 1) - 1));
 
     const root = document.createElement("div");
@@ -111,34 +114,45 @@ export function render(container, data, opts = {}) {
         return buildLegend(scale, { orientation, fontSize: "11.5px", swatch: 10 });
     }
 
-    function segmented(options, value, onPick) {
-        const bar = document.createElement("div");
-        Object.assign(bar.style, { display: "flex", gap: "4px", flex: "0 0 auto" });
-        for (const { key, label } of options) {
-            const b = document.createElement("button");
-            b.textContent = label;
-            const on = key === value;
-            b.dataset.chrome = "control";       // themes restyle controls by this hook and aria-pressed
-            b.setAttribute("aria-pressed", on ? "true" : "false");
-            Object.assign(b.style, { font: "inherit", fontSize: "11.5px", padding: "1px 8px", cursor: "pointer",
-                borderRadius: "5px", border: `1px solid ${on ? INK : "#cdd0d6"}`, background: on ? INK : bg,
-                color: on ? "#fff" : "#444", fontWeight: on ? "600" : "400" });
-            b.onclick = () => onPick(key);
-            bar.append(b);
-        }
-        return bar;
+    // An on/off switch, as lattice-schematic's ligand switch: ink-filled with the knob right when on, washed with the
+    // knob left when off. set(on) moves it (animated); click, Enter or Space calls onFlip.
+    function switchControl(label, on, onFlip) {
+        const wrap = document.createElement("span");
+        Object.assign(wrap.style, { display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11.5px",
+            color: "var(--ink-fill, #3e4144)", cursor: "pointer", userSelect: "none", flex: "0 0 auto" });
+        wrap.dataset.chrome = "control";
+        const track = document.createElement("span");
+        Object.assign(track.style, { position: "relative", width: "30px", height: "16px", boxSizing: "border-box",
+            borderRadius: "8px", transition: "background 0.15s", flex: "0 0 auto" });
+        const knob = document.createElement("span");
+        Object.assign(knob.style, { position: "absolute", top: "3px", width: "10px", height: "10px",
+            borderRadius: "50%", transition: "left 0.15s, background 0.15s" });
+        track.append(knob);
+        wrap.append(label, track);
+        wrap.tabIndex = 0;
+        wrap.setAttribute("role", "switch");
+        const set = (v) => {
+            track.style.background = v ? "var(--ink, #181b1e)" : "var(--wash, #eaebec)";
+            knob.style.left = v ? "17px" : "3px";
+            knob.style.background = v ? "var(--paper, #f9fafb)" : "var(--ink-fill, #3e4144)";
+            wrap.setAttribute("aria-checked", String(v));
+        };
+        set(on);
+        wrap.addEventListener("click", onFlip);
+        wrap.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(); } });
+        return { el: wrap, set };
     }
 
     // --- A, B: preference space, over the whole tree and zoomed to the angiosperms ---
-    // Each node's profile on PC1 x PC2, rotated 45° counter-clockwise (distances unchanged) so the tree's long
-    // diagonal runs vertically and fills a tall panel; hence the axes are rotated components, and a compass in A shows
-    // the PC1 and PC2 directions. Each panel has one px-per-unit scale on both axes, B's larger. The data hold
-    // [pc1, pc2]; `at` places a point: PC2 reflected (a component's sign is arbitrary; the Auspice PC2 coloring keeps
-    // the stored sign), then rotated, which puts the angiosperms at the top with their C3 -> C4 axis left to right.
+    // Each node's profile on PC1 x PC2 (PC2 across, PC1 up), rotated 135° counter-clockwise (distances unchanged) so
+    // the tree's long diagonal runs vertically and fills a tall panel, the angiosperms at the bottom with their
+    // C3 -> C4 axis left to right; hence the axes are rotated components, and a compass in A shows the PC1 and PC2
+    // directions. Each panel has one px-per-unit scale on both axes, B's larger. The data hold [pc1, pc2]; `at`
+    // places a point.
     const E = data.embedding;
-    const ROT = Math.PI / 4;
+    const ROT = (3 * Math.PI) / 4;
     const turn = (x, y) => ({ x: x * Math.cos(ROT) - y * Math.sin(ROT), y: x * Math.sin(ROT) + y * Math.cos(ROT) });
-    const at = (pc1, pc2) => turn(-pc2, pc1);
+    const at = (pc1, pc2) => turn(pc2, pc1);
     const scales = { clade: colorScale(data.colors.clade), pathway: colorScale(data.colors.pathway) };
     const node = ([pc1, pc2, c, p]) => ({ ...at(pc1, pc2), clade: E.clades[c], pathway: E.pathways[p] });
     const pts = E.points.map(node);
@@ -151,7 +165,13 @@ export function render(container, data, opts = {}) {
     const inZoom = (d) => d.clade === ZOOM_CLADE;
     const zoomPts = pts.filter(inZoom).sort((a, b) => (a.pathway === "C3" ? 0 : 1) - (b.pathway === "C3" ? 0 : 1));
     const zoomSegs = segs.filter(({ a, b }) => inZoom(a) && inZoom(b));
-    function branchesMark(list, key) {
+    // B's arrows: each C3->C4 origin from its last non-C4 ancestor to the mean of its internal C4 descendants, the
+    // origin's landscape shift (as C measures it) seen in this plane
+    const arrows = (E.origins ?? []).map((o) => {
+        const a = at(...o.from), b = at(...o.to);
+        return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, family: o.family, tips: o.n_c4_tips };
+    });
+    function branchesMark(list, key, opacity = 0.4) {
         const sc = scales[key], order = key === "pathway" ? E.pathways : E.clades;   // C3 / early clades underneath
         return (_index, s) => {
             const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -164,7 +184,7 @@ export function render(container, data, opts = {}) {
                 if (!parts.length) continue;
                 const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
                 for (const [attr, v] of [["d", parts.join("")], ["fill", "none"], ["stroke", sc.color(k)],
-                    ["stroke-width", "0.6"], ["stroke-opacity", "0.4"], ["stroke-linecap", "round"]]) {
+                    ["stroke-width", "0.6"], ["stroke-opacity", String(opacity)], ["stroke-linecap", "round"]]) {
                     path.setAttribute(attr, v);
                 }
                 g.append(path);
@@ -178,7 +198,9 @@ export function render(container, data, opts = {}) {
         const ext = (v) => { const lo = Math.min(...v), hi = Math.max(...v), pad = 0.03 * (hi - lo); return [lo - pad, hi + pad]; };
         return { x: ext(nodes.map((d) => d.x)), y: ext(nodes.map((d) => d.y)) };
     };
-    const TREE_EXT = extent(tnodes), ZOOM_EXT = extent(tnodes.filter(inZoom));
+    // B's extent holds the arrows too, so it is the same with them on or off
+    const TREE_EXT = extent(tnodes), ZOOM_EXT = extent([...tnodes.filter(inZoom),
+        ...arrows.flatMap((d) => [{ x: d.x1, y: d.y1 }, { x: d.x2, y: d.y2 }])]);
     function equalDomains(e, aw, ah, xLeft = 0.5) {
         const k = Math.min(aw / (e.x[1] - e.x[0]), ah / (e.y[1] - e.y[0]));
         const grow = ([lo, hi], px, left) => { const spare = px / k - (hi - lo); return [lo - left * spare, hi + (1 - left) * spare]; };
@@ -229,15 +251,15 @@ export function render(container, data, opts = {}) {
             ],
         });
         svg.style.display = "block";
-        // The rotated tree is a Γ (the seed plants across the top, the earlier lineages down the middle): the legend
-        // (set compact to fit) and the compass sit in the two empty lower corners.
-        compass(svg, width - b.marginRight - 10, height - b.marginBottom - 30);
+        // The rotated tree is an L (the earlier lineages up the middle, the seed plants across the bottom): the legend
+        // (set compact to fit) and the compass sit in the two empty upper corners.
+        compass(svg, width - b.marginRight - 10, b.marginTop + 30);
         const wrap = document.createElement("div");
         wrap.style.position = "relative";
         const leg = legend(scales.clade.majorVariants.map((k) => ({ key: k, color: scales.clade.color(k),
             label: scales.clade.name(k) })), "vertical");
         leg.dataset.chrome = "legend-panel";
-        Object.assign(leg.style, { position: "absolute", left: `${b.marginLeft + 4}px`, bottom: `${b.marginBottom + 4}px`,
+        Object.assign(leg.style, { position: "absolute", left: `${b.marginLeft + 4}px`, top: `${b.marginTop + 4}px`,
             padding: "3px 6px", background: backdrop(container, 0.85), borderRadius: "3px", fontSize: "11px",
             lineHeight: "1.2", gap: "1px 0" });
         wrap.append(svg, leg);
@@ -250,8 +272,12 @@ export function render(container, data, opts = {}) {
             y: ax({ label: AXES.y, domain: z.dom.y, grid: true, ticks: 3 }),
             marks: [
                 ...axisFrame(),
-                branchesMark(zoomSegs, "pathway"),
-                Plot.dot(zoomPts, { x: "x", y: "y", r: 1.5, fillOpacity: 0.6, fill: (d) => scales.pathway.color(d.pathway) }),
+                // with the origin arrows on, the nodes fade behind them
+                branchesMark(zoomSegs, "pathway", showOrigins ? 0.12 : 0.4),
+                Plot.dot(zoomPts, { x: "x", y: "y", r: 1.5, fillOpacity: showOrigins ? 0.18 : 0.6,
+                    fill: (d) => scales.pathway.color(d.pathway) }),
+                ...(showOrigins ? [Plot.arrow(arrows, { x1: "x1", y1: "y1", x2: "x2", y2: "y2", stroke: INK,
+                    strokeOpacity: 0.65, strokeWidth: 1.2, headLength: 6, title: (d) => `${d.family} origin (${d.tips} C4 tips)` })] : []),
                 Plot.text(["Angiosperms"], { frameAnchor: "top-left", dx: 6, dy: 0, fill: INK, stroke: bg,
                     strokeWidth: 3, fontSize: axisFont }),
             ],
@@ -267,9 +293,22 @@ export function render(container, data, opts = {}) {
         const treeH = height != null ? height - ZOOM_GAP - ZOOM_HEAD - z.height : panelHeight;
         const wrap = document.createElement("div");
         const tree = plotTree(width, treeH, marginTop);
-        const zoom = cell(LETTER.zoom, null, legend(scales.pathway.majorVariants.map((k) => ({ key: k,
+        // the switch redraws B alone (its size holds), so the knob's slide plays
+        const toggle = arrows.length ? switchControl("C3→C4 origins", showOrigins, () => {
+            showOrigins = !showOrigins;
+            toggle.set(showOrigins);
+            zoom.slot.replaceChildren(plotZoom(width, z));
+        }) : null;
+        const zoom = cell(LETTER.zoom, toggle?.el, legend(scales.pathway.majorVariants.map((k) => ({ key: k,
             color: scales.pathway.color(k), label: scales.pathway.name(k) }))));
         zoom.el.style.marginTop = `${ZOOM_GAP}px`;
+        // the switch's label starts level with B's y axis: the letter's box spans the gap (past the head's 2px left
+        // margin and its 12px column gap), or with no letter the switch is inset to it
+        if (toggle) {
+            const lead = base(width).marginLeft - 2;
+            if (LETTER.zoom) zoom.head.firstChild.style.width = `${lead - 12}px`;
+            else toggle.el.style.marginLeft = `${lead}px`;
+        }
         Object.assign(zoom.head.style, { height: `${ZOOM_HEAD - 2}px`, minHeight: "0", boxSizing: "border-box" });
         zoom.slot.append(plotZoom(width, z));
         wrap.append(tree, zoom.el);

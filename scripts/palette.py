@@ -56,15 +56,17 @@ ROLE = {
     "heldout": YELLOW,        # held-out data
     "baseline": GRAY["muted"],  # the MLM-only (lambda = 0) arm
     "null": GRAY["gray"],     # nulls and references: placebo, permuted, random, guides, the "other" clade
+    #   (one exception: a placebo of pure C3 branches beside a pathway view takes the C3 color, PATHWAY_COLORS["C3"],
+    #   as the matched C3 placebo in the Rubisco C3 -> C4 convergence panels)
     "available": GRAY["line"],  # the available candidate pool
     "theory": GRAY["ink"],    # the Kimura fixation curve
     "ligand": PURPLE,         # lattice ligand
     "allSubs": BROWN,         # all substitutions, synonymous included
-    "highlight": RED,         # known / called-out (known C4 sites, the C4 pathway)
+    "highlight": RED,         # known / called-out (the realized substitution in schematics; the C4 pathway, its origins)
 }
 
 # Clades sample the n=10 categorical set in tree order, root -> crown, skipping its blue and red, so no clade shares
-# the primary blue (nonsyn, observed) or the highlight red (known C4 sites) of the panels beside it. Pathways keep C4
+# the primary blue (nonsyn, observed) or the highlight red (the C4 pathway) of the panels beside it. Pathways keep C4
 # red.
 CLADE_COLORS = {
     "chlorophytes": "#7298b5",

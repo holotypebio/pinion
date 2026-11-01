@@ -129,6 +129,40 @@ def embedding_panel(emb, ids, parent, clade, pathway, per_cell, seed):
             "n_embedded": int(have.sum()), "n_sample": len(points), "n_tree": len(keep), "per_cell": per_cell}
 
 
+def origin_arrows(emb, cv, ids, parent, pathway, tip):
+    """Panel B's arrows: each C3->C4 origin (c4_convergence.json, in its order) from its last non-C4 ancestor to the
+    mean of its internal C4 descendants (c4_convergence.py's c4_subtree), in PC1 x PC2. The projection is linear, so
+    an arrow is the origin's landscape shift, as panel C measures it, seen in this plane."""
+    nodes = emb["nodes"]
+    idx = {nid: i for i, nid in enumerate(ids)}
+    children = [[] for _ in ids]
+    for i, p in enumerate(parent):
+        if p >= 0:
+            children[p].append(i)
+
+    def pc(i):
+        rec = nodes.get(ids[i]) or {}
+        return (rec["pc1"], rec["pc2"]) if "pc1" in rec else None
+
+    out = []
+    for o in cv["origins"]:
+        stack, desc = [idx[o["node_id"]]], []
+        while stack:
+            n = stack.pop()
+            if pathway[n] != "C4":
+                continue
+            if not tip[n]:
+                desc.append(n)
+            stack.extend(children[n])
+        to = [xy for xy in (pc(n) for n in desc) if xy]
+        start = pc(idx[o["parent_id"]])
+        if start and to:
+            end = np.mean(to, axis=0)
+            out.append({"family": o["family"], "n_c4_tips": o["n_c4_tips"], "n_desc": len(to),
+                        "from": [r(start[0], 2), r(start[1], 2)], "to": [r(end[0], 2), r(end[1], 2)]})
+    return out
+
+
 def default_case(cases, label):
     """Index of the case panel C opens on (the cases themselves stay prespecified, in effect_shifts.py's order)."""
     if label is None:
@@ -153,7 +187,7 @@ def build(args):
     cv = json.loads(pathlib.Path(args.convergence).read_text())
     with open(args.auspice) as fh:
         auspice = json.load(fh)
-    ids, parent, clade, pathway, _tip = walk(auspice)
+    ids, parent, clade, pathway, tip = walk(auspice)
 
     data = {
         "dataset": args.dataset, "label": args.label,
@@ -162,7 +196,8 @@ def build(args):
             + color_rows(["other"], CLADE_COLORS, CLADE_NAMES, start=len(CLADES)),
             "pathway": color_rows(PATHWAYS, PATHWAY_COLORS),
         },
-        "embedding": embedding_panel(emb, ids, parent, clade, pathway, args.per_cell, args.seed),
+        "embedding": embedding_panel(emb, ids, parent, clade, pathway, args.per_cell, args.seed)
+        | {"origins": origin_arrows(emb, cv, ids, parent, pathway, tip)},
         "convergence": {k: cv[k] for k in ("summary", "placebo_alignment", "families")}
         | {"sites": site_rms(cv["sites"]),
            "origins": [{k: o[k] for k in ("family", "alignment", "n_c4_tips")} for o in cv["origins"]],
