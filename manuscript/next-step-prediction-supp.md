@@ -20,7 +20,7 @@ Fitness combines fold stability and ligand binding as $f = \mathrm{EQ} \times (-
 We evolve these proteins at the DNA level under origin–fixation dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears [@mccandlish2014modeling].
 At each step, we evaluate the fitness effects of all single-nucleotide mutations and sample the next substitution in proportion to its mutation rate and Kimura fixation probability [@kimura1962probability], which depends on its fitness effect and the effective population size. 
 Synonymous mutations are neutral and mutations introducing stop codons are lethal.
-We generate distinct fitness landscapes for 1,000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
+We generate distinct fitness landscapes for 1000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
 We vary mutation spectra and effective population sizes among ligands and generate both independent evolutionary trajectories and branching phylogenies on each landscape.
 
 ## Objective and generalization
@@ -237,16 +237,16 @@ Evolutionary dynamics
   - Start sequences. Random sense codons, redrawn until fitness exceeds 0. Each trajectory and each tree root has its own start.
 
 Trajectories and phylogenies
-  - Independent trajectories. 1,000 per ligand, 100 substitutions each.
+  - Independent trajectories. 1000 per ligand, 100 substitutions each.
   - Phylogenies. One tree per ligand, grown for 100 steps by Yule-with-sampling on these dynamics. At each step a lineage becomes a sampled tip with probability 0.05; otherwise it leaves two daughters with probability 0.8, or else one, each with its own sampled substitution. Active lineages are capped at 70, with the excess retired as tips.
-  - Every branch carries exactly one substitution. Trees average about 5,000 tips and 11,000 nodes.
+  - Every branch carries exactly one substitution. Trees average about 5000 tips and 11,000 nodes.
 
 
 ## Bespoke transformer architecture
 
 Notes:
   - Encoder-only transformer over the 18-residue protein. The vocabulary is the 20 amino acids plus a mask token, with learned positional embeddings. The output is a distribution over the 20 amino acids at each position.
-  - 6 layers, width 256, 4 attention heads, feed-forward width 1,024; pre-layer-norm, GELU activations, no dropout. 4.9M parameters.
+  - 6 layers, width 256, 4 attention heads, feed-forward width 1024; pre-layer-norm, GELU activations, no dropout. 4.9M parameters.
   - The model never sees the ligand.
   - Readout from the unmasked parent sequence gives wildtype-marginal log-odds $\ell$, and $\gamma = \kappa \ell$ with one global, learned $\kappa$. 
   - The mutation head is a separate small nucleotide transformer (2 layers, width 128, 4 heads, about 0.6M parameters). It reads the 54-nt parent and averages over positions to give 12 logits for the directed nucleotide changes, with $\mu = \exp(u - \mathrm{mean}(u))$. The 4.9M parameter count doesn't include it.
@@ -255,9 +255,9 @@ Notes:
 
 Notes:
   - Two stages with (1) an MLM base trained from scratch ($\lambda = 0$) for one epoch and then (2) a fine-tune from the base, with a new mutation head and $\kappa$, under $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$ with ($\lambda = 0.4$), for another epoch.
-  - Data consists of 10.2M training DNA substitutions from 950 training ligands (hoist this to Results); one epoch is 5,003 steps at batch size 2,048. MLM sequences are the training parents themselves, thinned within each ligand at 94% identity to give 2.07M amino acid sequences.
+  - Data consists of 10.2M training DNA substitutions from 950 training ligands (hoist this to Results); one epoch is 5003 steps at batch size 2048. MLM sequences are the training parents themselves, thinned within each ligand at 94% identity to give 2.07M amino acid sequences.
   - Masking of 15% of positions, at least one per sequence, with the BERT 80/10/10 rule: 80% become the mask token, 10% a random amino acid, 10% stay unchanged.
   - Optimizer is AdamW at a constant learning rate of $2.8 \times 10^{-3}$ ($10^{-3} \times \sqrt{\mathrm{batch}/256}$), no warmup, weight decay $10^{-4}$, gradients clipped at norm 1. $\kappa$ has its own learning rate, $3 \times 10^{-4}$, with no weight decay. Full fp32 precision.
   - Replicates and selection. Three seeds per setting (each fine-tune shares its base's seed); the final checkpoint is reported.
-  - Scaling sweep. Sizes: 0.85M (width 128, 4 layers), 4.9M and 26M (width 512, 8 layers). Learning rate per size from a pilot, up to three epochs. The checkpoint with the best validation information gain is reported, from checkpoints saved every 1,000 steps.
+  - Scaling sweep. Sizes: 0.85M (width 128, 4 layers), 4.9M and 26M (width 512, 8 layers). Learning rate per size from a pilot, up to three epochs. The checkpoint with the best validation information gain is reported, from checkpoints saved every 1000 steps.
   - Compute. One A100 40 GB per run, about 21 minutes per one-epoch run.

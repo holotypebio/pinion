@@ -97,34 +97,42 @@ where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure s
 
 # Results
 
+## Recovering known fitness landscapes in lattice proteins
+
+We first test Mute on synthetic lattice proteins, where both the fitness landscape and the evolutionary history are known exactly ([@fig:lattice]).
+We simulate DNA-level evolution with selection for ligand binding and evolve lattice proteins against 950 different ligands to construct a corpus of 10.2 million training substitutions.
+We train a small 4.9M parameter transformer model and evaluate on increasingly distant held-out data comprising unseen clades, independent trajectories and new ligands ([@fig:evaluation]).
+Masked language modeling alone is sensitive to how the training corpus is thinned ([@fig:thinning]).
+Co-training raises nonsynonymous information gain on held-out clades from 1.0 nats for the best-thinned masked model to 1.8, and raises held-out trajectories from 0.7 to 1.1 ([@fig:interaction]).
+Performance scales with the log of the size of the substitutions corpus ([@fig:scaling]) and we recover adaptive dynamics with initial substitutions climbing in fitness and later substitutions circling fitness peaks ([@fig:climb]).
+
 ## Purifying selection in ribosomal protein S9
 
-We apply Mute to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
-We use a co-train objective where $L_\mathrm{MLM}$ is the standard masked language modeling objective applied to an amino-acid sequence corpus and $L_\mathrm{subst}$ follows realized substitutions of particular proteins as derived from ancestral state reconstruction on large phylogenies (see Methods).
+We next apply Mute to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
+We use a co-train objective where $L_\mathrm{MLM}$ uses an amino-acid sequence corpus and $L_\mathrm{subst}$ follows substitutions derived from ancestral state reconstruction on large phylogenies (see [Methods](#ribosomal-protein-s9-phylogenies)).
 
-We first apply this model to ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
+We first examine ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
 We reconstruct large phylogenies from 5 bacterial phyla, comprising 53,594 taxa and 159,620 training substitutions.
-On a broad ESMC rehearsal corpus, we observe that an MLM-only objective with $\lambda = 0$ results in static behavior matched to ESMC base, while including S9 substitutions improves performance on held-out clades assessed as information gain of nonsynonymous substitutions over equal probability ([@fig:s9-sweep]A).
-With a narrow MLM corpus constructed from just S9 sequences, we observe improved performance of co-train with $\lambda = 0.5$ relative to either pure-MLM or pure-substitution objectives ([@fig:s9-sweep]B).
-Nonsynonymous information gain peaks for held-out clades at 1 epoch of training (dashed line at 10k steps).
-After 1 epoch of training, memorization of the training data starts to degrade generalization.
-In comparing co-train with $\lambda =0.5$ between corpus types, we observe improved performance on the narrow S9-specific corpus ([@fig:s9-sweep]C).
-We treat this $\lambda = 0.5$, one epoch, narrow corpus model as as primary model in subsequent analyses and highlight it in [@fig:s9-sweep] with a blue dot. 
+On a broad ESMC rehearsal corpus, we observe that an MLM-only objective with $\lambda = 0$ results in static behavior matched to ESMC base, while including S9 substitutions improves nonsynonymous information gain on held-out clades ([@fig:s9-sweep]A).
+With a narrow MLM corpus constructed from just S9 sequences, we observe improved performance of co-training with $\lambda = 0.5$ relative to either pure-MLM or pure-substitution objectives ([@fig:s9-sweep]B).
+Nonsynonymous information gain peaks for held-out clades at 1 epoch of training (dashed line at 10k steps), after which time memorization of the training data degrades generalization.
+Comparing co-training with $\lambda =0.5$ between corpus types, we observe improved performance on the narrow S9-specific corpus ([@fig:s9-sweep]C).
+We treat this $\lambda = 0.5$, one epoch, narrow corpus model as as our primary model in subsequent analyses and highlight it in [@fig:s9-sweep] with a blue dot. 
 
-:::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep}
+:::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep metrics="train_nonsyn_ig,test_nonsyn_ig"}
 **S9 recipe sweep over co-train weight and MLM rehearsal corpus.**
-Each row varies one lever of the co-training recipe and within each row the four columns track training and held-out nonsynonymous information gain (nats) and training and held-out median distribution of fitness effects $\gamma$.
-Each panel shows summary statistic versus training step, where 20,000 steps is equal to 2.0 epochs, and the dashed vertical line at 10,000 steps indicates 1.0 epoch.
-The top row sweeps the co-train mixing weight $\lambda$ over 0, 0.5, 1 with the broad ESMC-Atlas rehearsal corpus (A).
-The middle row sweeps the same $\lambda$ with the narrow S9-specific MLM corpus (B).
-The bottom row compares the two rehearsal corpora directly at $\lambda = 0.5$ (C), broad in purple and narrow in blue.
+Each column varies one lever of the co-training recipe, and the rows track nonsynonymous information gain (nats) on training substitutions (top) and on held-out clades (bottom) versus training step, where 20,000 steps is equal to 2.0 epochs and the dashed vertical line at 10,000 steps indicates 1.0 epoch.
+(A) The co-train mixing weight $\lambda$ swept over 0, 0.5 and 1 with the broad ESMC-Atlas rehearsal corpus.
+(B) The same $\lambda$ sweep with the narrow S9-specific MLM corpus.
+(C) The two rehearsal corpora compared directly at $\lambda = 0.5$, broad in purple and narrow in blue.
+The dot marks the primary model, the narrow corpus at $\lambda = 0.5$ after one epoch.
 :::
 
-We find co-training on narrow S9 MLM corpus along with realized S9 substitutions produces a capable model of S9 evolution.
+We find co-training on a narrow S9 MLM corpus along with realized S9 substitutions produces a capable model of S9 evolution.
 We observe mean information gain for nonsynonymous substitutions of 1.53 ([@fig:s9-fitness-effects]A) and we find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
-We observe that the fitness effect of random mutations is by-and-large highly negative with a median scaled selective coefficient $\gamma$ of –7.96, but with a tail of nearly neutral mutations available ([@fig:s9-fitness-effects]C).
-It's primarily these nearly neutral mutations that become fixed substitutions, where we observe median $\gamma$ of –0.07.
-This fits our understanding of S9 as a conserved protein under strong purifying selection, where evolution occurs along high fitness ridge and there is no systematic increase or decline of fitness over the phylogeny.
+We observe that the fitness effects of random mutations are usually highly negative with a median scaled selective coefficient $\gamma$ of –7.96, but with a tail of nearly neutral mutations available ([@fig:s9-fitness-effects]C).
+It's primarily these nearly neutral mutations that fix as substitutions, where we observe median $\gamma$ of –0.07.
+This fits our understanding of S9 as a conserved protein under strong purifying selection, where evolution occurs along a high fitness ridge and there is no systematic increase or decline of fitness over the phylogeny.
 If we plot the ratio of fixed substitutions to available mutations we see a close correspondence to the Kimura expectation $\phi$ with an exponential decay in fixation probability of deleterious mutations and a linear improvement in fixation probability of advantageous mutations ([@fig:s9-fitness-effects]D). 
 
 :::figure{#fig:s9-fitness-effects component=fitness-effects dataset=s9}
@@ -137,14 +145,13 @@ If we plot the ratio of fixed substitutions to available mutations we see a clos
 
 ## Context-dependent adaptive evolution in Rubisco
 
-We repeat the analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
-We again test the trained model against held-out clades across the Rubisco phylogeny.
-The co-trained model recovers 2.40 nats of nonsynonymous information gain ([@fig:rubisco-fitness-effects]A) and nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
-Again for Rubisco we observe most available mutations to be deleterious with a median $\gamma$ of –5.43 ([@fig:rubisco-fitness-effects]C).
+We repeat the primary Mute analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
+Tested against held-out clades across the Rubisco phylogeny, we find that the co-trained model recovers 2.40 nats of nonsynonymous information gain ([@fig:rubisco-fitness-effects]A) and nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
+We observe most available mutations to be deleterious with a median $\gamma$ of –5.43 ([@fig:rubisco-fitness-effects]C).
 However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma > 10$.
 
-Because synonymous mutations are defined to have $\gamma = 0$ and $\phi = 1$, the model predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
-That is, for mutations at a given $\gamma$, the model predicts a dN/dS of $\phi(\gamma)$.
+Because synonymous mutations are defined to have $\gamma = 0$ and $\phi = 1$, Mute predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
+Thus, for mutations at a given $\gamma$, the model predicts a dN/dS ratio of $\phi(\gamma)$.
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
 We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
 
@@ -164,12 +171,12 @@ Gene-wide dN/dS then follows by averaging $\phi$ over the distribution of fitnes
 With $\mathcal{N}(x)$ as the set of nonsynonymous single-nucleotide mutations available from parent $x$,
 $$\omega(x) = \frac{\sum_{m \in \mathcal{N}(x)} \mu(m)\,\phi(\gamma(m))}{\sum_{m \in \mathcal{N}(x)} \mu(m)}.$$
 This explains how fixed substitutions can have a positive median $\gamma$ while dN/dS remains low.
-Only 2.0% of nonsynonymous mutations have $\gamma > 0$, but because $\phi$ is large for these mutations, this 2.0% accounts for 67% of realized nonsynonymous substitutions.
-The model predicts a gene-wide dN/dS of 0.129, against an empirical 0.130.
+Only 2.0% of available nonsynonymous mutations have $\gamma > 0$, but because $\phi$ is large for these mutations, this 2.0% accounts for 67% of realized nonsynonymous substitutions.
+The model predicts a gene-wide dN/dS of 0.129 against an empirical dN/dS of 0.130.
 
 This agreement extends across the tree.
 We cut the phylogeny into 886 disjoint tiles of adjacent branches, each with at least 200 synonymous substitutions, and compare each tile's empirical dN/dS to the model's expectation from $\omega(x)$ at its parent nodes ([@fig:rubisco-dnds]A).
-We find that empirical and model dN/dS are closely correlated across tiles (Spearman $\rho = 0.81$, 95% CI $[0.76, 0.84]$ from bootstrapping plant families).
+We find that empirical and model dN/dS closely correlate across tiles (Spearman $\rho$ = 0.81 with 95% CI 0.76–0.84 from bootstrapping plant families).
 Pooled within major clades, empirical dN/dS is 0.050 in chlorophytes (model 0.061) and 0.197 in angiosperms (model 0.188).
 
 :::figure{#fig:rubisco-dnds component=fitness-effects dataset=rubisco panels=dnds letters=true xmin=-10 xmax=20}
@@ -184,12 +191,14 @@ A _Model_ toggle switches both panels between the context-dependent full model (
 Adaptive substitution also varies across the tree ([@fig:rubisco-dnds]B).
 Algal clades show less adaptive evolution, with median $\gamma$ of –1.94 and 22% of substitutions adaptive ($\gamma > 1$) in chlorophytes and –0.34 and 43% in streptophyte algae.
 Every land-plant clade has a positive median $\gamma$ (1.95 to 5.60) and a majority of adaptive substitutions (54% to 71%), while dN/dS remains well below 1 throughout (0.067 to 0.201).
+Angiosperms show the largest degree of positive selection with median $\gamma$ of 5.60 and 71% of substitutions adaptive.
 Within each land-plant clade, the number of realized substitutions in $\gamma > 1$ classes is close to the model's expectation (observed/expected 0.81 to 1.08), but it is lower in chlorophytes (0.56) and streptophyte algae (0.60).
-This adaptive signal depends on genetic background: under the context-free model, median $\gamma$ falls to between –2.64 and 0.23 and the adaptive share to between 18% and 38%.
+This adaptive signal depends on genetic background.
+If we compare to a context-free model, median $\gamma$ falls to between –2.64 and 0.23 and the adaptive share to between 18% and 38%.
 
 Accounting for genetic background increases nonsynonymous information gain by 0.68 nats compared to a context-free model with fixed per-site preferences.
-The context-free model also fails to capture variation in dN/dS across the tree (Spearman $\rho = -0.04$).
-Thus, context matters and we see individual substitutions reshape fitness effects at other sites, using A228S as one example ([@fig:rubisco-context-proximity]A).
+The context-free model also fails to capture variation in dN/dS across the tree (Spearman $\rho$ = –0.04).
+This indicates that context matters and we see individual substitutions reshape fitness effects at other sites, with A228S as one example ([@fig:rubisco-context-proximity]A).
 Across 13,269 confidently reconstructed single-substitution branches, sites within 5 Å of the substitution in the spinach Rubisco structure carry 46% of the shift in fitness effects, compared with 4% when substitutions are permuted across branches ([@fig:rubisco-context-proximity]B).
 Much of this comes from immediate sequence neighbors, but non-local structural contacts still carry 11% of the shift, compared with 2% under permutation.
 
@@ -199,7 +208,6 @@ Much of this comes from immediate sequence neighbors, but non-local structural c
 Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
 A selector steps through six prespecified cases.
 (B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
-Sites within 5 Å carry 46% of a substitution's shift (permuted: 4%).
 :::
 
 Over many substitutions these local shifts accumulate, so the fitness landscape itself changes along each lineage.
@@ -210,22 +218,28 @@ The first two principal components capture 39% of the variance in fitness effect
 
 :::figure{#fig:rubisco-context-pca component=context-dependence dataset=rubisco panels=embedding letters=true}
 **Shifts in the Rubisco fitness landscape across the tree and at C3→C4 transitions.**
-(A) Fitness landscapes across the tree: the first two principal components of each node's within-site-centered selective-effect profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_{i}})$ over 475 confident sites $\times$ 20 amino acids, for a clade- and pathway-balanced sample of nodes.
-PC1 runs vertically and both axes share one scale, so each axis's spread reflects its component's variance.
-Branches join each node to its nearest drawn ancestor in the phylogeny.
-Points and branches are colored by clade or by photosynthetic pathway; in the pathway view, the C3→C4 transitions show as changes in branch color.
-(B) Convergence of C3→C4 landscapes.
-For each of 36 independent origins in 10 families, the cosine between its landscape shift (from the last non-C4 ancestor to its internal C4 nodes, over all sites) and the mean shift of origins in the other families; grey bands show matched pure-C3 placebo branches (light, 5–95%; dark, 25–75%).
+(A) Fitness landscapes across the tree embedded by PCA.
+Each node's within-site-centered selective-effect profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_{i}})$ over 475 confident sites $\times$ 20 amino acids, is projected onto its first two principal components, for a clade- and pathway-balanced sample of nodes colored by clade.
+The plane of the two components is rotated 135° so the tree fits the panel, which leaves distances unchanged. 
+Both axes share one scale, and the compass shows the PC1 and PC2 directions with the variance each captures.
+Branches embed phylogenetic relationships within the plot.
+(B) Fitness landscapes for angiosperms alone.
+The PCA plot shows the same rotated plane colored by photosynthetic pathway, so C3→C4 transitions show as changes in branch color.
+A toggle draws each of the 36 C3→C4 origins as an arrow from its last non-C4 ancestor to the mean of its internal C4 descendants.
+(C) Convergence of C3→C4 landscapes.
+Points represent 36 independent origins in 10 families, and mark the cosine between each origin's landscape shift (from the last non-C4 ancestor to its internal C4 nodes, over all sites) and the mean shift of origins in other families.
+Light blue bands show matched pure-C3 placebo branches (light, 5–95%; dark, 25–75%).
 The top row gives the mean over origins against the placebo sets.
-(C) Sites with the largest mean landscape shift across C4 origins: the RMS over amino acids of $\Delta\tilde\gamma$ averaged across origins, weighting each family equally, with ticks at the 95th percentile of matched placebo branches.
-The known C4 substitutions A281S and A328S are in red.
+(D) Sites with the largest mean landscape shift across C4 origins.
+Points show the RMS over amino acids of $\Delta\tilde\gamma$ averaged across origins, weighting each family equally.
+Light blue bands run from 0 to the 95th percentile of the same statistic for matched placebo branches.
 :::
 
-A clear pattern in these shifts is convergence after transitions from C3 to C4 photosynthesis.
-Across 36 independent C4 origins in 10 families, the landscape shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI [0.35, 0.70]) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-pca]B).
+A clear pattern in these shifts is convergence after transitions from C3 to C4 photosynthesis ([@fig:rubisco-context-pca]B).
+Across 36 independent C4 origins in 10 families, the landscape shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI 0.35–0.70) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-pca]C).
 We observe positive cosine alignment for 34 of 36 origins.
 Convergence holds at sites that kept their ancestral residue (mean cosine similarity 0.54), so it does not simply reflect shared substitutions.
-The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S, which arose in 29 and 21 of the 36 origins ([@fig:rubisco-context-pca]C).
+The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S, which arose in 29 and 21 of the 36 origins respectively ([@fig:rubisco-context-pca]D).
 Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma$ per amino acid in a consistent direction, compared with 0.5 for the 95th percentile of placebo branches.
 
 ## Performance comparison to other methods
@@ -314,7 +328,7 @@ We downloaded all NCBI RefSeq [@oleary2016refseq] genome assemblies from five ba
 The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk] version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.
 In total 450,770 assemblies had at least one bac120 marker.
 We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to the median single-copy length was kept.
-This yielded 2,475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781 for Pseudomonadota.
+This yielded 2475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781 for Pseudomonadota.
 Sequences were translated (genetic code 11), and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`, run single-threaded since multi-threaded runs are non-deterministic.
@@ -327,7 +341,7 @@ Note that branch lengths are those of the protein tree, not nucleotide substitut
 
 The rbcL dataset follows the S9 procedure above, with the following differences. 
 Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) and the annotated rbcL CDS was extracted from each record (326,483 candidates).
-We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1,902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
+We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
 
 Codon alignment (FAMSA version 2.4.1) was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
 The tree was inferred from the 492-codon alignment rather than from proteins, as rbcL is much less divergent than S9.
@@ -344,7 +358,7 @@ For both proteins above, we capped each internal node at four leaf children (int
 The S9 trees were further processed in two steps.
 First, subtrees of at most 20 tips were pruned when their stem branch had a divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
 Second, since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species representatives by genome accession (at least 10 basal tips).
-In total, the final S9 trees contain 53,594 tips (1,112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
+In total, the final S9 trees contain 53,594 tips (1112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
 
 ## Substitutions
 
@@ -365,7 +379,7 @@ Held-out clades (shared by both data types)
 Lattice-only levels
   - Held-out trajectories are independent walks from the test shard.
   - Held-out ligands are the 50 landscapes never trained on.
-  - Training mix. Each ligand's training corpus is its tree's branches plus 2,000 transitions sampled from its training trajectories. 
+  - Training mix. Each ligand's training corpus is its tree's branches plus 2000 transitions sampled from its training trajectories. 
 
 Validation for checkpoint selection
   - Lattice. A separate validation set comes from the training region: seeded sub-clades of at least 20 nodes covering about 10%, plus 10% of trajectories held out whole.
@@ -376,7 +390,7 @@ Validation for checkpoint selection
 Architecture notes:
   - ESM C 600M [@candido2026language], fully fine-tuned from its pretrained weights, with no conditioning input.
   - Readout as for the lattice model: wildtype-marginal log-odds $\ell$ from the unmasked parent, and $\gamma = \kappa \ell$ with one learned $\kappa$ per protein (the five S9 phyla share one $\kappa$).
-  - The same mutation head as the lattice model (2 layers, width 128, 4 heads), reading the parent's full coding sequence (about 435 nt for S9 and 1,430 nt for rbcL) and averaging over positions to give 12 logits.
+  - The same mutation head as the lattice model (2 layers, width 128, 4 heads), reading the parent's full coding sequence (about 435 nt for S9 and 1430 nt for rbcL) and averaging over positions to give 12 logits.
   - Candidates are all single-nucleotide changes of the parent coding sequence; synonymous changes have $\gamma = 0$ and nonsense changes are excluded.
 
 ## Model training
