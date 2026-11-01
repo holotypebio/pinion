@@ -307,18 +307,21 @@ Discussion points:
 5. Brief conclusion: models trained on the evolutionary record at scale, and conditioned on environment, become instruments both for forecasting evolution and for understanding it
 
 Here, we present an approach to training protein language models on substitutions occurring over evolutionary time.
-We implement it in Mute, a neural, context-dependent mutation–selection model that explicitly incorporates Kimura fixation probabilities.
-This work builds on mutation–selection models of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating], which combine mutation rates with Kimura fixation probabilities but fit site-specific fitness independently for each alignment, and on extensions that couple sites through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
-In our approach, a single network learns the fitness effect of every possible mutation in every genetic background.
-This network is a function that maps sequence to landscape and generalizes to backgrounds never seen in training such as held-out clades, rather than parameters tied to one alignment.
-Other recent transformer models of substitution, DASM [@matsen2026separating] and antiGen [@specht2026forecasting], similarly learn from reconstructed evolutionary histories.
+Mute is a mutation–selection model of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating] in which a protein language model supplies the selective effects.
+Like these models, it weights each mutation by its rate and its Kimura fixation probability, and so assumes weak mutation, in which each substitution fixes before the next arises.
+This assumption may fail in large, rapidly adapting populations where beneficial mutations compete.
+Classical mutation–selection models give each site a fixed amino acid fitness profile that is shared across the whole tree and fit separately for each alignment, and their extensions couple sites only through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
+Mute instead learns a function that maps sequence to fitness landscape, so a single network scores every possible mutation in any genetic background, including backgrounds never seen in training, such as held-out clades.
+DASM [@matsen2026separating] and antiGen [@specht2026forecasting] also learn from reconstructed evolutionary histories, of antibodies and viruses respectively, but Mute differs in expressing selection in population genetic units through the fixation probability and in co-training with masked language modeling.
+<!--In Rubisco, a context-free baseline with Mute's mutation spectrum and fixation law but one fitness profile per site, as in classical mutation–selection models, loses 0.68 nats of nonsynonymous information gain relative to the full model.-->
 
-Our substitution objective $L_\mathrm{subst}$ gives a complementary signal to train protein language models in addition to the standard masked language modeling objective $L_\mathrm{MLM}$.
-Interpreting MLM predictions as fitness assumes that observed sequences are samples from the equilibrium distribution on a fixed fitness landscape (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling) and [@weinstein2022nonidentifiability]).
+Next-substitution prediction gives protein language models a training signal that complements masked language modeling, and co-training outperformed either objective alone in both lattice proteins and S9 ([@fig:lambda; @fig:s9-sweep]).
+Interpreting masked language model scores as fitness assumes that sequences are sampled from the stationary distribution on a fixed fitness landscape (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling) and [@weinstein2022nonidentifiability]).
 By conditioning on each parent sequence, the substitution objective doesn't require stationarity and permits training on sequences actively climbing in fitness ([@fig:climb]).
 Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:thinning; @fig:interaction]).
-However, substitution training requires accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
-More broadly, we imagine that protein and genome foundation models could benefit from adding substitution training alongside their standard language modeling objectives.
+However, substitution training depends on accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
+Phylogenies can be built from existing collections of coding sequences, so substitution training draws additional signal from data already in hand.
+We expect that protein and genome foundation models could benefit from adding it alongside their standard language modeling objectives.
 
 # Methods
 
