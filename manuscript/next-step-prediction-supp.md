@@ -1,6 +1,6 @@
 # Supporting Results
 
-## Lattice protein corpus generation
+## Lattice protein corpus and data splits
 
 We use lattice proteins [@lau1989lattice] to test whether models can recover fitness effects and predict evolutionary substitutions in a system with known fitness landscapes and evolutionary histories.
 Each protein consists of 18 amino acids encoded by a 54-nucleotide DNA sequence and folds as a self-avoiding walk on a two-dimensional square lattice ([@fig:lattice]).
@@ -23,11 +23,7 @@ Synonymous mutations are neutral and mutations introducing stop codons are letha
 We generate distinct fitness landscapes for 1000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
 We vary mutation spectra and effective population sizes among ligands and generate both independent evolutionary trajectories and branching phylogenies on each landscape.
 
-## Objective and generalization
-
-<!--Our overall goal is to predict substitutions along evolutionary trajectories.
-We evaluate models by predicting the next substitution, where each model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence.
-We score the substitution that actually occurred, $m^*$, using information gain over a uniform baseline and top-10% recall, the fraction of observed substitutions in the model's top 10% of candidates.-->
+We evaluate models by predicting the next substitution, scoring information gain relative to a uniform baseline and top-10% recall as the fraction of realized substitutions in the model's top 10% of candidates.
 Because lattice protein fitness is exactly computable, we also measure the Spearman correlation between the model's fitness ranking and the true fitness ranking of nonsynonymous mutations.
 We evaluate each metric on the training sequences themselves, unseen clades from the training trees, independent trajectories on training landscapes and entirely new ligands, a progression of increasing distribution shift ([@fig:evaluation]).
 
@@ -36,17 +32,16 @@ We evaluate each metric on the training sequences themselves, unseen clades from
 Within a training landscape (defined by one ligand), *train* is the parent sequences and substitutions the model saw, *held-out clade* is unseen branches of the same phylogenetic tree, *held-out trajectory* is independent evolutionary walks on the same landscape, and *held-out ligand* uses branches and trajectories for an entirely new landscape.
 :::
 
-## Population genetics and masked language modeling
+## Sequence frequencies at equilibrium
 
-Traditional approaches in protein language models apply _masked language modeling_ (MLM) to predict masked amino acid residues given surrounding sequence context [@meier2021language].
-Models trained with this objective predict mutational effects measured by deep mutational scanning, with  Spearman rank correlations of approximately 0.4 in the ProteinGym benchmark [@notin2023proteingym].
-Here, we describe the population genetic basis for this objective and demonstrate this approach on synthetic lattice protein data.
+Protein language models are commonly trained by masked language modeling (MLM), predicting masked amino acid residues from the surrounding sequence [@meier2021language].
+Models trained with this objective predict mutational effects measured by deep mutational scanning, with Spearman rank correlations of approximately 0.4 in the ProteinGym benchmark [@notin2023proteingym].
+Here, we describe the population genetic basis for this objective, which holds for sequences sampled at equilibrium on a fixed fitness landscape, and test it on synthetic lattice proteins.
 
 We consider a haploid population evolving on a constant fitness landscape in the weak mutation regime, where substitutions occur one at a time.
 The success of each mutation depends on its selective effect $s$ scaled by effective population size $N_e$ to yield $\gamma = 2 N_e s$.
-This gives
-$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))},$$
-where $\phi$ is Kimura fixation relative to the neutral rate [@kimura1962probability] and $P(m)$ is the relative probability of mutation $m$ being the next mutation to fix.
+This gives the Kimura fixation probability relative to the neutral rate [@kimura1962probability],
+$$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}}.$$
 To isolate selection, we assume a reversible mutation process with a uniform reference distribution over amino acid sequences.
 
 At stationarity, the probability of finding the population fixed for sequence $a$ at a randomly sampled time is
@@ -55,8 +50,8 @@ where $f(a)$ is its fitness, $N_e$ is the haploid effective population size and 
 For large populations, $N_e^\star \approx N_e$ and we write $N_e$ in the following.
 This is a statistical energy function with inverse temperature $2 N_e$, where large populations concentrate on fitness peaks and small populations are more dispersed by drift.
 
-At a site $i$, we compare variant $v$ with reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus i}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
-Detailed balance of the fixation chain, $P_{r \rightarrow v}(s) \,/\, P_{v \rightarrow r}(-s) = e^{2 N_e s}$, gives the equilibrium log-odds
+At a site $i$, we compare variant $v$ and reference $r$ with fitness difference $s = f_v - f_r$ while holding the remaining sequence $a_{\setminus i}$ fixed ([@fig:mlm_logodds_selection_coefficient]).
+Detailed balance of the fixation chain, with $\phi(\gamma)/\phi(-\gamma) = e^{\gamma}$, gives the equilibrium log-odds
 $$\log \frac{\pi(v \mid a_{\setminus i})}{\pi(r \mid a_{\setminus i})} = 2 N_e\,(f_v - f_r) = \gamma.$$
 Thus equilibrium log-odds measures the scaled selection coefficient [@halpern1998evolutionary].
 Because the comparison holds the rest of the sequence fixed, it includes the effects of epistasis.
@@ -66,50 +61,63 @@ Because the comparison holds the rest of the sequence fixed, it includes the eff
 For a fixed sequence background, log-frequency odds gives the scaled selection coefficient.
 :::
 
-A masked language model of protein sequences [@meier2021language] learns these same site-conditional frequencies ([@fig:plm_site_conditional_frequencies]).
-Evolved sequences are draws from $\pi$, so a masked model $p_\theta(a_i \mid a_{\setminus i})$ estimates the frequency of each residue given its background, and its log-odds
-$$\ell(m) = \log p_\theta(v \mid a_{\setminus i}) - \log p_\theta(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
+## Masked language modeling
+
+The stationary relationship described above motivates masked language modeling as a training objective [@meier2021language].
+We mask residue positions $M$ in a protein sequence $a$ and train a model with parameters $\theta$ to reconstruct them from a corrupted input $\tilde a$.
+The masked cross-entropy loss is
+$$L_\mathrm{MLM} = -\frac{1}{|M|}\sum_{i \in M} \log p_{\theta,i}(a_i \mid \tilde a),$$
+averaged over sequences and choices of $M$.
+With the residue at site $i$ masked, the model gives the probability $p_{\theta,i}(v \mid a_{\setminus i})$ of each amino acid $v$ at that site given the rest of the sequence ([@fig:plm_site_conditional_frequencies]).
+Because evolved sequences are draws from $\pi$, this estimates $\pi(v \mid a_{\setminus i})$ and the masked log-odds
+$$\ell_\mathrm{mask}(m) = \log p_{\theta,i}(v \mid a_{\setminus i}) - \log p_{\theta,i}(r \mid a_{\setminus i}) \;\propto\; \gamma(m)$$
 is proportional to the scaled selection coefficient of the residue change that $m$ induces.
 The standard MLM / pLM log-odds _is_ a selection coefficient.
-A perfectly calibrated model would read out $\gamma$ directly, however, MLM doesn't guarantee calibration [@guo2017calibration] and in practice $\ell$ sits on the classifier's own logit scale and needs to be rescaled.
+A perfectly calibrated model would give $\ell_\mathrm{mask} = \gamma$ exactly.
+In practice, neural classifiers are often miscalibrated [@guo2017calibration], so $\ell_\mathrm{mask}$ tracks $\gamma$ only up to an unknown overall scale.
 
 :::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
-A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell$.
+A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell_\mathrm{mask}$.
 :::
 
+Masked log-odds require a separate forward pass for each site.
+We score every candidate from a single forward pass over the unmasked sequence, using the wildtype-marginal log-odds of the main text,
+$$\ell(m) = \log p_{\theta,i}(v \mid a) - \log p_{\theta,i}(r \mid a),$$
+which performs nearly as well on deep mutational scanning [@meier2021language].
+We use this readout for every model here, including pure masked language modeling.
+
+## Converting log-odds to substitution probability
+
 We convert model log-odds into fixation probabilities and normalize across candidate mutations ([@fig:kappa_calibration_kimura_readout]).
-We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates $\gamma(m) = \kappa\,\ell(m)$.
+We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates $\gamma(m) = \kappa \, \ell(m)$.
 Each candidate is then weighted by its fixation probability and these weights are normalized over the potential mutations,
 $$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
 Beneficial mutations receive weights greater than 1, deleterious mutations receive weights less than 1, and synonymous changes have $\gamma = 0$ and $\phi = 1$.
-Within this approximation, $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
+Under weak selection ($|s| \ll 1$), $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
 
 :::figure{#fig:kappa_calibration_kimura_readout src=figures/kappa_calibration_kimura_readout.svg}
 The readout maps the language model's log-odds $\ell$ with arbitrary scale to $\gamma = \kappa\,\ell$, applies the Kimura tilt $\phi(\gamma)$ and normalizes to a distribution over candidate substitutions.
 :::
 
-The stationary relationship described above motivates masked language modeling (MLM) as a first training objective.
-We mask residue positions $M$ in a protein sequence $a$ and train the model to reconstruct them from a corrupted input $\tilde a$.
-The masked cross-entropy loss is
-$$L_\mathrm{MLM} = -\frac{1}{|M|}\sum_{i \in M} \log p_{\theta,i}(a_i \mid \tilde a),$$
-averaged over sequences and choices of $M$.
 When the training corpus represents the stationary distribution on a fixed landscape, the masked conditionals provide estimates of scaled selection.
-This is the standard approach for protein language models to learn fitness of sequences and variants.
-To test this approach on lattice proteins, we train a small transformer with 4.9 million parameters from scratch (see [Supporting Methods](#bespoke-transformer-architecture)).
+To test this approach on lattice proteins, we train a small transformer with 4.9 million parameters from scratch by masked language modeling alone (see [Supporting Methods](#bespoke-transformer-architecture)).
+This objective never sees $\kappa$, so after training we fit it as the single value that maximizes the probability $P(m)$ assigns to the training substitutions.
 
-However, closely related sequences share inherited residue patterns and densely sampled lineages give these patterns greater weight in the training loss.
+## Thinning the training corpus
+
+Closely related sequences share inherited residue patterns, and densely sampled lineages give these patterns greater weight in the training loss.
 To reduce redundancy, protein language model training commonly clusters sequences by protein identity and samples representatives from the clusters [@meier2021language].
 Without thinning, phylogenetic happenstance in covariance across sites can masquerade as epistatic relationships.
-We find that this thinning also improves generalization of fitness prediction in the lattice system when training solely with the MLM objective ([@fig:thinning]).
+We find that this thinning improves generalization of fitness prediction in the lattice system when training solely with the MLM objective ([@fig:thinning]).
 Notably, performance for held-out clades declines with thinning, while performance for held-out trajectories improves with modest thinning.
-Based on these results, we select thinning at 94% identity for our MLM model.
+We select thinning at 94% identity for our MLM model, the threshold with the highest nonsynonymous Spearman correlation on held-out trajectories.
 
 :::figure{#fig:thinning component=metrics dataset=thinning}
 **Thinning the training corpus improves generalization of fitness prediction from masked language modeling.**
 Performance of models trained solely by masked language modeling as a function of the protein-identity threshold used to thin the training corpus.
-The x-axis ranges from raw sequences without clustering to representatives clustered at 50% identity.
+The x-axis ranges from the unthinned corpus to representatives clustered at 50% identity.
 Panels show information gain over a uniform baseline, top-10% recall and Spearman correlation between model log-odds and true selective effects.
-Points show means over training seeds, with error bars giving $\pm 1$ sd.
+Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
 :::
 
@@ -119,18 +127,18 @@ Thinning reduces redundancy, but does not ensure that the remaining sequences re
 Lineages sampled during adaptation or following a change in environment need not have reached their stationary distribution.
 We instead train the model to predict the observed transitions between sequences ([@fig:substitutions_recover_gamma]).
 In the lattice trajectories and trees, each training transition consists of a parent DNA sequence $x$ and the single-nucleotide substitution $m^*$ producing its child.
-The entire parent protein $a$ remains visible, and a single unmasked forward pass supplies the reference-to-variant log-odds for candidate amino acid changes.
-These wildtype-marginal scores are distinct from the masked conditionals used above.
+The entire parent protein $a$ remains visible, and a single unmasked forward pass supplies the wildtype-marginal log-odds $\ell$ for every candidate amino acid change.
+Under this objective, $\ell$ is trained directly against observed substitutions rather than standing in for masked log-odds.
 We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
 
 :::figure{#fig:substitutions_recover_gamma src=figures/substitutions_recover_gamma.svg}
-**Realized substitutions learn scaled selection coefficient.**
-Wildtype-marginal scores of potential 1-step mutations produce estimates of scaled selection coefficient $\gamma = \kappa \ell$.
-These $\gamma$ estimates values are then converted into fixation probabilities and normalized to score realized substitutions.
+**Learning scaled selection coefficients from realized substitutions.**
+Wildtype-marginal scores of potential single-nucleotide mutations produce estimates of scaled selection coefficient $\gamma = \kappa \ell$.
+These $\gamma$ estimates are then converted into fixation probabilities and normalized to score realized substitutions.
 :::
 
 The substitution cross-entropy loss is
-$$L_\mathrm{subst} = -\log P_{\theta,\kappa}(m^* \mid x),$$
+$$L_\mathrm{subst} = -\log P(m^* \mid x),$$
 averaged over observed transitions.
 Synonymous events remain in the loss, with their selective effects fixed at zero.
 Gradients pass through the fixation weights and their normalization into the protein language model and the global calibration parameter $\kappa$.
@@ -139,7 +147,7 @@ The supervision comes from observed sequence changes, without requiring fitness 
 
 Nucleotide mutation rates are unequal and can vary across sequence backgrounds.
 DASM [@matsen2026separating] accounts for mutation bias using a fixed nucleotide mutation model fitted to out-of-frame antibody sequences, alongside a learned amino acid selection model.
-Similarly, we use a separate nucleotide encoder to predict a parent-specific spectrum of relative rates for the 12 directed nucleotide changes.
+Similarly, we use a separate nucleotide encoder with parameters $\psi$ to predict a parent-specific spectrum of relative rates for the 12 directed nucleotide changes.
 These mutation weights multiply the fixation weights, so that the probability of the next substitution is proportional to $\mu_\psi(m \mid x) \cdot \phi(\gamma(m))$.
 We train both components jointly, using synonymous changes to anchor the mutation spectrum and nonsynonymous changes to learn selective effects through the protein model.
 
@@ -150,10 +158,10 @@ Both objectives train the same protein model, with their relative weights contro
 $$L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}.$$
 Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives pure substitution training.
 
-Using the full training corpus, we find clear evidence that training on substitution signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
+With the MLM corpus thinned at 94%, we find clear evidence that training on substitution signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
 However, we find that intermediate $\lambda$ weights give higher information gain, higher top-10% recall and higher Spearman correlation than pure substitution training as well.
 Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
-We select $\lambda = 0.4$ to move forward with based on optimizing information gain in held-out clades.
+We use $\lambda = 0.4$ in subsequent experiments based on optimizing information gain in held-out clades.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
 **Co-training improves next-substitution prediction.**
@@ -167,8 +175,9 @@ Controls switch between showing combined, simple or complex ligands, and between
 
 We then repeat the thinning experiment under co-training at $\lambda = 0.4$ ([@fig:interaction]).
 Here we thin the sequences used for MLM while retaining the full set of substitution training examples.
-Performance is less sensitive to thinning than under pure MLM, and co-training on the raw corpus outperforms the best-thinned MLM on the held-out evaluations.
-For held-out clades, nonsynonymous info gain is approximately 1.80 under co-training on the full corpus, compared with 1.0 for the best MLM, and similarly for held-out trajectories, nonsynonymous info gain is approximately 1.06 under co-training and 0.68 under MLM.
+Performance is less sensitive to thinning than under pure MLM, and co-training on the unthinned corpus outperforms the best-thinned MLM on the held-out evaluations.
+For held-out clades, nonsynonymous information gain is 1.79 under co-training on the unthinned corpus, compared with 1.02 for the best MLM.
+Similarly for held-out trajectories, nonsynonymous information gain is 1.06 under co-training and 0.68 under MLM.
 
 :::figure{#fig:interaction component=metrics dataset=interaction}
 **Co-training reduces the dependence on corpus thinning.**
@@ -250,6 +259,7 @@ Notes:
   - The model never sees the ligand.
   - Readout from the unmasked parent sequence gives wildtype-marginal log-odds $\ell$, and $\gamma = \kappa \ell$ with one global, learned $\kappa$. 
   - The mutation head is a separate small nucleotide transformer (2 layers, width 128, 4 heads, about 0.6M parameters). It reads the 54-nt parent and averages over positions to give 12 logits for the directed nucleotide changes, with $\mu = \exp(u - \mathrm{mean}(u))$. The 4.9M parameter count doesn't include it.
+  - Models trained only by MLM ($\lambda = 0$) never train a mutation head. They are scored with the fixed mutation head of the substitution-only ($\lambda = 1$) fine-tune of the 94% base, seed 0.
 
 ## Bespoke transformer training
 
