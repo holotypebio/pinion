@@ -280,40 +280,21 @@ Additionally, our direct representation of fitness allows for biological investi
 
 # Discussion
 
-Discussion points:
-1. Positioning as a neural, context-dependent mutation–selection model (Halpern–Bruno, MutSel and their epistatic extensions)
-   - This assumes weak mutation and successive fixations
-   - Classic MutSel fits site-specific fitness independently per alignment, and epistatic extensions are limited to small sets of interacting sites; here a single network learns fitness for every possible mutation in every genetic background 
-   - Fitness becomes amortized: a function from sequence to landscape that generalizes to backgrounds never seen in training (held-out clades), rather than parameters tied to one alignment
-   - Reference DASM and antiGen as related efforts
-2. Substitution objective gives a complementary signal to train pLMs in addition to the standard MLM objective
-   - This objective doesn't require the same equilibrium assumptions as the MLM objective
-   - It also doesn't require thinning of genetically proximal sequences
-   - This marshals additional signal for training pLMs broadly
-   - (Limitation) this requires accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy
-   - (Future) we imagine that foundation models could be improved with broad evolutionary training
-3. Training or co-training with substitutions calibrates fitness estimates from pLMs allowing evolutionary forecasting
-   - This yields scaled fitness effects for potential mutations and realized substitutions
-   - These fitness effects are in the natural population genetics units of $\gamma = 2 N_e s$
-   - dN/dS is the ubiquitous coarse metric; we demonstrate that Rubisco shows substantial positive selection (median fixed γ > 0) while dN/dS is about 0.13
-   - This gives advantages of McDonald-Kreitman while not requiring polymorphism data
-   - This is effectively a much more powerful dN/dS to detect positive and negative selection and how it varies based on sequence context
-   - (Limitation) need to really test with rigorous forward-in-time prediction, not only held-out clades 
-   - (Future) point at applications including pathogen surveillance (influenza, SARS-CoV-2), resistance evolution, antibody maturation
-4. This provides a new evolutionary microscope to measure fitness landscapes and see how they vary
-   - Bookend the introduction of "predictability and contingency" where we see remarkable convergence in consistent changes in fitness effects in Rubisco with independent C3 to C4 transitions
-   - The context-free model loses most of the apparent adaptive signal. That suggests much "adaptation" is a sequence tracking its own shifting landscape
-   - (Future) we imagine future models to condition fitness on environment more directly, separating environmental effects from genetic-background effects, e.g. conditioning on C4 pathway, temperature or host. 
-5. Brief conclusion: models trained on the evolutionary record at scale, and conditioned on environment, become instruments both for forecasting evolution and for understanding it
-
 Here, we present an approach to training protein language models on substitutions occurring over evolutionary time.
 Mute is a mutation–selection model of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating] in which a protein language model supplies the selective effects.
 Like these models, it weights each mutation by its rate and its Kimura fixation probability, and so assumes weak mutation, in which each substitution fixes before the next arises.
 This assumption may fail in large, rapidly adapting populations where beneficial mutations compete.
 Classical mutation–selection models give each site a fixed amino acid fitness profile that is shared across the whole tree and fit separately for each alignment, and their extensions couple sites only through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
-Mute instead learns a function that maps sequence to fitness landscape, so a single network scores every possible mutation in any genetic background, including backgrounds never seen in training, such as held-out clades.
+Mute instead learns a function that maps sequence to landscape, so a single network scores every possible mutation in any genetic background, including backgrounds never seen in training, such as held-out clades.
+
 DASM [@matsen2026separating] and antiGen [@specht2026forecasting] also learn from reconstructed evolutionary histories, of antibodies and viruses respectively, but Mute differs in expressing selection in population genetic units through the fixation probability and in co-training with masked language modeling.
-<!--In Rubisco, a context-free baseline with Mute's mutation spectrum and fixation law but one fitness profile per site, as in classical mutation–selection models, loses 0.68 nats of nonsynonymous information gain relative to the full model.-->
+As such models multiply, we recommend comparing them by information gain on held-out substitutions.
+Information gain is the log probability of the realized substitution relative to a uniform null, or $\log P(m^* \mid x) - \log(1/C)$.
+This is a strictly proper scoring rule whose expected value is highest only when predicted probabilities match the true distribution [@gneiting2007strictly].
+It is the held-out counterpart of the training loss, much as perplexity is for language models, and rewards proper model calibration.
+Rank-based metrics such as top-10% recall ignore calibration and saturate quickly.
+Once most realized substitutions fall within a model's top 10% of candidates ([@tbl:model-comparison]), recall cannot reward concentrating probability on the substitution that actually occurs.
+Looking forwards, a shared set of held-out substitutions could serve evolutionary prediction as ProteinGym serves deep mutational scanning [@notin2023proteingym].
 
 Next-substitution prediction gives protein language models a training signal that complements masked language modeling, and co-training outperformed either objective alone in both lattice proteins and S9 ([@fig:lambda; @fig:s9-sweep]).
 Interpreting masked language model scores as fitness assumes that sequences are sampled from the stationary distribution on a fixed fitness landscape (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling) and [@weinstein2022nonidentifiability]).
@@ -322,6 +303,29 @@ Unlike masked language modeling, substitution training also does not require thi
 However, substitution training depends on accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
 Phylogenies can be built from existing collections of coding sequences, so substitution training draws additional signal from data already in hand.
 We expect that protein and genome foundation models could benefit from adding it alongside their standard language modeling objectives.
+
+Training on substitutions calibrates protein language model scores allowing evolutionary forecasting.
+This calibration yields scaled fitness effects in the natural population genetic units of $\gamma = 2 N_e s$ for every available mutation and every realized substitution.
+In Rubisco, substitution rates within each $\gamma$ class follow the Kimura expectation $\phi(\gamma)$ without rescaling and the model's expected dN/dS tracks empirical dN/dS across the tree ([@fig:rubisco-fitness-effects; @fig:rubisco-dnds]).
+The dN/dS metric has long been a simple measure of natural selection during molecular evolution.
+However, dN/dS below 1 can easily conceal a mixture of purifying and positive selection where most available mutations are deleterious but many fixations are advantageous [@eyrewalker2006genomic].
+Rubisco shows exactly this pattern.
+Its dN/dS is 0.13, yet the 2.0% of available nonsynonymous mutations with $\gamma > 0$ account for 67% of realized nonsynonymous substitutions ([@fig:rubisco-fitness-effects], [@fig:rubisco-dnds]).
+This pinpoints selection and yields a more powerful site-specific and context-specific measurement of fitness effects compared to traditional approaches.
+We demonstrate that estimating fitness landscapes allows next-substitution prediction in held-out clades ([@fig:s9-fitness-effects], [@fig:rubisco-fitness-effects], [@tbl:model-comparison]).
+Future work should test forward-in-time-prediction in application areas including pathogen surveillance of viruses like seasonal influenza and SARS-CoV-2, antibiotic resistance evolution and antibody affinity maturation.
+
+Mute also serves as an evolutionary microscope, showing how fitness landscapes change across a phylogeny.
+On a fixed landscape at equilibrium, uphill and downhill substitutions balance [@mustonen2010fitness], and a context-free model with one fitness profile per site finds little adaptive evolution in Rubisco.
+With genetic background included, most fixed substitutions in land plants are adaptive, consistent with lineages tracking a landscape that shifts beneath them.
+These shifts bear on the question of predictability and contingency raised at the outset [@gould1989wonderful].
+Across 36 independent C3 to C4 origins in 10 families, Rubisco landscapes shifted in a shared direction, including at sites that kept their ancestral residue ([@fig:rubisco-context-pca]).
+Predictability may therefore extend beyond repeated substitutions to repeated changes in the landscape that selects them.
+Because Mute sees only sequence, it cannot separate shifts caused by genetic background from those caused by environment, such as the move to C4 photosynthesis.
+Future variants could condition fitness on environment directly, for example on photosynthetic pathway, temperature or host.
+
+More broadly, evolution has tested mutations across countless genetic backgrounds and environments for billions of years, leaving a record only of those that fixed.
+Models trained on this record at scale and conditioned on environment could chart the space that life has explored, and predict how fitness landscapes shift with each new mutation and each change in environment.
 
 # Methods
 
