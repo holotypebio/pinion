@@ -83,7 +83,7 @@ Each candidate is then weighted by its Kimura fixation probability relative to n
 Normalizing across candidates yields the next-substitution distribution
 $$P(m \mid x) = \frac{\mu(m \mid x) \; \phi(\gamma(m))}{\sum_{m'} \mu(m' \mid x) \; \phi(\gamma(m'))}.$$
 Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
-Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling)).
+Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
 :::figure{#fig:next_substitution_model src=figures/next_substitution_model.svg}
 **Mute, a neural mutation–selection model.**
@@ -92,7 +92,7 @@ The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $
 :::
 
 Selection manifests in both the distribution of extant sequences and the substitutions along evolutionary trajectories.
-In [Supporting Results](supplement/#population-genetics-and-masked-language-modeling), we demonstrate that with calibration the standard masked language modeling objective recovers scaled selection coefficients, but only when sequences are sampled at equilibrium on a fixed fitness landscape.
+In [Supporting Results](supplement/#sequence-frequencies-at-equilibrium), we demonstrate that with calibration the standard masked language modeling objective recovers scaled selection coefficients, but only when sequences are sampled at equilibrium on a fixed fitness landscape.
 The substitution objective conditions on each parent and needs no such assumption, so we co-train one protein model on both, $$L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst},$$
 where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure substitution training.
 
@@ -299,7 +299,7 @@ Once most realized substitutions fall within a model's top 10% of candidates ([@
 Looking forwards, a shared set of held-out substitutions could serve evolutionary prediction as ProteinGym serves deep mutational scanning [@notin2023proteingym].
 
 Next-substitution prediction gives protein language models a training signal that complements masked language modeling, and co-training outperformed either objective alone in both lattice proteins and S9 ([@fig:lambda; @fig:s9-sweep]).
-Interpreting masked language model scores as fitness assumes that sequences are sampled from the stationary distribution on a fixed fitness landscape (see [Supporting Results](supplement/#population-genetics-and-masked-language-modeling) and [@weinstein2022nonidentifiability]).
+Interpreting masked language model scores as fitness assumes that sequences are sampled from the stationary distribution on a fixed fitness landscape (see [Supporting Results](supplement/#sequence-frequencies-at-equilibrium) and [@weinstein2022nonidentifiability]).
 By conditioning on each parent sequence, the substitution objective doesn't require stationarity and permits training on sequences actively climbing in fitness ([@fig:climb]).
 Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:thinning; @fig:interaction]).
 However, substitution training depends on accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
@@ -333,7 +333,7 @@ Models trained on this record at scale and conditioned on environment could char
 
 ## Ribosomal protein S9 phylogenies
 
-We downloaded all NCBI RefSeq [@oleary2016refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the NCBI Datasets command-line tool [@oleary2024datasets].
+We downloaded all NCBI RefSeq [@oleary2015refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the NCBI Datasets command-line tool [@oleary2024datasets].
 The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk] version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.
 In total 450,770 assemblies had at least one bac120 marker.
 We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to the median single-copy length was kept.
