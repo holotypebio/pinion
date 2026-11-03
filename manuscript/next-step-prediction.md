@@ -69,6 +69,7 @@ We evaluate each metric on unseen clades from training trees.
 
 :::figure{#fig:next_substitution_task src=figures/next_substitution_task.svg}
 **Next-substitution prediction task.**
+The phylogeny holds evolutionary trajectories of proteins represented by their nucleotide sequences and we consider mutations at the level of codons.
 For an observed parent → child transition, the model places a distribution $P(m)$ over the $9n$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
 :::
 
@@ -101,9 +102,9 @@ where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure s
 
 We first test Mute on synthetic lattice proteins, where both the fitness landscape and the evolutionary history are known exactly ([@fig:lattice]).
 We simulate DNA-level evolution with selection for ligand binding and evolve lattice proteins against 950 different ligands to construct a corpus of 10.2 million training substitutions.
-We train a small 4.9M parameter transformer model and evaluate on increasingly distant held-out data comprising unseen clades, independent trajectories and new ligands ([@fig:evaluation]).
-Masked language modeling alone is sensitive to how the training corpus is thinned ([@fig:thinning]).
-Co-training raises nonsynonymous information gain on held-out clades from 1.0 nats for the best-thinned masked model to 1.8, and raises held-out trajectories from 0.7 to 1.1 ([@fig:interaction]).
+We train a small 4.9M parameter transformer from scratch and evaluate on increasingly distant held-out data comprising unseen clades, independent trajectories and new ligands ([@fig:evaluation]).
+As a baseline, we train the same model by masked language modeling alone with $\lambda = 0$, which is sensitive to how the sequence corpus is thinned ([@fig:thinning]).
+Taking each objective at its best thinning threshold, co-training at $\lambda = 0.4$ raises nonsynonymous information gain on held-out clades from 1.0 to 1.8 nats, and on held-out trajectories from 0.7 to 1.1 nats ([@fig:interaction]).
 Performance scales with the log of the size of the substitutions corpus ([@fig:scaling]) and we recover adaptive dynamics with initial substitutions climbing in fitness and later substitutions circling fitness peaks ([@fig:climb]).
 
 ## Purifying selection in ribosomal protein S9
@@ -125,7 +126,7 @@ Each column varies one lever of the co-training recipe, and the rows track nonsy
 (A) The co-train mixing weight $\lambda$ swept over 0, 0.5 and 1 with the broad ESMC-Atlas rehearsal corpus.
 (B) The same $\lambda$ sweep with the narrow S9-specific MLM corpus.
 (C) The two rehearsal corpora compared directly at $\lambda = 0.5$, broad in purple and narrow in blue.
-The dot marks the primary model, the narrow corpus at $\lambda = 0.5$ after one epoch.
+The blue dot marks the primary recipe of a narrow corpus at $\lambda = 0.5$ after one epoch.
 :::
 
 We find co-training on a narrow S9 MLM corpus along with realized S9 substitutions produces a capable model of S9 evolution.
@@ -140,6 +141,7 @@ If we plot the ratio of fixed substitutions to available mutations we see a clos
 (A) Per-substitution information gain (nats) for all substitutions (brown) and for nonsynonymous substitutions scored against the nonsynonymous candidate pool (blue); zero is the uniform null.
 (B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; the dashed line marks the model's top 10% of candidates.
 (C) Distribution of fitness effects measured as scaled selective coefficient $\gamma$ for available mutations (filled) versus realized substitutions (blue).
+Vertical dotted lines indicate nearly neutral threshold.
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
