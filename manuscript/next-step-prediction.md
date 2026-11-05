@@ -20,11 +20,11 @@ links:
 Fitness scores from existing protein language models broadly correlate with experimental measurements from deep mutational scanning.
 However, a direct connection to evolutionary outcomes has been largely lacking.
 Here, we propose training protein language models by next-substitution prediction, using substitutions inferred by ancestral state reconstruction on large phylogenies.
-We implement this as Mute, a neural mutation–selection model that weights each possible mutation by its rate and by the Kimura fixation probability of its fitness effect.
-In Mute, we co-train the next-substitution objective alongside standard masked language modeling, improving on either objective alone for synthetic lattice proteins and empirical proteins.
-In training to predict substitutions, Mute estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
+We implement this as Pinion, a neural mutation–selection model that weights each possible mutation by its rate and by the Kimura fixation probability of its fitness effect.
+In Pinion, we co-train the next-substitution objective alongside standard masked language modeling, improving on either objective alone for synthetic lattice proteins and empirical proteins.
+In training to predict substitutions, Pinion estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
 In the conserved ribosomal protein S9, most mutations are strongly deleterious and the realized walk is nearly neutral.
-In Rubisco, Mute identifies a subset of highly adaptive substitutions and maps changes in fitness landscapes over the evolution of green plants, revealing convergence in fitness effects during independent C3 to C4 transitions.
+In Rubisco, Pinion identifies a subset of highly adaptive substitutions and maps changes in fitness landscapes over the evolution of green plants, revealing convergence in fitness effects during independent C3 to C4 transitions.
 We believe that this approach could become a general addition to training protein language models, providing a complementary training signal and calibration to evolutionary outcomes.
 
 # Introduction
@@ -52,8 +52,8 @@ Connecting these scores to evolutionary forecasts requires both a population gen
 Following DASM [@matsen2026separating] and antiGen [@specht2026forecasting] in learning from reconstructed evolutionary histories, we develop a framework grounded in population genetics for next-substitution prediction, by analogy with the next-token prediction used to train language models.
 We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
 This likelihood provides both a forecasting criterion and a training objective that can be combined with masked language modeling, without requiring experimental fitness labels.
-We call the resulting model Mute, a neural mutation–selection model.
-Classical mutation–selection models of codon substitution fit site-specific fitness to a single alignment [@halpern1998evolutionary; @yang2008mutation], whereas Mute learns the fitness effect of every mutation in every genetic background.
+We call the resulting model Pinion, a neural mutation–selection model named for the small gear in rack-and-pinion steering, as it turns protein language model scores into the direction of the next substitution.
+Classical mutation–selection models of codon substitution fit site-specific fitness to a single alignment [@halpern1998evolutionary; @yang2008mutation], whereas Pinion learns the fitness effect of every mutation in every genetic background.
 Using synthetic lattice proteins, we evaluate recovery of known fitness effects and generalization across evolutionary histories and landscapes.
 Applications to ribosomal protein S9 and rubisco demonstrate improved prediction of held-out substitutions and allow us to examine how genetic background shapes selective effects and evolutionary rates.
 
@@ -73,8 +73,8 @@ The phylogeny holds evolutionary trajectories of proteins represented by their n
 For an observed parent → child transition, the model places a distribution $P(m)$ over the $9n$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
 :::
 
-We introduce Mute, a neural mutation–selection model designed around this task ([@fig:next_substitution_model]).
-Mute scores amino acid changes with a protein language model $p_\theta$.
+We introduce Pinion, a neural mutation–selection model designed around this task ([@fig:next_substitution_model]).
+Pinion scores amino acid changes with a protein language model $p_\theta$.
 When the mutation $m$ changes residue $i$ of the parent protein $a$ from $r$ to $v$, its wildtype-marginal log-odds,
 $$\ell(m) = \log p_{\theta,i}(v \mid a) - \log p_{\theta,i}(r \mid a),$$
 comes from a single forward pass over the unmasked parent [@meier2021language].
@@ -86,7 +86,7 @@ Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
 Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
 :::figure{#fig:next_substitution_model src=figures/next_substitution_model.svg}
-**Mute, a neural mutation–selection model.**
+**Pinion, a neural mutation–selection model.**
 A protein language model (pLM) is co-trained with masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
 The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.
 :::
@@ -100,7 +100,7 @@ where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure s
 
 ## Recovering known fitness landscapes in lattice proteins
 
-We first test Mute on synthetic lattice proteins, where both the fitness landscape and the evolutionary history are known exactly ([@fig:lattice]).
+We first test Pinion on synthetic lattice proteins, where both the fitness landscape and the evolutionary history are known exactly ([@fig:lattice]).
 We simulate DNA-level evolution with selection for ligand binding and evolve lattice proteins against 950 different ligands to construct a corpus of 10.2 million training substitutions.
 We train a small 4.9M parameter transformer from scratch and evaluate on increasingly distant held-out data comprising unseen clades, independent trajectories and new ligands ([@fig:evaluation]).
 As a baseline, we train the same model by masked language modeling alone with $\lambda = 0$, which is sensitive to how the sequence corpus is thinned ([@fig:thinning]).
@@ -109,7 +109,7 @@ Performance scales with the log of the size of the substitutions corpus ([@fig:s
 
 ## Purifying selection in ribosomal protein S9
 
-We next apply Mute to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
+We next apply Pinion to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
 We use a co-train objective where $L_\mathrm{MLM}$ uses an amino-acid sequence corpus and $L_\mathrm{subst}$ follows substitutions derived from ancestral state reconstruction on large phylogenies (see [Methods](#ribosomal-protein-s9-phylogenies)).
 
 We first examine ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
@@ -147,12 +147,12 @@ Vertical dotted lines indicate nearly neutral threshold.
 
 ## Context-dependent adaptive evolution in Rubisco
 
-We repeat the primary Mute analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
+We repeat the primary Pinion analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
 Tested against held-out clades across the Rubisco phylogeny, we find that the co-trained model recovers 2.40 nats of nonsynonymous information gain ([@fig:rubisco-fitness-effects]A) and nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
 We observe most available mutations to be deleterious with a median $\gamma$ of –5.43 ([@fig:rubisco-fitness-effects]C).
 However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma > 10$.
 
-Because synonymous mutations are defined to have $\gamma = 0$ and $\phi = 1$, Mute predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
+Because synonymous mutations are defined to have $\gamma = 0$ and $\phi = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
 Thus, for mutations at a given $\gamma$, the model predicts a dN/dS ratio of $\phi(\gamma)$.
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
 We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
@@ -317,13 +317,13 @@ This pinpoints selection and yields a more powerful site-specific and context-sp
 We demonstrate that estimating fitness landscapes allows next-substitution prediction in held-out clades ([@fig:s9-fitness-effects], [@fig:rubisco-fitness-effects], [@tbl:model-comparison]).
 Future work should test forward-in-time-prediction in application areas including pathogen surveillance of viruses like seasonal influenza and SARS-CoV-2, antibiotic resistance evolution and antibody affinity maturation.
 
-Mute also serves as an evolutionary microscope, showing how fitness landscapes change across a phylogeny.
+Pinion also serves as an evolutionary microscope, showing how fitness landscapes change across a phylogeny.
 On a fixed landscape at equilibrium, uphill and downhill substitutions balance [@mustonen2010fitness], and a context-free model with one fitness profile per site finds little adaptive evolution in Rubisco.
 With genetic background included, most fixed substitutions in land plants are adaptive, consistent with lineages tracking a landscape that shifts beneath them.
 These shifts bear on the question of predictability and contingency raised at the outset [@gould1989wonderful].
 Across 36 independent C3 to C4 origins in 10 families, Rubisco landscapes shifted in a shared direction, including at sites that kept their ancestral residue ([@fig:rubisco-context-pca]).
 Predictability may therefore extend beyond repeated substitutions to repeated changes in the landscape that selects them.
-Because Mute sees only sequence, it cannot separate shifts caused by genetic background from those caused by environment, such as the move to C4 photosynthesis.
+Because Pinion sees only sequence, it cannot separate shifts caused by genetic background from those caused by environment, such as the move to C4 photosynthesis.
 Future variants could condition fitness on environment directly, for example on photosynthetic pathway, temperature or host.
 
 More broadly, evolution has tested mutations across countless genetic backgrounds and environments for billions of years, leaving a record only of those that fixed.
