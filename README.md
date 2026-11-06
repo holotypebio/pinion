@@ -37,12 +37,10 @@ corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build
 
 ## Manuscript
 
-From `manuscript/`, preview or build with [`press`](https://github.com/holotypebio/press):
-
-```
-press preview manuscript   # live dev server with the interactive figures
-press build manuscript     # self-contained static bundle in manuscript/dist/
-```
+The paper lives in [`manuscript/`](manuscript/): Markdown and a BibTeX bibliography, which
+[`press`](https://github.com/holotypebio/press) renders into a self-contained HTML paper in the Holotype house style, with
+the interactive figures from `viz/` inline. press also prints the paper to PDF and writes LaTeX for journal submission.
+[`manuscript/README.md`](manuscript/README.md) covers installing press, previewing, and building.
 
 The schematic figures are drawn from no data, one script per figure, into `manuscript/figures/`:
 `scripts/build_task_figure.py` and `scripts/build_model_figure.py` draw the overview of the task and the model
