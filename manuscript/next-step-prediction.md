@@ -8,6 +8,7 @@ authors:
   - name: Zehui Li
   - name: Sanjay Srivatsan
 date: 2026-10-28
+kind: paper
 links:
   - name: holotype.bio
     url: https://holotype.bio/posts/next-step-prediction
