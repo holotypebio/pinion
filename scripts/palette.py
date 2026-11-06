@@ -1,10 +1,10 @@
 """The Pegasus palette and the one meaning each hue carries across the manuscript's figures.
 
-Mirrors ``viz/lib/palette.js``, which is the reference for the components. This copy serves the Python builders
-that write colors into ``viz/*/data/*.json``. The source is the palette repo (``../palette``, seed
+Mirrors ``manuscript/viz/lib/palette.js``, which is the reference for the components. This copy serves the Python builders
+that write colors into ``manuscript/viz/*/data/*.json``. The source is the palette repo (``../palette``, seed
 ``default/palette.config.json``, computed by ``src/palette.ts``).
 
-    python scripts/palette.py check     # assert every constant here equals its viz/lib/palette.js twin
+    python scripts/palette.py check     # assert every constant here equals its manuscript/viz/lib/palette.js twin
 
 ``categorical_dense(n)`` draws any number of categorical colors (e.g. 182 taxonomic orders in an Auspice tree) from
 ``scripts/palette_dense.json``, a dense sample of the palette's categorical path written by ``scripts/palette_dense.ts``.
@@ -81,7 +81,7 @@ CLADE_COLORS = {
 }
 PATHWAY_COLORS = {"C3": BLUE_GRAY, "C3-C4": YELLOW, "C4": RED, "CAM": GREEN}
 
-JS = pathlib.Path(__file__).resolve().parents[1] / "viz" / "lib" / "palette.js"
+JS = pathlib.Path(__file__).resolve().parents[1] / "manuscript" / "viz" / "lib" / "palette.js"
 DENSE = pathlib.Path(__file__).resolve().parent / "palette_dense.json"
 
 
@@ -147,7 +147,7 @@ def check():
             print(f"MISMATCH palette_dense.json lacks pinned hue {pin}")
     if bad:
         sys.exit(1)
-    print(f"palette.py == viz/lib/palette.js ({len(py)} constants); palette_dense.json diverging, ends and pins ok")
+    print(f"palette.py == manuscript/viz/lib/palette.js ({len(py)} constants); palette_dense.json diverging, ends and pins ok")
 
 
 if __name__ == "__main__":

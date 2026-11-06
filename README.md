@@ -39,7 +39,7 @@ corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build
 
 The paper lives in [`manuscript/`](manuscript/): Markdown and a BibTeX bibliography, which
 [`press`](https://github.com/holotypebio/press) renders into a self-contained HTML paper in the Holotype house style, with
-the interactive figures from `viz/` inline. press also prints the paper to PDF and writes LaTeX for journal submission.
+the interactive figures from `manuscript/viz/` inline. press also prints the paper to PDF and writes LaTeX for journal submission.
 [`manuscript/README.md`](manuscript/README.md) covers installing press, previewing, and building.
 
 The schematic figures are drawn from no data, one script per figure, into `manuscript/figures/`:
@@ -47,12 +47,12 @@ The schematic figures are drawn from no data, one script per figure, into `manus
 (`next_substitution_{task,model}.svg`), and `scripts/build_substitutions_figure.py` draws why
 next-substitution training needs no equilibrium corpus (`substitutions_recover_gamma.svg`). They share
 `scripts/svg_schematic.py`: one canvas width and type scale, so their text reads the same size at column width,
-the running example (K L Y G T, Y → F), and IBM Plex embedded from `viz/lib/fonts`. Regenerate them with `snakemake schematic_figures`,
+the running example (K L Y G T, Y → F), and IBM Plex embedded from `manuscript/viz/lib/fonts`. Regenerate them with `snakemake schematic_figures`,
 then their PNGs with `press figures manuscript`.
 
 ### Figure colors
 
-Every data color comes from the Pegasus palette (`../palette`). The components read `viz/lib/palette.js` and the
+Every data color comes from the Pegasus palette (`../palette`). The components read `manuscript/viz/lib/palette.js` and the
 Python data builders read its mirror, `scripts/palette.py`; `python scripts/palette.py check` asserts the two agree.
 Each hue keeps one meaning across figures:
 

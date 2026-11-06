@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Distill a committed eval bundle into render-ready JSON for the viz/fitness-effects component.
+"""Distill a committed eval bundle into render-ready JSON for the manuscript/viz/fitness-effects component.
 
 Reads an analysis's ``eval-card`` bundle (``dfe.json`` + ``strat.json``) and writes one minified
 ``<out-dir>/<dataset>.json`` plus the component-root ``meta.json`` (upserted, so multiple analyses
@@ -298,7 +298,7 @@ def main():
     ap.add_argument("--bundle", default="s9/source-data/fitness-effects", help="dir holding dfe.json + strat.json")
     ap.add_argument("--dataset", default="s9", help="output id (data/<dataset>.json) and meta entry")
     ap.add_argument("--label", default=None, help="human label for the meta dataset entry")
-    ap.add_argument("--out-dir", default="viz/fitness-effects/data")
+    ap.add_argument("--out-dir", default="manuscript/viz/fitness-effects/data")
     ap.add_argument("--additive-bundle", default=None,
                     help="optional dir with strat.additive.json + dfe.additive.json (the context-free "
                          "additive baseline); adds a `contextFree` variant the figure can toggle to")

@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""Distill the trellis lattice report cards into render-ready JSON for the viz/metrics component.
+"""Distill the trellis lattice report cards into render-ready JSON for the manuscript/viz/metrics component.
 
 Reads the committed cards (``trellis/source-data/cards/<draw>/<arm>.json``; the scaling figure's from
 ``cards-best/<draw>/``) and the sweep definition
 (``trellis/source-data/sweep.yaml``: arm -> experiment / thinning level / λ / seed / size / n), and writes one JSON per
-figure to ``viz/metrics/data/`` plus the component's ``viz/metrics/meta.json``. Five figures share the metrics component:
+figure to ``manuscript/viz/metrics/data/`` plus the component's ``manuscript/viz/metrics/meta.json``. Five figures share the metrics component:
 
   * ``thinning``    — Experiment A: the pure-MLM (λ=0) bases vs the MLM stream's protein-identity thinning. Ordinal x.
   * ``lambda``      — Experiment B: fine-tunes of the ``base_level`` MLM bases vs the substitution weight λ (λ=0 is
@@ -382,8 +382,8 @@ def main():
                     help="committed best-validation cards (the scaling figure), one dir per draw")
     ap.add_argument("--sweep", default="trellis/source-data/sweep.yaml")
     ap.add_argument("--climb", default="trellis/source-data/climb-summary.json", help="the committed climb summary")
-    ap.add_argument("--out-dir", default="viz/metrics/data")
-    ap.add_argument("--meta", default="viz/metrics/meta.json")
+    ap.add_argument("--out-dir", default="manuscript/viz/metrics/data")
+    ap.add_argument("--meta", default="manuscript/viz/metrics/meta.json")
     args = ap.parse_args()
 
     sweep = yaml.safe_load(pathlib.Path(args.sweep).read_text())

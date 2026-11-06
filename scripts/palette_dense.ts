@@ -2,7 +2,7 @@
 //   colors              a dense sample of the categorical path, categorical(seed, N), for palette.py's
 //                       categorical_dense(n) to pick evenly spaced entries from
 //   diverging_blue_red  the palette's blue <-> red diverging ramp, diverging(seed, "A-C"); palette.py /
-//                       viz/lib/palette.js carry it as DIVERGING_BLUE_RED, and `palette.py check` holds them to
+//                       manuscript/viz/lib/palette.js carry it as DIVERGING_BLUE_RED, and `palette.py check` holds them to
 //                       this file
 // Expects the palette repo checked out beside this one (../palette).
 // From the repo root:

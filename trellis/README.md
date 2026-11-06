@@ -111,7 +111,7 @@ data/                       # GITIGNORED: upstream mirror, tables, corpus, MLM s
    - λ = 0 arms (the bases and the continued-MLM fine-tunes) have no trained μ head. They are scored with the fixed
      μ head of `reference_mu_arm` (`ft-id94-lam-1-s0`).
 7. **Promote** (`scripts/promote_cards.sh`, by hand) the cards into `source-data/`, from which the laptop builds the
-   figure data (`Snakefile`: `metrics_data` → `viz/metrics/data/`).
+   figure data (`Snakefile`: `metrics_data` → `manuscript/viz/metrics/data/`).
 
 ## The lattice sweep (exps A / B / C)
 
@@ -327,7 +327,7 @@ The other scaling checkpoints are not published. `retrain=false` fetches the pin
 **Laptop (figure data from the committed cards):**
 
 ```
-snakemake            # viz/metrics/data/{thinning,lambda,interaction,scaling,climb}.json + viz/metrics/meta.json
+snakemake            # manuscript/viz/metrics/data/{thinning,lambda,interaction,scaling,climb}.json + manuscript/viz/metrics/meta.json
 ```
 
 **Data prep (CPU).** Needs `trellis-protein` at `ca3c480` (+ numba, zstandard), AWS credentials, and roughly 1.5 h

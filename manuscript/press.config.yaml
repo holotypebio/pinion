@@ -1,6 +1,5 @@
 entry: next-step-prediction.md  # manuscript entry file
 supplement: next-step-prediction-supp.md
-figures_dir: ../viz             # portable component library (components at ../viz/<component>/)
 bib: next-step-prediction.bib   # BibTeX source
 theme: holotype                 # press's bundled Holotype house style
 home: { label: Holotype, href: / }  # link home, at the head of the Contents rail

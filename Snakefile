@@ -1,10 +1,10 @@
 # Build the manuscript's figure data.
 #
-# The lattice figures, the scaling figure and the climb figure (viz/metrics: thinning, lambda, interaction,
+# The lattice figures, the scaling figure and the climb figure (manuscript/viz/metrics: thinning, lambda, interaction,
 # scaling, climb) come from the trellis/ analysis: manifold trains each sweep arm on a GPU host and
 # trellis/scripts/report_card.py scores it; the committed cards (trellis/source-data/cards/trained/, and
 # cards-best/core50/ for the scaling figure) and the climb summary (trellis/source-data/climb-summary.json) are the
-# seam this workflow distills into the render-ready JSON the viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
+# seam this workflow distills into the render-ready JSON the manuscript/viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
 # Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`) and are wired in via
@@ -28,12 +28,12 @@ include: "trellis/trellis.smk"
 rule all:
     default_target: True
     input:
-        expand("viz/metrics/data/{fig}.json", fig=FIGURES),
-        "viz/metrics/meta.json",
+        expand("manuscript/viz/metrics/data/{fig}.json", fig=FIGURES),
+        "manuscript/viz/metrics/meta.json",
 
 
 rule metrics_data:
-    """Distill the trellis lattice cards and the climb summary into viz/metrics/data/<figure>.json (+ the
+    """Distill the trellis lattice cards and the climb summary into manuscript/viz/metrics/data/<figure>.json (+ the
     component's meta.json)."""
     input:
         script="scripts/build_metrics_data.py",
@@ -42,8 +42,8 @@ rule metrics_data:
         cards=glob.glob("trellis/source-data/cards/*/*.json") + glob.glob("trellis/source-data/cards-best/*/*.json"),
         climb="trellis/source-data/climb-summary.json",
     output:
-        expand("viz/metrics/data/{fig}.json", fig=FIGURES),
-        "viz/metrics/meta.json",
+        expand("manuscript/viz/metrics/data/{fig}.json", fig=FIGURES),
+        "manuscript/viz/metrics/meta.json",
     shell:
         ("python scripts/build_metrics_data.py --cards-root trellis/source-data/cards"
          " --best-root trellis/source-data/cards-best --sweep {input.sweep} --climb {input.climb}")
@@ -72,8 +72,8 @@ rule trellis:
 # other figures press reads. Not part of `rule all`: run `snakemake schematic_figures`, then
 # `press figures manuscript` for the PNGs the LaTeX build uses.
 # Each figure has its own script; all share scripts/svg_schematic.py (canvas, type scale, running example, IBM Plex
-# embedded from viz/lib/fonts).
-SCHEMATIC_LIB = ["scripts/svg_schematic.py"] + glob.glob("viz/lib/fonts/*.woff2")
+# embedded from manuscript/viz/lib/fonts).
+SCHEMATIC_LIB = ["scripts/svg_schematic.py"] + glob.glob("manuscript/viz/lib/fonts/*.woff2")
 
 
 rule task_figure:

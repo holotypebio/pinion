@@ -16,7 +16,7 @@ fitness-effects figure does.
 
 The SVG labels in IBM Plex Sans and sets tick numerals in IBM Plex Mono, both embedded as WOFF2 subset to the
 glyphs the figure uses, since an SVG loaded as an image has no page fonts (as for the other SVGs in
-manuscript/figures/). Fonts come from viz/lib/fonts/ (SIL OFL).
+manuscript/figures/). Fonts come from manuscript/viz/lib/fonts/ (SIL OFL).
 
     build_ablation_dfe_figure.py --bundle rubisco/source-data/fitness-effects \\
         --out manuscript/figures/rubisco-ablation-fitness-effects.svg
@@ -37,8 +37,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from palette import BLUE_RAMP, GRAY, ROLE  # noqa: E402
 
-FONT_SANS = ROOT / "viz/lib/fonts/IBMPlexSans-Variable.woff2"
-FONT_MONO = ROOT / "viz/lib/fonts/IBMPlexMono-400.woff2"
+FONT_SANS = ROOT / "manuscript/viz/lib/fonts/IBMPlexSans-Variable.woff2"
+FONT_MONO = ROOT / "manuscript/viz/lib/fonts/IBMPlexMono-400.woff2"
 
 ROWS = [  # (arm, seam, panel title, hexbin y label)
     ("loglinear", "dfe.loglinear.json", "Log-linear fixation", "Fixed γ, log-linear model"),

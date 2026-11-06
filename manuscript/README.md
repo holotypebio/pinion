@@ -3,10 +3,10 @@
 `press` (not yet publicly released) renders the Markdown-ish manuscript into a themed, self-contained HTML paper with inline interactive figures, math, and citations.
 
 - Entry: `next-step-prediction.md`
-- Config: `press.config.yaml` (entry, `figures_dir: ../viz`, `bib: next-step-prediction.bib`, `theme: holotype`)
+- Config: `press.config.yaml` (entry, `bib: next-step-prediction.bib`, `theme: holotype`)
 - Bibliography: `next-step-prediction.bib`
 - Theme: press's bundled `holotype` theme (`press/themes/holotype/`): Martina Plantijn text and headings, justified at 19/1.6 in a 660px column; IBM Plex Sans figures, captions and byline; IBM Plex Mono section numbers hanging in the margin, dates and code; a cool near-white page; ink links with the figures' blue underline. The theme carries the licensed Martina Plantijn. The static SVG figures label in embedded Plex Sans, residues in Plex Mono.
-- Interactive figure components live in `../viz/<component>/`
+- Interactive figure components live in `viz/<component>/`, where press looks by default; the analyses write their render-ready data there
 
 ## Install
 
@@ -26,7 +26,7 @@ From this directory:
 press preview .
 ```
 
-Open http://localhost:8000. The page hot-reloads on edits to the Markdown, the `.bib`, the theme, and the live `../viz` components and their data — the fast edit/refresh loop in place of the LaTeX PDF cycle.
+Open http://localhost:8000. The page hot-reloads on edits to the Markdown, the `.bib`, the theme, and the live `viz/` components and their data — the fast edit/refresh loop in place of the LaTeX PDF cycle.
 
 ## Build a static bundle
 

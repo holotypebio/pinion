@@ -21,10 +21,10 @@ S9_SEAM = [
 ]  # promoted by hand from the model stage's s9/data/bundle/
 
 # Render-ready figure data distilled from the committed seam (laptop-runnable, no GPU / no manifold). Only the dataset
-# file is declared: viz/fitness-effects/meta.json is shared with other analyses (rubisco) and is upserted by
+# file is declared: manuscript/viz/fitness-effects/meta.json is shared with other analyses (rubisco) and is upserted by
 # build_fitness_effects_data.py. Declaring it would let Snakemake delete it before the job runs, dropping the other
 # analyses' entries.
-S9_FIG = ["viz/fitness-effects/data/s9.json"]
+S9_FIG = ["manuscript/viz/fitness-effects/data/s9.json"]
 
 # --- Recipe sweep (λ × MLM-corpus) ------------------------------------------------------------
 # sweep.yaml is the single source of truth (arms + overrides); the per-arm card_curve.jsonl under curves/ is the
@@ -32,7 +32,7 @@ S9_FIG = ["viz/fitness-effects/data/s9.json"]
 # distilled from them by the laptop-runnable s9_card_curve_data rule.
 S9_SWEEP_DIR = "s9/source-data/sweep"
 S9_SWEEP_YAML = f"{S9_SWEEP_DIR}/sweep.yaml"
-S9_CARD_CURVE_FIG = ["viz/card-curve/data/s9-sweep.json", "viz/card-curve/meta.json"]
+S9_CARD_CURVE_FIG = ["manuscript/viz/card-curve/data/s9-sweep.json", "manuscript/viz/card-curve/meta.json"]
 with open(S9_SWEEP_YAML) as _S9_sfh:
     _S9_SWEEP = yaml.safe_load(_S9_sfh)
 S9_SWEEP_ARMS = [a["id"] for a in _S9_SWEEP["arms"]]                        # 6 arms (anchor + 5 lever arms)
@@ -71,7 +71,7 @@ rule all_s9:
 
 
 rule s9_fitness_effects_data:
-    """Distill the committed bundle into viz/fitness-effects/data/s9.json (+ root meta.json)."""
+    """Distill the committed bundle into manuscript/viz/fitness-effects/data/s9.json (+ root meta.json)."""
     input:
         script="scripts/build_fitness_effects_data.py",
         palette="scripts/palette.py",
@@ -87,12 +87,12 @@ rule s9_fitness_effects_data:
         mkdir -p logs/s9
         python scripts/build_fitness_effects_data.py --bundle s9/source-data/fitness-effects \
             --dataset s9 --label "Ribosomal protein S9 substitution forecast" \
-            --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+            --out-dir manuscript/viz/fitness-effects/data 2>&1 | tee {log}
         """
 
 
 rule s9_card_curve_data:
-    """Distill the committed recipe-sweep card curves into viz/card-curve/data/s9-sweep.json (+ meta.json)."""
+    """Distill the committed recipe-sweep card curves into manuscript/viz/card-curve/data/s9-sweep.json (+ meta.json)."""
     input:
         script="scripts/build_card_curve_data.py",
         palette="scripts/palette.py",
@@ -107,7 +107,7 @@ rule s9_card_curve_data:
         set -euo pipefail
         mkdir -p logs/s9
         python scripts/build_card_curve_data.py --sweep {S9_SWEEP_DIR} \
-            --out-dir viz/card-curve/data 2>&1 | tee {log}
+            --out-dir manuscript/viz/card-curve/data 2>&1 | tee {log}
         """
 
 

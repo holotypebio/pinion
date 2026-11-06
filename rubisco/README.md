@@ -206,8 +206,8 @@ git status --short rubisco/source-data viz manuscript/figures
 
 `snakemake rubisco` writes:
 
-- `viz/fitness-effects/data/rubisco.json` (`?dataset=rubisco`);
-- `viz/context-dependence/data/rubisco.json`;
+- `manuscript/viz/fitness-effects/data/rubisco.json` (`?dataset=rubisco`);
+- `manuscript/viz/context-dependence/data/rubisco.json`;
 - `source-data/ablation/ablation.json`;
 - `manuscript/figures/rubisco-ablation-fitness-effects.svg`.
 
@@ -361,7 +361,7 @@ panels of `#fig:rubisco-dnds`. The paper draws the two figures from the one fitn
 
 ### The context figure
 
-`viz/context-dependence/` is the paper's figure (`rubisco/scripts/build_context_figure.py` builds its data from the
+`manuscript/viz/context-dependence/` is the paper's figure (`rubisco/scripts/build_context_figure.py` builds its data from the
 committed context seams plus the tree):
 - **Row 1, the landscape across the tree:** (A) preference space over the connecting phylogeny, colored by clade or
   pathway (shared palette colors from `scripts/palette.py`, not the tree's Auspice scales); (B) C3→C4 convergence:
@@ -485,5 +485,5 @@ primary and 0.67 for log-linear. The aa arm's dump and the re-score are the last
 
 Like the other SVGs in `manuscript/figures/`, the figure embeds its fonts as WOFF2: IBM Plex Sans for labels and
 IBM Plex Mono for tick numerals and the legend's medians. Each font is subset to the glyphs the figure uses,
-because an SVG loaded as an image gets no page fonts. The faces come from `viz/lib/fonts/` (SIL OFL,
+because an SVG loaded as an image gets no page fonts. The faces come from `manuscript/viz/lib/fonts/` (SIL OFL,
 `OFL.txt`). The build is byte-reproducible.

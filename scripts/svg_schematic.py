@@ -4,7 +4,7 @@ scripts/build_model_figure.py, scripts/build_substitutions_figure.py): the palet
 width and type scale, the running example, and the drawing primitives.
 
 Text is IBM Plex Sans for labels and IBM Plex Mono for residues, embedded as WOFF2 subsets of
-the fonts in viz/lib/fonts (SIL OFL) -- only the glyphs a figure draws -- so a figure renders the
+the fonts in manuscript/viz/lib/fonts (SIL OFL) -- only the glyphs a figure draws -- so a figure renders the
 same as an <img> in the browser and as the PNG `press figures` makes for LaTeX. Every label is
 measured with the font's own advance widths, and emit() warns about any that runs off the
 canvas. Output is byte-reproducible.
@@ -19,7 +19,7 @@ import base64, io, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FONTS = ROOT / "viz/lib/fonts"
+FONTS = ROOT / "manuscript/viz/lib/fonts"
 
 # ---------------------------------------------------------------- palette ---
 INK      = "#0b0b0b"

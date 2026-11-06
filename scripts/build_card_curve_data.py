@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Distill the committed S9 recipe-sweep card curves into viz/card-curve/data/s9-sweep.json.
+"""Distill the committed S9 recipe-sweep card curves into manuscript/viz/card-curve/data/s9-sweep.json.
 
 Reads the sweep manifest (s9/source-data/sweep/sweep.yaml) + the per-arm card_curve.jsonl files under
 curves/, and emits one render-ready JSON for the `card-curve` viz component: three lever columns
@@ -14,7 +14,7 @@ Colour scheme (the shared palette's roles, scripts/palette.py):
 Identity is never colour-alone: every panel carries an ordered legend.
 
 Pure data prep so the component's render() stays pure. Run via `snakemake s9` (rule s9_card_curve_data) or:
-    python scripts/build_card_curve_data.py --sweep s9/source-data/sweep --out-dir viz/card-curve/data
+    python scripts/build_card_curve_data.py --sweep s9/source-data/sweep --out-dir manuscript/viz/card-curve/data
 """
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--sweep", default="s9/source-data/sweep", help="dir with sweep.yaml + curves/")
     ap.add_argument("--dataset", default="s9-sweep")
     ap.add_argument("--label", default="S9 recipe sweep — λ × MLM corpus")
-    ap.add_argument("--out-dir", default="viz/card-curve/data")
+    ap.add_argument("--out-dir", default="manuscript/viz/card-curve/data")
     args = ap.parse_args(argv)
 
     data = build(args.sweep)

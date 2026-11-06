@@ -99,7 +99,7 @@ wildcard_constraints:
 rule all_trellis:
     """Laptop seam: the lattice figure data, from the committed cards (no GPU, no fetch)."""
     input:
-        "viz/metrics/data/thinning.json",
+        "manuscript/viz/metrics/data/thinning.json",
 
 
 # ---- data prep (CPU) --------------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Distill the rbcL context-dependence seams into the paper's context figure data (viz/context-dependence).
+"""Distill the rbcL context-dependence seams into the paper's context figure data (manuscript/viz/context-dependence).
 
 One figure, five panels in two rows (notes/2026-10-14-rubisco-context-dependence-spec.md):
   row 1 — the landscape across the tree, and its convergence:
@@ -18,7 +18,7 @@ Writes ``<out-dir>/<dataset>.json`` and upserts the component-root ``meta.json``
 
     build_context_figure.py --embedding source-data/context/preference_embedding.json \\
         --shifts source-data/context/effect_shifts.json --auspice data/auspice/rbcL.auspice.json \\
-        --dataset rubisco --label "..." --out-dir viz/context-dependence/data
+        --dataset rubisco --label "..." --out-dir manuscript/viz/context-dependence/data
 """
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def walk(auspice):
 
 
 def color_rows(keys, scale, names=None, start=0):
-    """viz/lib/colors.js colorScale rows (``order`` from ``start``, so appended rows sort after)."""
+    """manuscript/viz/lib/colors.js colorScale rows (``order`` from ``start``, so appended rows sort after)."""
     return [{"variant": k, "color": scale.get(k, OTHER_COLOR), "display_name": (names or {}).get(k, k),
              "is_major": True, "order": start + n} for n, k in enumerate(keys)]
 

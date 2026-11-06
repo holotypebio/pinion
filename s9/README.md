@@ -225,10 +225,10 @@ snakemake --cores 1 s9/source-data/ablation/ablation.json
 # laptop
 snakemake --cores 1 s9
 snakemake --cores 1 s9_auspice_fitness
-git status --short s9/source-data viz/fitness-effects viz/card-curve
+git status --short s9/source-data manuscript/viz/fitness-effects manuscript/viz/card-curve
 ```
 
-`snakemake s9` builds `viz/fitness-effects/data/s9.json`, `viz/card-curve/data/s9-sweep.json` (with its metadata),
+`snakemake s9` builds `manuscript/viz/fitness-effects/data/s9.json`, `manuscript/viz/card-curve/data/s9-sweep.json` (with its metadata),
 and `s9/source-data/ablation/ablation.json` from the committed seams. `s9_auspice_fitness` builds
 `s9/data/auspice/actino.fitness.auspice.json` for [auspice.us](https://auspice.us); this large tree stays gitignored.
 Review and commit the promoted seams with the rebuilt figure data, plus `model.pin.yaml` and the updated
@@ -297,7 +297,7 @@ curves before explicit promotion. The dispatcher is resumable, skipping complete
 DFE-capable manifold ref as the primary (`65c6db7`, tag `s9-primary-65c6db7`). The committed sweep's provenance
 and hardware-rounding comparison are recorded in `sweep.yaml`.
 
-The `card-curve` viz component (`viz/card-curve/`) renders the 3×4 grid (A–L): rows are the three lever views
+The `card-curve` viz component (`manuscript/viz/card-curve/`) renders the 3×4 grid (A–L): rows are the three lever views
 above, columns are train/held-out nonsyn info gain and train/held-out median substitution γ. The broad-λ row
 runs dark → base → light purple for λ = 0 → 0.5 → 1, the narrow-λ row dark → base → light blue, and row 3
 pairs broad (purple) vs. narrow (blue), following the shared figure palette (`scripts/palette.py`); a dashed guide

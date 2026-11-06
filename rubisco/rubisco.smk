@@ -30,9 +30,9 @@ RUBISCO_SEAM = [
     "rubisco/source-data/fitness-effects/card_curve.jsonl",
 ]
 
-# Render-ready figure data. Only the dataset file is declared: viz/fitness-effects/meta.json is shared across analyses
+# Render-ready figure data. Only the dataset file is declared: manuscript/viz/fitness-effects/meta.json is shared across analyses
 # and is upserted by build_fitness_effects_data.py, so no rule declares it (S9 stays the default).
-RUBISCO_FIG = "viz/fitness-effects/data/rubisco.json"
+RUBISCO_FIG = "manuscript/viz/fitness-effects/data/rubisco.json"
 
 # Context-dependence (Analysis 1): the site-specific additive baseline. context_gain.py writes the committed
 # analysis result (source-data/context/context_gain.json) and the figure's context-free variant bundle
@@ -62,12 +62,12 @@ RUBISCO_EMBED_AUSPICE_OUT = "rubisco/data/auspice/rbcL.embedding.auspice.json"
 # Effect shifts (Analysis 3): which substitutions reshape other sites' effects, and do the reshapings predict later
 # evolution? Laptop/CPU from the same logp.rbcL.npz dump + the pinned 8RUC structure (residue-pair 3D distances).
 # effect_shifts.{json,branches.tsv} is the committed seam (promoted by hand from rubisco/data/context/). The paper's
-# context figure (viz/context-dependence) combines it with the Analysis 2 embedding seam.
+# context figure (manuscript/viz/context-dependence) combines it with the Analysis 2 embedding seam.
 RUBISCO_STRUCT_CIF = "rubisco/data/structure/8RUC-assembly1.cif"
 RUBISCO_STRUCT_DIST = "rubisco/data/structure/8ruc_min_dist.npz"
 RUBISCO_SHIFTS = "rubisco/source-data/context/effect_shifts.json"
 RUBISCO_SHIFTS_OUT = ["rubisco/data/context/effect_shifts.json", "rubisco/data/context/effect_shifts.branches.tsv"]
-RUBISCO_CONTEXT_FIG = "viz/context-dependence/data/rubisco.json"
+RUBISCO_CONTEXT_FIG = "manuscript/viz/context-dependence/data/rubisco.json"
 # C3->C4 landscape convergence: do independent origins shift the full selective-effect profile the same way?
 # Laptop/CPU from the same logp.rbcL.npz dump + the tree; c4_convergence.json is the committed seam (promoted by hand).
 RUBISCO_CONVERGENCE = "rubisco/source-data/context/c4_convergence.json"
@@ -123,7 +123,7 @@ rule all_rubisco:
 
 
 rule rubisco_fitness_effects_data:
-    """Distill the committed bundle into viz/fitness-effects/data/rubisco.json (+ upsert the root meta.json).
+    """Distill the committed bundle into manuscript/viz/fitness-effects/data/rubisco.json (+ upsert the root meta.json).
 
     Passes the context-free additive baseline (strat.additive.json + dfe.additive.json) as a `contextFree`
     variant, so the figure can toggle context-dependent <-> context-free (rubisco/scripts/context_gain.py), and
@@ -147,7 +147,7 @@ rule rubisco_fitness_effects_data:
         python scripts/build_fitness_effects_data.py --bundle rubisco/source-data/fitness-effects \
             --additive-bundle rubisco/source-data/fitness-effects --dnds {input.dnds} \
             --dataset rubisco --label "Rubisco large subunit (rbcL) substitution forecast" \
-            --out-dir viz/fitness-effects/data 2>&1 | tee {log}
+            --out-dir manuscript/viz/fitness-effects/data 2>&1 | tee {log}
         """
 
 
@@ -274,7 +274,7 @@ rule rubisco_ablation_dfe_figure:
     input:
         script="rubisco/scripts/build_ablation_dfe_figure.py",
         palette="scripts/palette.py",
-        fonts=["viz/lib/fonts/IBMPlexSans-Variable.woff2", "viz/lib/fonts/IBMPlexMono-400.woff2"],
+        fonts=["manuscript/viz/lib/fonts/IBMPlexSans-Variable.woff2", "manuscript/viz/lib/fonts/IBMPlexMono-400.woff2"],
         primary="rubisco/source-data/fitness-effects/dfe.json",
         arms=RUBISCO_ABLATION_DFE,
     output:
@@ -483,7 +483,7 @@ rule rubisco_dnds:
 
 
 rule rubisco_context_fig:
-    """The paper's context figure data (viz/context-dependence/data/rubisco.json + upsert of its meta.json) from the
+    """The paper's context figure data (manuscript/viz/context-dependence/data/rubisco.json + upsert of its meta.json) from the
     committed context seams (the Analysis 2 embedding, the C3->C4 convergence and the Analysis 3 effect shifts),
     plus the pinned tree (clade / pathway / parents for the preference-space panel)."""
     input:
@@ -509,5 +509,5 @@ rule rubisco_context_fig:
             --convergence {input.convergence} --shifts {input.shifts} \
             --auspice {input.auspice} --dataset rubisco --label "Rubisco large subunit (rbcL) context dependence" \
             --default-case {params.default_case} \
-            --out-dir viz/context-dependence/data 2>&1 | tee {log}
+            --out-dir manuscript/viz/context-dependence/data 2>&1 | tee {log}
         """
