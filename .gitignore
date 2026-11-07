@@ -14,7 +14,6 @@ next-step-prediction-supp.pdf
 manuscript/dist/
 manuscript/figures/mlm_logodds_selection_coefficient.png
 manuscript/figures/kappa_calibration_kimura_readout.png
-manuscript/figures/plm_site_conditional_frequencies.png
 
 # Errors from tests
 *.err

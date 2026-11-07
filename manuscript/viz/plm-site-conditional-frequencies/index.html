@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Site-conditional frequencies</title>
+<!-- IBM Plex Sans and Mono, shared across viz components. -->
+<link rel="stylesheet" href="../lib/fonts.css" />
+<style>
+    html, body { margin: 0; }
+    body { background: #fcfcfb; padding: 16px; }
+    #fig { max-width: 774px; margin: 0 auto; }   /* press's column */
+</style>
+<div id="fig"></div>
+<script type="module">
+    // ?layout=wide|narrow forces a composition; ?width=N sets the column (px) the figure is laid out for.
+    // The figure draws no data, as press mounts it (no dataset=).
+    import { render } from "./plm-site-conditional-frequencies.js";
+    import { checkFit } from "../lib/schematic.js";
+    const slot = document.getElementById("fig");
+    const params = new URLSearchParams(location.search);
+    if (params.get("width")) slot.style.width = `${params.get("width")}px`;
+    const fig = render(slot, undefined, { mode: "inline", layout: params.get("layout") ?? undefined });
+    const check = () => document.fonts.ready.then(() => checkFit(slot.querySelector("svg")));
+    new ResizeObserver(() => { const was = fig.layout; fig.resize(slot.clientWidth); if (fig.layout !== was) check(); })
+        .observe(slot);
+    check();
+</script>

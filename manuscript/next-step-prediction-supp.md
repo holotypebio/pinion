@@ -76,7 +76,7 @@ The standard MLM / pLM log-odds _is_ a selection coefficient.
 A perfectly calibrated model would give $\ell_\mathrm{mask} = \gamma$ exactly.
 In practice, neural classifiers are often miscalibrated [@guo2017calibration], so $\ell_\mathrm{mask}$ tracks $\gamma$ only up to an unknown overall scale.
 
-:::figure{#fig:plm_site_conditional_frequencies src=figures/plm_site_conditional_frequencies.svg}
+:::figure{#fig:plm_site_conditional_frequencies component=plm-site-conditional-frequencies}
 A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell_\mathrm{mask}$.
 :::
 
