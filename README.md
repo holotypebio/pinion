@@ -42,17 +42,11 @@ The paper lives in [`manuscript/`](manuscript/): Markdown and a BibTeX bibliogra
 the interactive figures from `manuscript/viz/` inline. press also prints the paper to PDF and writes LaTeX for journal submission.
 [`manuscript/README.md`](manuscript/README.md) covers installing press, previewing, and building.
 
-The schematic figures are drawn from no data, one per figure, on one canvas width and type scale, so their text reads
-the same size at column width, and one running example (K L Y G T, Y → F). They are moving from static SVGs to viz
-components, which reflow on phones.
-- The overviews of the task and the model are the `manuscript/viz/next-substitution-task` and
-  `manuscript/viz/next-substitution-model` components, on the shared `manuscript/viz/lib/schematic.js`. Each draws a
-  wide composition at column width and a stacked one below 600 px.
-- `scripts/build_substitutions_figure.py` draws why next-substitution training needs no equilibrium corpus
-  (`substitutions_recover_gamma.svg`) into `manuscript/figures/`, on `scripts/svg_schematic.py` with IBM Plex embedded
-  from `manuscript/viz/lib/fonts`. Regenerate it with `snakemake schematic_figures`.
-
-Then render the PNGs for print and LaTeX with `press figures manuscript`.
+The schematic figures are viz components that draw no data, one per figure (`manuscript/viz/next-substitution-task`,
+`next-substitution-model` and the supplement's four), on the shared `manuscript/viz/lib/schematic.js`. It holds one
+canvas width and type scale, so their text reads the same size at column width, and one running example (K L Y G T,
+Y → F). Each draws a wide composition at column width and a stacked one below 600 px, so it reflows on phones. Render
+their PNGs for print and LaTeX with `press figures manuscript`.
 
 ### Figure colors
 

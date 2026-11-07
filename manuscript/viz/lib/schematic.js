@@ -1,6 +1,7 @@
-// Shared drawing for the manuscript's schematic figures (next-substitution-task, next-substitution-model): the
-// palette, one canvas width and type scale, the drawing primitives, and the mount that picks a wide or a narrow
-// composition. A port of scripts/svg_schematic.py, which still draws the schematics not yet moved here.
+// Shared drawing for the manuscript's schematic figures (next-substitution-task, next-substitution-model and the
+// supplement's four): the palette, one canvas width and type scale, the running example, the drawing primitives and
+// shared parts, and the mount that picks a wide or a narrow composition. Ported from scripts/svg_schematic.py, which
+// drew them as static SVGs until the last moved here (it is in git history).
 //
 // Each schematic has two compositions on one type scale. Wide is 640 units set at column width: the desktop page, and
 // the PNG `press figures` renders for print and LaTeX. Narrow is 320 units with the stages stacked, used below 600 px
@@ -153,11 +154,11 @@ export function pen(parent) {
             });
         },
         // A straight arrow. The head is a path rather than a <marker>, whose id would be shared across the page when
-        // two schematics sit in one document; its geometry is svg_schematic.py's marker (viewBox 10, refX 8.6, size
-        // 6 x the stroke width).
-        arrow(x1, y1, x2, y2, { stroke = MUTED, sw = 1.1 } = {}) {
+        // two schematics sit in one document; its geometry is svg_schematic.py's marker (viewBox 10, refX 8.6), `head`
+        // stroke widths long.
+        arrow(x1, y1, x2, y2, { stroke = MUTED, sw = 1.1, head = 6 } = {}) {
             p.path(`M${r1(x1)},${r1(y1)} L${r1(x2)},${r1(y2)}`, { stroke, sw });
-            const k = (6 * sw) / 10, a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a);
+            const k = (head * sw) / 10, a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a);
             const pt = ([u, v]) => `${r1(x2 + k * (u * c - v * s))},${r1(y2 + k * (u * s + v * c))}`;
             return add("path", { d: `M${pt([-8, -4.1])} L${pt([0.4, 0])} L${pt([-8, 4.1])} Z`, fill: stroke });
         },
@@ -166,6 +167,26 @@ export function pen(parent) {
         },
     };
     return p;
+}
+
+// ------------------------------------------------------------- shared parts ---
+// Kimura fixation weight relative to a neutral mutation, φ(γ) = γ / (1 − e^−γ).
+export const phi = (g) => (Math.abs(g) < 1e-9 ? 1.0 : g / (1 - Math.exp(-g)));
+
+// The running example as bare residue tiles from x0 on the row at Y, with an ellipsis at each end: the focal site
+// either masked (cream "?") or the parent's residue (blue). x0 − 13 to x0 + 126.
+export function residueTiles(p, x0, Y, { masked = false } = {}) {
+    const BW = 20, BG = 3;
+    RES.forEach((res, i) => {
+        const x = x0 + i * (BW + BG), focal = i === FOC;
+        const m = masked && focal, f = !masked && focal;
+        p.rect(x, Y - 10, BW, 20, { r: 3, fill: m ? CREAM : f ? BLUEFILL : OFFW, stroke: m ? "#b9b3a2" : f ? BLUE : BOXLN,
+            sw: m || f ? 1.1 : 0.8 });
+        p.txt(x + BW / 2, Y + 5, m ? "?" : res, { size: F_RES, cls: "mono", fill: m ? "#6b6454" : f ? BLUE : INK,
+            anchor: "middle", weight: "600" });
+    });
+    p.txt(x0 - 8, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
+    p.txt(x0 + RES.length * (BW + BG) + 6, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
 }
 
 // ---------------------------------------------------------------- mount -----

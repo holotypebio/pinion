@@ -21,8 +21,8 @@
 // Returns { element, layout, resize(width?), destroy() }.
 
 import {
-    W, W_NARROW, F_HEAD, F_BODY, F_SMALL, F_RES, INK, TEXT, MUTED, FAINT, RULE, BLUE, BLUEFILL, BLUEPALE, RED,
-    REDFILL, CREAM, OFFW, BOXLN, GREY, GREYLN, RES, FOC, REF, ALT, mountSchematic,
+    W, W_NARROW, F_HEAD, F_SMALL, F_RES, INK, TEXT, MUTED, RULE, BLUE, BLUEFILL, BLUEPALE, RED,
+    REDFILL, CREAM, BOXLN, GREY, GREYLN, REF, ALT, phi, residueTiles, mountSchematic,
 } from "../lib/schematic.js";
 
 // ---- the example ------------------------------------------------------------
@@ -55,25 +55,9 @@ const PX = 534;
 
 const gx = (g) => CX0 + ((g - G_LO) / (G_HI - G_LO)) * (CX1 - CX0);
 const py = (ph) => CY1 - (ph / P_HI) * (CY1 - CY0);
-const phi = (g) => (Math.abs(g) < 1e-9 ? 1.0 : g / (1 - Math.exp(-g)));
 
 // ---- stages, at their wide coordinates ---------------------------------------
-
-// One input's residue tiles, bare as in the task figure, on the row at Y: the masked site is cream, the parent's focal
-// residue blue. x 31-170.
-function tiles(p, Y, masked) {
-    const { rect, txt } = p;
-    RES.forEach((res, i) => {
-        const x = BX0 + i * (BW + BG), focal = i === FOC;
-        const m = masked && focal, f = !masked && focal;
-        rect(x, Y - 10, BW, 20, { r: 3, fill: m ? CREAM : f ? BLUEFILL : OFFW, stroke: m ? "#b9b3a2" : f ? BLUE : BOXLN,
-            sw: m || f ? 1.1 : 0.8 });
-        txt(x + BW / 2, Y + 5, m ? "?" : res, { size: F_RES, cls: "mono", fill: m ? "#6b6454" : f ? BLUE : INK,
-            anchor: "middle", weight: "600" });
-    });
-    txt(BX0 - 8, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
-    txt(BX0 + RES.length * (BW + BG) + 6, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
-}
+// The inputs' tiles are ../lib/schematic.js's residueTiles from BX0: x 31-170.
 
 // The masked conditionals and their labels: x 284-360, y 280-354.
 function maskedConditionals(p) {
@@ -161,7 +145,7 @@ function wide(p) {
         [Y_SUB, false, "observed transitions", "nothing masked", BLUE],
     ]) {
         txt(IX0, Y - 20, head, { size: F_HEAD, fill: accent, weight: "600" });
-        tiles(p, Y, masked);
+        residueTiles(p, BX0, Y, { masked });
         txt(IX0 + 8, Y + 5, masked ? "*{ã}" : "*{a}", { fill: masked ? TEXT : BLUE });   // the protein the pLM reads
         txt(IX0, Y + 27, cap);
     }
@@ -214,7 +198,7 @@ function narrow(p) {
         [A_SUB, false, "observed transitions", "nothing masked", BLUE, "*{a}"],
     ]) {
         txt(A, YC - 20, head, { size: F_HEAD, fill: accent, weight: "600", anchor: "middle" });
-        tiles(p.at(A - mid, 0), YC, masked);
+        residueTiles(p.at(A - mid, 0), BX0, YC, { masked });
         txt(A, YC + 27, cap, { anchor: "middle" });
         arrow(A, 68, A, 84, { stroke: masked ? undefined : BLUE });
         txt(A + 6, 80, sym, { fill: accent });

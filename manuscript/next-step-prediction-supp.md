@@ -131,7 +131,7 @@ The entire parent protein $a$ remains visible, and a single unmasked forward pas
 Under this objective, $\ell$ is trained directly against observed substitutions rather than standing in for masked log-odds.
 We gather the scores for the single-nucleotide neighbors of $x$, apply the same fixation weights and normalize jointly over candidate positions and replacements.
 
-:::figure{#fig:substitutions_recover_gamma src=figures/substitutions_recover_gamma.svg}
+:::figure{#fig:substitutions_recover_gamma component=substitutions-recover-gamma}
 **Learning scaled selection coefficients from realized substitutions.**
 Wildtype-marginal scores of potential single-nucleotide mutations produce estimates of scaled selection coefficient $\gamma = \kappa \ell$.
 These $\gamma$ estimates are then converted into fixation probabilities and normalized to score realized substitutions.

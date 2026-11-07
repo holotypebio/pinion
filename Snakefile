@@ -66,30 +66,3 @@ rule trellis:
     data-prep and GPU-host rules."""
     input:
         rules.all_trellis.input,
-
-
-# The manuscript's schematic figures still drawn as SVGs: by scripts from no data into manuscript/figures/, committed
-# like the other figures press reads. Not part of `rule all`: run `snakemake schematic_figures`, then
-# `press figures manuscript` for the PNGs the LaTeX build uses.
-# Each figure has its own script; all share scripts/svg_schematic.py (canvas, type scale, running example, IBM Plex
-# embedded from manuscript/viz/lib/fonts). The task and model figures are viz components instead (manuscript/viz/
-# next-substitution-{task,model} on manuscript/viz/lib/schematic.js), so they reflow on phones.
-SCHEMATIC_LIB = ["scripts/svg_schematic.py"] + glob.glob("manuscript/viz/lib/fonts/*.woff2")
-
-
-rule substitutions_figure:
-    """Why next-substitution training needs no equilibrium corpus: sampled substitutions, their wildtype-marginal
-    scores, the Kimura tilt and P(m)."""
-    input:
-        script="scripts/build_substitutions_figure.py",
-        lib=SCHEMATIC_LIB,
-    output:
-        "manuscript/figures/substitutions_recover_gamma.svg",
-    shell:
-        "python scripts/build_substitutions_figure.py --out {output}"
-
-
-rule schematic_figures:
-    """Draw every schematic figure."""
-    input:
-        rules.substitutions_figure.output,
