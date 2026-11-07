@@ -1,6 +1,6 @@
-// Shared drawing for the manuscript's schematic figures (next-substitution-task): the palette, one canvas width and
-// type scale, the drawing primitives, and the mount that picks a wide or a narrow composition. A port of
-// scripts/svg_schematic.py, which still draws the schematics not yet moved here.
+// Shared drawing for the manuscript's schematic figures (next-substitution-task, next-substitution-model): the
+// palette, one canvas width and type scale, the drawing primitives, and the mount that picks a wide or a narrow
+// composition. A port of scripts/svg_schematic.py, which still draws the schematics not yet moved here.
 //
 // Each schematic has two compositions on one type scale. Wide is 640 units set at column width: the desktop page, and
 // the PNG `press figures` renders for print and LaTeX. Narrow is 320 units with the stages stacked, used below 600 px
@@ -63,17 +63,31 @@ function el(tag, attrs) {
 const r1 = (v) => Math.round(v * 10) / 10;
 
 const MARKS = {
-    _: { "baseline-shift": "sub", "font-size": "0.68em" },
-    "^": { "baseline-shift": "super", "font-size": "0.68em" },
+    _: { "font-size": "0.68em" },
+    "^": { "font-size": "0.68em" },
     "*": { "font-style": "italic" },
     "@": { fill: BLUE },
     "!": { fill: RED },
 };
+// Sub- and superscripts move by 0.38 of the surrounding size, where Chromium puts baseline-shift sub/super in these
+// fonts. They move with dy, the same in every browser (Firefox sets baseline-shift sub about half as deep), and the
+// run after one moves back.
+const SHIFT = { _: 0.38, "^": -0.38 };
 
-// The markup as DOM: text nodes, and a tspan for each mark, nested.
-function markup(parent, s) {
-    let buf = "";
-    const flush = () => { if (buf) { parent.appendChild(document.createTextNode(buf)); buf = ""; } };
+// The markup as DOM: text nodes, and a tspan for each mark, nested. `size` is the surrounding font size. Returns the
+// dy still owed when the text ends on a sub/superscript.
+function markup(parent, s, size) {
+    let buf = "", back = 0;
+    const tspan = (attrs = {}, dy = 0) => {        // a tspan that also pays back any dy owed
+        dy += back;
+        back = 0;
+        return parent.appendChild(el("tspan", { ...attrs, dy: dy ? Math.round(dy * 100) / 100 : null }));
+    };
+    const flush = () => {
+        if (!buf) return;
+        (back ? tspan() : parent).appendChild(document.createTextNode(buf));
+        buf = "";
+    };
     for (let i = 0; i < s.length;) {
         const ch = s[i];
         if (MARKS[ch] && s[i + 1] === "{") {
@@ -83,7 +97,9 @@ function markup(parent, s) {
                 else if (s[j] === "}") depth--;
             }
             flush();
-            markup(parent.appendChild(el("tspan", MARKS[ch])), s.slice(i + 2, j - 1));
+            const shift = (SHIFT[ch] ?? 0) * size;
+            const t = tspan(MARKS[ch], shift);
+            back = markup(t, s.slice(i + 2, j - 1), SHIFT[ch] ? size * 0.68 : size) - shift;
             i = j;
         } else {
             buf += ch;
@@ -91,6 +107,7 @@ function markup(parent, s) {
         }
     }
     flush();
+    return back;
 }
 
 // Drawing primitives into `parent` (an <svg> or <g>), with svg_schematic.py's signatures and defaults.
@@ -106,7 +123,7 @@ export function pen(parent) {
                 x: r1(x), y: r1(y), "font-family": cls === "mono" ? MONO : SANS, "font-size": size, fill,
                 "text-anchor": anchor === "start" ? null : anchor, "font-weight": weight,
             });
-            markup(t, s);
+            markup(t, s, size);
             return t;
         },
         rect(x, y, w, h, { r = 4, fill = "none", stroke = BOXLN, sw = 0.9, dash = null } = {}) {

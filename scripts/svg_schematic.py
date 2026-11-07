@@ -1,8 +1,8 @@
 """
-Shared drawing helpers for the manuscript's schematic SVGs (scripts/build_model_figure.py,
-scripts/build_substitutions_figure.py): the palette, one canvas width and type scale, the running
-example, and the drawing primitives. manuscript/viz/lib/schematic.js ports them for the schematics
-drawn as viz components (next-substitution-task), and the two should stay in step.
+Shared drawing helpers for the manuscript's schematic SVGs (scripts/build_substitutions_figure.py):
+the palette, one canvas width and type scale, the running example, and the drawing primitives.
+manuscript/viz/lib/schematic.js ports them for the schematics drawn as viz components
+(next-substitution-task, next-substitution-model), and the two should stay in step.
 
 Text is IBM Plex Sans for labels and IBM Plex Mono for residues, embedded as WOFF2 subsets of
 the fonts in manuscript/viz/lib/fonts (SIL OFL) -- only the glyphs a figure draws -- so a figure renders the

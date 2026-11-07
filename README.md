@@ -45,12 +45,12 @@ the interactive figures from `manuscript/viz/` inline. press also prints the pap
 The schematic figures are drawn from no data, one per figure, on one canvas width and type scale, so their text reads
 the same size at column width, and one running example (K L Y G T, Y → F). They are moving from static SVGs to viz
 components, which reflow on phones.
-- The overview of the task is the `manuscript/viz/next-substitution-task` component, on the shared
-  `manuscript/viz/lib/schematic.js`. It draws a wide composition at column width and a stacked one below 600 px.
-- `scripts/build_model_figure.py` draws the overview of the model (`next_substitution_model.svg`), and
-  `scripts/build_substitutions_figure.py` draws why next-substitution training needs no equilibrium corpus
-  (`substitutions_recover_gamma.svg`), both into `manuscript/figures/` on `scripts/svg_schematic.py` with IBM Plex
-  embedded from `manuscript/viz/lib/fonts`. Regenerate them with `snakemake schematic_figures`.
+- The overviews of the task and the model are the `manuscript/viz/next-substitution-task` and
+  `manuscript/viz/next-substitution-model` components, on the shared `manuscript/viz/lib/schematic.js`. Each draws a
+  wide composition at column width and a stacked one below 600 px.
+- `scripts/build_substitutions_figure.py` draws why next-substitution training needs no equilibrium corpus
+  (`substitutions_recover_gamma.svg`) into `manuscript/figures/`, on `scripts/svg_schematic.py` with IBM Plex embedded
+  from `manuscript/viz/lib/fonts`. Regenerate it with `snakemake schematic_figures`.
 
 Then render the PNGs for print and LaTeX with `press figures manuscript`.
 

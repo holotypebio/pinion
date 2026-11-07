@@ -86,7 +86,7 @@ $$P(m \mid x) = \frac{\mu(m \mid x) \; \phi(\gamma(m))}{\sum_{m'} \mu(m' \mid x)
 Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
 Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
-:::figure{#fig:next_substitution_model src=figures/next_substitution_model.svg}
+:::figure{#fig:next_substitution_model component=next-substitution-model dataset=model}
 **Pinion, a neural mutation–selection model.**
 A protein language model (pLM) is co-trained with masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
 The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.
