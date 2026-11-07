@@ -12,7 +12,6 @@ next-step-prediction-supp.pdf
 
 # press build output
 manuscript/dist/
-manuscript/figures/mlm_logodds_selection_coefficient.png
 manuscript/figures/kappa_calibration_kimura_readout.png
 
 # Errors from tests

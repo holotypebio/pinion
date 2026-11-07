@@ -56,7 +56,7 @@ $$\log \frac{\pi(v \mid a_{\setminus i})}{\pi(r \mid a_{\setminus i})} = 2 N_e\,
 Thus equilibrium log-odds measures the scaled selection coefficient [@halpern1998evolutionary].
 Because the comparison holds the rest of the sequence fixed, it includes the effects of epistasis.
 
-:::figure{#fig:mlm_logodds_selection_coefficient src=figures/mlm_logodds_selection_coefficient.svg}
+:::figure{#fig:mlm_logodds_selection_coefficient component=mlm-logodds-selection-coefficient}
 **Equilibrium residue frequencies encode fitness differences.**
 For a fixed sequence background, log-frequency odds gives the scaled selection coefficient.
 :::
