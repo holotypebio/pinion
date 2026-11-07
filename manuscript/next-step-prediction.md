@@ -250,41 +250,49 @@ Convergence holds at sites that kept their ancestral residue (mean cosine simila
 The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S [@studer2014stability; @parto2018molecular], which arose in 29 and 21 of the 36 origins respectively ([@fig:rubisco-context-pca]D).
 Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma$ per amino acid in a consistent direction, compared with 0.5 for the 95th percentile of placebo branches.
 
-## Performance comparison to other methods
+## Model performance comparison
 
-We compare model performance of the primary Mute model with comparison model ([@tbl:model-comparison]).
-This comparison transformer model directly predicts logits of next amino acid substitutions based on parent sequence rather than operating through fitness comparisons.
-Because the comparison model operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
+We compare model performance of the primary Pinion model with COMPARATOR in [@tbl:model-comparison].
+The COMPARATOR transformer model directly predicts logits of next amino acid substitutions based on parent sequence rather than operating through fitness comparisons.
+Because COMPARATOR operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
 We score AA-space information gain for realized amino acid substitutions and how often the realized amino acid substitution falls in the model's top 10% of candidates.
-We observe improved performance of Mute over comparison model for S9 (+0.51 nats of info gain), for Rubisco (+0.21 nats of info gain) and for PROTEIN3 (XXX nats of info gain).
-Here, we used a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Mute and the comparison model.
+We compare to COMPARATOR trained at the published 32 epochs as well as 64 epochs as we saw continued improvement in performance on held-out clades with longer training.
+We observe improved performance of Pinion over COMPARATOR for S9 (+0.51 nats of info gain) and for Rubisco (+0.21 nats of info gain).
+We also compare directly to PROTEIN with a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Pinion and COMPARATOR, finding equivalent performance in the two models.
 
-:::table{#tbl:model-comparison}
+:::table{#tbl:model-comparison .small}
 **Next-substitution prediction in amino-acid space.**
 Each realized substitution is scored against all $19n$ single amino-acid changes available from its parent amino acid sequence $a$.
 Information gain is measured relative to the uniform null and recall@10% is the fraction of substitutions ranked within the top 10% of candidates.
 Parentheses give 95% confidence intervals.
 
-| Protein  | Model            | AA-space info gain | AA-space recall@10% |
-|:---------|:---------------------|:----------------:|:-------------:|
-| S9       | Uniform null         | 0.00             | 10%           |
-|          | Comparison model     | 2.21 (2.04–2.38) | 87% (83%–90%) |
-|          | Mute                 | 2.72 (2.55–2.88) | 94% (91%–96%) |
-| Rubisco  | Uniform null         | 0.00             | 10%           |
-|          | Comparison model     | 3.38 (3.17–3.56) | 91% (89%–93%) |
-|          | Mute                 | 3.59 (3.41–3.76) | 92% (91%–94%) |
-| PROTEIN3 | Uniform null         | XXX              | XXX           |
-|          | Comparison model     | XXX              | XXX           |
-|          | Mute                 | XXX              | XXX           |
+| Protein  | Model                   | AA-space info gain | AA-space recall@10% |
+|:---------|:--------------------------------|:----------------:|:-------------:|
+| S9       | Pinion at 1 epoch               | 2.72 (2.55–2.88) | 94% (91%–96%) |
+|          | Pinion pure subst $\lambda = 1$ | 2.57 (2.41–2.72) | 93% (90%–95%) |
+|          | Pinion AA-space training        | 2.51 (2.32–2.67) | 91% (87%–94%) |
+|          | COMPARATOR at 32 epochs         | 2.13 (1.98–2.27) | 85% (82%–88%) | 
+|          | COMPARATOR at 64 epochs         | 2.21 (2.04–2.38) | 87% (83%–90%) |
+| Rubisco  | Pinion at 1 epoch               | 3.59 (3.41–3.76) | 92% (91%–94%) |
+|          | Pinion pure subst $\lambda = 1$ | 3.52 (3.33–3.69) | 92% (90%–94%) |
+|          | Pinion AA-space training        | 3.52 (3.33–3.69) | 91% (90%–93%) |
+|          | COMPARATOR at 32 epochs         | 3.28 (3.07–3.46) | 91% (88%–93%) |
+|          | COMPARATOR at 64 epochs         | 3.38 (3.17–3.56) | 91% (89%–93%) |
+| PROTEIN  | Pinion at 1 epoch               | 2.82 (2.67–2.97) | 93% (92%–94%) |
+|          | Pinion pure subst $\lambda = 1$ | 2.79 (2.65–2.93) | 93% (91%–94%) |
+|          | Pinion AA-space training        | 2.90 (2.75–3.05) | 94% (92%–95%) |
+|          | COMPARATOR at 32 epochs         | 2.76 (2.55–2.95) | 93% (90%–94%) |
+|          | COMPARATOR at 64 epochs         | 2.82 (2.61–3.02) | 93% (92%–95%) |
 :::
 
-Beyond differences in model size and the ability to fine-tune a base pLM, there are other key differences between Mute and the comparison transformer model.
-One such primary difference in model formulation is our working in DNA-space and translating to amino acids to assign fitness.
-This constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
-We find that an ablated model trained in amino acid space degrades performance with drops in AA-space info gain of −0.21 nats for S9, −0.07 nats for Rubisco and XXX nats for PROTEIN3.
-Another difference in model formulation is co-training with $L_\mathrm{MLM}$ objective rather than solely training under the $L_\mathrm{subst}$ objective.
-We find that moving to pure substitution objective in the primary Mute model results in drops in AA-space info gain of –0.15 nats for S9, –0.07 nats for Rubisco and XXX nats for PROTEIN3.
-Additionally, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas the comparator model predicts next substitutions without allowing interrogation of fitness effects.
+Beyond differences in model size and the ability to fine-tune a base pLM, there are other key differences between Pinion and COMPARATOR.
+One difference in model formulation is co-training with $L_\mathrm{MLM}$ objective rather than solely training under a substitution-based objective.
+We find that moving to pure substitution objective in the primary Pinion model results in drops in AA-space info gain of –0.15 nats for S9, –0.07 nats for Rubisco and –0.03 nats for PROTEIN.
+Another difference in model formulation is that Pinion is formulated in DNA-space, which constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
+We find that an ablated model trained in amino acid space degrades performance with drops in AA-space info gain of −0.21 nats for S9 and −0.07 nats for Rubisco, but improved performance of +0.08 nats for PROTEIN.
+
+Thus there seems to be a spectrum in degree of adaptation, non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
+Beyond performance comparisons, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas COMPARATOR predicts next substitutions without allowing interrogation of fitness effects.
 
 # Discussion
 
