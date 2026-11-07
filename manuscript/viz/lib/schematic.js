@@ -1,7 +1,7 @@
-// Shared drawing for the manuscript's schematic figures (next-substitution-task, next-substitution-model and the
-// supplement's four): the palette, one canvas width and type scale, the running example, the drawing primitives and
-// shared parts, and the mount that picks a wide or a narrow composition. Ported from scripts/svg_schematic.py, which
-// drew them as static SVGs until the last moved here (it is in git history).
+// Shared drawing for the manuscript's schematic figures (next-substitution-task, next-substitution-model, the
+// supplement's four, and eval-levels): the palette, one canvas width and type scale, the running example, the drawing
+// primitives and shared parts, and the mount that picks a wide or a narrow composition. Ported from
+// scripts/svg_schematic.py, which drew them as static SVGs until the last moved here (it is in git history).
 //
 // Each schematic has two compositions on one type scale. Wide is 640 units set at column width: the desktop page, and
 // the PNG `press figures` renders for print and LaTeX. Narrow is 320 units with the stages stacked, used below 600 px

@@ -1,32 +1,32 @@
-// Four levels of evaluation.
+// Four levels of evaluation (#fig:evaluation, the supplement's lattice proteins).
 //
-// A schematic of how held-out data is drawn at four increasing distances from
-// training. Each dot is a sequence; connecting segments are substitutions.
-// Colour is binary — training data (blue) vs held-out data (gold) — and the four
-// levels are numbered: (1) train, (2) held-out clade, (3) held-out trajectory,
-// (4) held-out ligand. Within one training landscape (a fixed ligand) the model
-// sees a phylogenetic tree (train) with one excised clade (held-out clade) and
-// independent walks on the same landscape (held-out trajectory); an entirely new
-// ligand is a new landscape (held-out ligand).
+// A schematic of how held-out data is drawn at four increasing distances from training. Each dot is a sequence;
+// connecting segments are substitutions. Colour is binary — training data (blue) vs held-out data (gold) — and the four
+// levels are numbered: (1) train, (2) held-out clade, (3) held-out trajectory, (4) held-out ligand. Within one training
+// landscape (a fixed ligand) the model sees a phylogenetic tree (train) with one excised clade (held-out clade) and
+// independent walks on the same landscape (held-out trajectory); an entirely new ligand is a new landscape (held-out
+// ligand).
 //
-// Pure SVG, no dependencies. Colour belongs to data; chrome is achromatic ink.
+// Two compositions on the shared schematic canvas and type scale (../lib/schematic.js). Wide (640 units) sets the two
+// ligands' cards side by side with the four levels along their foot. Narrow (320 units, phones) stacks the cards, the
+// tree above the trajectories in Ligand A, and sets each level beside the thing it names. The tree and the trajectories
+// are laid out from their boxes, so each composition sizes them to fit; the text stays the shared type scale.
+//
+// data = {
+//   colors: { train, heldout, ligand },
+//   legend: [{ label, key }],                                    // key: a colors key
+//   trainingRegion: { primaryLigand: { label, glyph: [[x, y], …] }, treeLabel, trajLabel },
+//   newRegion: { ligands: [{ label, glyph }] },
+//   levels: [{ n, label, heldout }],                             // in order: train, clade, trajectory, ligand
+// }
+// opts = { mode?, width?, layout?: "wide" | "narrow" }   // layout forces a composition; mode is ignored
+//
+// Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
+// Returns { element, layout, resize(width?), destroy() }.
 
-const SVGNS = "http://www.w3.org/2000/svg";
+import { W, W_NARROW, F_HEAD, F_SMALL, INK, BOXLN, mountSchematic } from "../lib/schematic.js";
 
-const INK = "var(--ink, #181b1e)";
-const PAPER = "var(--paper, #f9fafb)";
-const INK_FILL = "var(--ink-fill, #3e4144)";
-const INK_MUTED = "var(--ink-muted, #686b6e)";
-const LINE = "var(--line, #d3d4d6)";
-const MONO = "var(--mono, 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace)";
-// Labels take the host theme's figure font when it sets one, else mono.
-const FIGURE = `var(--figure-font, ${MONO})`;
-
-const VIEW_W = 1200;
-const VIEW_H = 660;
-
-// Schematic tree topologies (parent map + per-node depth + tip order + excised
-// clade). Geometry is illustrative; the footnote says as much.
+// Schematic tree topology (parent map + per-node depth + tip order + excised clade). Geometry is illustrative.
 const MAIN_TREE = {
     root: "R",
     parent: { P: "R", Q: "R", P1: "P", C: "P", T1: "P1", T2: "P1", T3: "C", T4: "C", Q1: "Q", T7: "Q", T5: "Q1", T6: "Q1" },
@@ -35,12 +35,7 @@ const MAIN_TREE = {
     clade: ["C", "T3", "T4"],
 };
 
-function svg(tag, attrs = {}, style = null) {
-    const e = document.createElementNS(SVGNS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    if (style) Object.assign(e.style, style);
-    return e;
-}
+const DOT_LINE = 0.5;                            // the thin ink outline of every dot and ligand cell
 
 function luminance(hex) {
     const m = hex.replace("#", "");
@@ -50,163 +45,133 @@ function luminance(hex) {
     const b = lin(parseInt(m.slice(4, 6), 16) / 255);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-function labelColor(fill) {
-    if (typeof fill !== "string" || fill[0] !== "#") return PAPER;
-    return luminance(fill) > 0.45 ? "#181b1e" : PAPER;
+const labelColor = (fill) => (typeof fill === "string" && fill[0] === "#" && luminance(fill) > 0.45 ? INK : "#fff");
+
+// ---- parts, each laid out from where it is told to go ----------------------------
+
+// A dot-chain: substitutions between sequences.
+function chain(p, pts, color, r) {
+    p.path(pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" "), { stroke: color, sw: 1.3 });
+    for (const [x, y] of pts) p.circ(x, y, r, { fill: color, stroke: INK, sw: DOT_LINE });
+}
+
+// A rectangular cladogram in `box`: horizontal branches are dot-chains, a dot every `dotGap` or so; vertical
+// connectors are thin lines. Branches are training blue, the excised clade held-out gold, or all `color`.
+function tree(p, C, box, { dotGap = 8, r = 2.2, color = null } = {}) {
+    const spec = MAIN_TREE;
+    const children = {};
+    for (const [c, pa] of Object.entries(spec.parent)) (children[pa] ||= []).push(c);
+    const maxD = Math.max(...Object.values(spec.depth));
+    const y = {};
+    spec.tips.forEach((t, i) => { y[t] = box.y + ((i + 0.5) / spec.tips.length) * box.h; });
+    const internals = Object.keys(spec.depth).filter((id) => children[id]).sort((a, b) => spec.depth[b] - spec.depth[a]);
+    for (const id of internals) y[id] = children[id].reduce((s, c) => s + y[c], 0) / children[id].length;
+    const clade = new Set(spec.clade);
+    const px = (id) => box.x + (spec.depth[id] / maxD) * box.w;
+    const col = (id) => color ?? (clade.has(id) ? C.heldout : C.train);
+
+    for (const [child, parent] of Object.entries(spec.parent)) {
+        const cc = col(child);
+        p.line(px(parent), y[parent], px(parent), y[child], { stroke: cc, sw: 1.1 });
+        const d = px(child) - px(parent), nd = Math.max(2, Math.round(d / dotGap));
+        chain(p, Array.from({ length: nd + 1 }, (_, i) => [px(parent) + d * (i / nd), y[child]]), cc, r);
+    }
+    p.circ(px(spec.root), y[spec.root], r, { fill: col(spec.root), stroke: INK, sw: DOT_LINE });
+}
+
+// Independent trajectories: one straight 9-dot chain per row, from x0 across w.
+function trajectories(p, x0, w, rows, r) {
+    for (const [y, color] of rows) chain(p, Array.from({ length: 9 }, (_, i) => [x0 + (w * i) / 8, y]), color, r);
+}
+
+// A ligand's glyph: its cells, `cell` units square.
+function glyph(p, C, cells, x, y, cell = 5) {
+    for (const [cx, cy] of cells) p.rect(x + cx * cell, y + cy * cell, cell, cell, { r: 0, fill: C.ligand, stroke: INK, sw: DOT_LINE });
+}
+const glyphW = (cells, cell = 5) => (Math.max(...cells.map((c) => c[0])) + 1) * cell;
+
+// A ligand's card heading: its glyph and name.
+function heading(p, C, ligand, x, y) {
+    glyph(p, C, ligand.glyph, x, y - 9);
+    p.txt(x + glyphW(ligand.glyph) + 7, y, ligand.label, { size: F_HEAD, fill: INK, weight: "600" });
+}
+
+// A numbered level: its disc, coloured training or held-out, and its name.
+function badge(p, C, level, cx, cy) {
+    const fill = level.heldout ? C.heldout : C.train;
+    p.circ(cx, cy, 8, { fill, stroke: INK, sw: DOT_LINE });
+    p.txt(cx, cy + 3.6, String(level.n), { size: F_SMALL, fill: labelColor(fill), weight: "600", anchor: "middle" });
+    p.txt(cx + 13, cy + 4, level.label, { size: F_HEAD, fill: INK, weight: "600" });
+}
+
+// The legend: a dot and a label per entry, at fixed positions (the labels' widths measured in Plex Sans).
+function legend(p, C, entries, at) {
+    entries.forEach(({ label, key }, k) => {
+        const [x, y] = at[k];
+        p.circ(x, y, 4.5, { fill: C[key], stroke: INK, sw: DOT_LINE });
+        p.txt(x + 10, y + 3.5, label);
+    });
+}
+
+const card = (p, x0, y0, x1, y1) => p.rect(x0, y0, x1 - x0, y1 - y0, { r: 6, stroke: BOXLN, sw: 1.0 });
+
+// ---- wide: the two ligands side by side, the levels along their foot -------------
+function wide(p, data) {
+    const C = data.colors, tr = data.trainingRegion, lig = data.newRegion.ligands[0], lv = data.levels;
+    const train6 = Array.from({ length: 6 }, (_, i) => [86 + 16 * i, C.train]);
+
+    legend(p, C, data.legend, [[456, 16], [551, 16]]);
+
+    card(p, 14, 30, 446, 252);
+    heading(p, C, tr.primaryLigand, 24, 49);
+    p.txt(24, 70, tr.treeLabel);
+    tree(p, C, { x: 30, y: 80, w: 196, h: 120 });
+    p.txt(256, 70, tr.trajLabel);
+    trajectories(p, 258, 168, [...train6, [184, C.heldout], [200, C.heldout]], 2.2);
+    badge(p, C, lv[0], 32, 230);
+    badge(p, C, lv[1], 132, 230);
+    badge(p, C, lv[2], 266, 230);
+
+    card(p, 460, 30, 626, 252);
+    heading(p, C, lig, 470, 49);
+    p.txt(470, 70, tr.treeLabel, { size: F_SMALL });
+    tree(p, C, { x: 474, y: 80, w: 138, h: 68 }, { dotGap: 9, r: 1.8, color: C.heldout });
+    p.txt(470, 168, tr.trajLabel, { size: F_SMALL });
+    trajectories(p, 476, 136, [182, 196, 210].map((y) => [y, C.heldout]), 1.9);
+    badge(p, C, lv[3], 478, 230);
+}
+
+// ---- narrow: the cards stacked, each level beside what it names -----------------
+const NARROW_H = 540;
+
+function narrow(p, data) {
+    const C = data.colors, tr = data.trainingRegion, lig = data.newRegion.ligands[0], lv = data.levels;
+    const train6 = Array.from({ length: 6 }, (_, i) => [246 + 14 * i, C.train]);
+
+    legend(p, C, data.legend, [[8, 12], [104, 12]]);
+
+    card(p, 4, 26, 316, 382);
+    heading(p, C, tr.primaryLigand, 14, 45);
+    p.txt(14, 66, tr.treeLabel);
+    tree(p, C, { x: 20, y: 76, w: 272, h: 110 });
+    badge(p, C, lv[0], 22, 206);
+    badge(p, C, lv[1], 160, 206);
+    p.txt(14, 232, tr.trajLabel);
+    trajectories(p, 22, 272, [...train6, [334, C.heldout], [348, C.heldout]], 2.2);
+    badge(p, C, lv[2], 22, 368);
+
+    card(p, 4, 394, 316, 534);
+    heading(p, C, lig, 14, 413);
+    p.txt(14, 434, tr.treeLabel, { size: F_SMALL });
+    tree(p, C, { x: 20, y: 444, w: 126, h: 56 }, { dotGap: 9, r: 1.8, color: C.heldout });
+    p.txt(164, 434, tr.trajLabel, { size: F_SMALL });
+    trajectories(p, 168, 132, [452, 468, 484].map((y) => [y, C.heldout]), 1.9);
+    badge(p, C, lv[3], 22, 520);
 }
 
 export function render(container, data, opts = {}) {
-    const C = data.colors;
-
-    const root = document.createElement("div");
-    Object.assign(root.style, { fontFamily: FIGURE, color: INK, maxWidth: "1080px", margin: "0 auto" });
-    container.appendChild(root);
-
-    const scene = svg("svg", { viewBox: `0 28 ${VIEW_W} 460`, preserveAspectRatio: "xMidYMid meet" });
-    Object.assign(scene.style, { display: "block", width: "100%", height: "auto" });
-    root.appendChild(scene);
-
-    // --- primitives ----------------------------------------------------------
-    const text = (x, y, s, { size = 14, weight = 400, fill = INK_FILL, anchor = "start", mid = false } = {}) => {
-        const t = svg("text", { x, y, "text-anchor": anchor, "font-size": size }, { fill, fontFamily: FIGURE, fontWeight: weight });
-        if (mid) t.setAttribute("dominant-baseline", "central");
-        t.textContent = s;
-        return t;
-    };
-    const mtext = (x, y, s, opts = {}, lineH = 18) => {
-        const g = svg("g");
-        String(s).split("\n").forEach((ln, i) => g.appendChild(text(x, y + i * lineH, ln, opts)));
-        return g;
-    };
-    const dot = (x, y, color, r) => svg("circle", { cx: x, cy: y, r }, { fill: color, stroke: INK, strokeWidth: 0.6 });
-    const chain = (pts, color, r) => {
-        const g = svg("g");
-        g.appendChild(svg("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" ") },
-            { fill: "none", stroke: color, strokeWidth: 2.4, strokeLinejoin: "round", strokeLinecap: "round" }));
-        for (const [x, y] of pts) g.appendChild(dot(x, y, color, r));
-        return g;
-    };
-
-    // wavy independent trajectory: a horizontal dot-chain with gentle wiggle
-    function trajRow(x0, y0, w, n, amp, phase, color, r = 4) {
-        const pts = [];
-        for (let i = 0; i < n; i++) pts.push([x0 + (w * i) / (n - 1), y0 + amp * Math.sin(i * 0.8 + phase)]);
-        return chain(pts, color, r);
-    }
-    // one straight dot-chain per colour in `colors` (row per entry)
-    function trajStack(x0, y0, w, gap, n, colors, r = 4) {
-        const g = svg("g");
-        colors.forEach((color, i) => g.appendChild(trajRow(x0, y0 + i * gap, w, n, 0, 0, color, r)));
-        return g;
-    }
-
-    // rectangular cladogram; horizontal branches are dot-chains (substitutions),
-    // vertical connectors are thin lines; branch colour = train blue or clade gold
-    function drawTree(spec, box, { dotGap = 15, r = 4, color = null } = {}) {
-        const g = svg("g");
-        const children = {};
-        for (const [c, p] of Object.entries(spec.parent)) (children[p] ||= []).push(c);
-        const maxD = Math.max(...Object.values(spec.depth));
-        const nTips = spec.tips.length;
-        const y = {};
-        spec.tips.forEach((t, i) => { y[t] = box.y + ((i + 0.5) / nTips) * box.h; });
-        const internals = Object.keys(spec.depth).filter((id) => children[id]).sort((a, b) => spec.depth[b] - spec.depth[a]);
-        for (const id of internals) y[id] = children[id].reduce((s, c) => s + y[c], 0) / children[id].length;
-        const cladeSet = new Set(spec.clade || []);
-        const px = (id) => box.x + (spec.depth[id] / maxD) * box.w;
-        const col = (id) => color ?? (cladeSet.has(id) ? C.heldout : C.train);
-
-        for (const [child, parent] of Object.entries(spec.parent)) {
-            const cc = col(child);
-            g.appendChild(svg("line", { x1: px(parent), y1: y[parent], x2: px(parent), y2: y[child] },
-                { stroke: cc, strokeWidth: 2, strokeLinecap: "round" }));
-            const d = px(child) - px(parent), nd = Math.max(2, Math.round(d / dotGap));
-            const pts = [];
-            for (let i = 0; i <= nd; i++) pts.push([px(parent) + d * (i / nd), y[child]]);
-            g.appendChild(chain(pts, cc, r));
-        }
-        g.appendChild(dot(px(spec.root), y[spec.root], col(spec.root), r));
-        return g;
-    }
-
-    function glyph(cells, x, y, cell = 9) {
-        const g = svg("g");
-        for (const [cx, cy] of cells)
-            g.appendChild(svg("rect", { x: x + cx * cell, y: y + cy * cell, width: cell, height: cell },
-                { fill: C.ligand, stroke: INK, strokeWidth: 0.6 }));
-        return g;
-    }
-    const glyphW = (cells, cell = 9) => (Math.max(...cells.map((c) => c[0])) + 1) * cell;
-
-    function badge(cx, cy, n, heldout) {
-        const g = svg("g");
-        const fill = heldout ? C.heldout : C.train;
-        g.appendChild(svg("circle", { cx, cy, r: 13 }, { fill, stroke: INK, strokeWidth: 0.6 }));
-        g.appendChild(text(cx, cy + 1, String(n), { size: 15, weight: 700, fill: labelColor(fill), anchor: "middle", mid: true }));
-        return g;
-    }
-    // a numbered level: badge + coloured label + muted description
-    function level(cx, cy, lv) {
-        const g = svg("g");
-        g.appendChild(badge(cx, cy, lv.n, lv.heldout));
-        g.appendChild(text(cx + 22, cy, lv.label, { size: 16, weight: 700, fill: INK_FILL, mid: true }));
-        return g;
-    }
-
-    // --- compose -------------------------------------------------------------
-    function build() {
-        scene.replaceChildren();
-        const tr = data.trainingRegion, nr = data.newRegion, lv = data.levels;
-
-        // legend (right-aligned to the right card's edge)
-        {
-            const size = 15, r = 8, gap = 14, itemGap = 44;
-            const wOf = (s) => 2 * r + gap + s.length * size * 0.6;
-            const total = wOf(data.legend[0].label) + itemGap + wOf(data.legend[1].label);
-            let lx = 1168 - total;
-            for (const item of data.legend) {
-                const color = item.key === "train" ? C.train : C.heldout;
-                scene.appendChild(dot(lx + r, 40, color, r));
-                scene.appendChild(text(lx + 2 * r + gap, 45, item.label, { size, fill: INK_FILL }));
-                lx += wOf(item.label) + itemGap;
-            }
-        }
-
-        // region cards (tight corners); data-chrome lets a theme restyle non-data chrome
-        scene.appendChild(svg("rect", { x: 32, y: 70, width: 806, height: 410, rx: 5, "data-chrome": "panel" }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
-        scene.appendChild(svg("rect", { x: 864, y: 70, width: 304, height: 410, rx: 5, "data-chrome": "panel" }, { fill: PAPER, stroke: LINE, strokeWidth: 1.5 }));
-
-        // ---- LEFT: Ligand A (a seen ligand) ----
-        const lg = tr.primaryLigand;
-        scene.appendChild(glyph(lg.glyph, 52, 92));
-        scene.appendChild(text(52 + glyphW(lg.glyph) + 12, 108, lg.label, { size: 16, weight: 700, fill: INK_FILL }));
-
-        scene.appendChild(text(52, 150, tr.treeLabel, { size: 14, fill: INK_MUTED }));
-        scene.appendChild(text(500, 150, tr.trajLabel, { size: 14, fill: INK_MUTED }));
-
-        scene.appendChild(drawTree(MAIN_TREE, { x: 66, y: 170, w: 386, h: 224 }));
-        // most independent trajectories on a landscape are training data (blue);
-        // a held-out subset (gold) is the held-out-trajectory evaluation
-        scene.appendChild(trajStack(500, 184, 300, 30, 9, [C.train, C.train, C.train, C.train, C.train, C.train]));
-        scene.appendChild(trajStack(500, 372, 300, 30, 9, [C.heldout, C.heldout]));
-
-        // ---- RIGHT: Ligand B (a held-out ligand — entirely gold) ----
-        const bLig = nr.ligands[0];
-        scene.appendChild(glyph(bLig.glyph, 884, 92, 8));
-        scene.appendChild(text(884 + glyphW(bLig.glyph, 8) + 12, 108, bLig.label, { size: 16, weight: 700, fill: INK_FILL }));
-        scene.appendChild(text(884, 150, tr.treeLabel, { size: 13, fill: INK_MUTED }));
-        scene.appendChild(drawTree(MAIN_TREE, { x: 892, y: 168, w: 250, h: 132 }, { dotGap: 16, r: 3, color: C.heldout }));
-        scene.appendChild(text(884, 328, tr.trajLabel, { size: 13, fill: INK_MUTED }));
-        scene.appendChild(trajStack(896, 348, 250, 28, 9, [C.heldout, C.heldout, C.heldout], 3.5));
-
-        // the four evaluation levels, inline along the bottom (1-3 evenly spaced
-        // across Ligand A, 4 aligned to Ligand B's content)
-        scene.appendChild(level(65, 448, lv[0]));
-        scene.appendChild(level(296, 448, lv[1]));
-        scene.appendChild(level(606, 448, lv[2]));
-        scene.appendChild(level(897, 448, lv[3]));
-    }
-
-    build();
-    return { element: root, resize() {}, destroy() { root.remove(); } };
+    return mountSchematic(container, opts, {
+        wide: { w: W, y0: 6, h: 252, draw: (p) => wide(p, data) },
+        narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: (p) => narrow(p, data) },
+    });
 }

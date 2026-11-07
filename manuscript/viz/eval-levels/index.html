@@ -1,32 +1,29 @@
 <!doctype html>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Evaluation levels</title>
-<!-- IBM Plex Mono + --mono, shared across viz components. -->
+<!-- IBM Plex Sans and Mono, shared across viz components. -->
 <link rel="stylesheet" href="../lib/fonts.css" />
 <style>
-    /* Direct-perception palette tokens (the component reads var(--...) with hex
-       fallbacks baked in; --mono comes from ../lib/fonts.css). */
-    :root {
-        --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-        --paper: oklch(0.985 0.002 250);
-        --ink: oklch(0.22 0.008 250);
-        --ink-muted: color-mix(in oklch, var(--ink) 60%, var(--paper));
-        --ink-fill: color-mix(in oklch, var(--ink) 80%, var(--paper));
-        --line: color-mix(in oklch, var(--ink) 15%, var(--paper));
-        --wash: color-mix(in oklch, var(--ink) 6%, var(--paper));
-    }
     html, body { margin: 0; }
-    body { background: var(--paper); color: var(--ink); font-family: var(--mono); padding: 16px; }
-    #fig { width: 100%; }
+    body { background: #fcfcfb; padding: 16px; }
+    #fig { max-width: 774px; margin: 0 auto; }   /* press's column */
 </style>
 <div id="fig"></div>
 <script type="module">
+    // ?dataset=id picks a data/<id>.json (default from meta.json); ?layout=wide|narrow forces a composition;
+    // ?width=N sets the column (px) the figure is laid out for.
     import { render } from "./eval-levels.js";
+    import { checkFit } from "../lib/schematic.js";
     const slot = document.getElementById("fig");
     const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
     const params = new URLSearchParams(location.search);
     const id = params.get("dataset") ?? meta?.default ?? "levels";
     const data = await fetch(`./data/${id}.json`).then((r) => r.json());
-    const fig = render(slot, data, { mode: "slide" });
-    new ResizeObserver(() => fig.resize()).observe(slot);
+    if (params.get("width")) slot.style.width = `${params.get("width")}px`;
+    const fig = render(slot, data, { mode: "inline", layout: params.get("layout") ?? undefined });
+    const check = () => document.fonts.ready.then(() => checkFit(slot.querySelector("svg")));
+    new ResizeObserver(() => { const was = fig.layout; fig.resize(slot.clientWidth); if (fig.layout !== was) check(); })
+        .observe(slot);
+    check();
 </script>
