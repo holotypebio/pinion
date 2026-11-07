@@ -29,19 +29,20 @@ import {
 const CANDS = [[ALT, 1.9], ["C", 0.7], [REF, 0.0], ["S", -0.6], ["N", -1.2], ["H", -2.4], ["D", -3.6]];
 
 // ---- wide geometry, shared by both compositions -----------------------------
+// The four panels share one frame, each about 120 units wide and 110 tall around FLOW, so none dwarfs the others.
 const FLOW = 104;                                // the horizontal axis every panel is built around
-const AXL = 162;                                 // shared baseline for the axis labels
-const CAPY = 190;                                // shared caption baseline
-const RH = 12, ROW0 = FLOW - 40.5;               // candidate rows
+const AXL = 170;                                 // shared baseline for the axis labels
+const CAPY = 196;                                // shared caption baseline
+const RH = 14, ROW0 = FLOW - (6 * RH + 9) / 2;   // candidate rows, centred on FLOW
 const HEAD = 5.4;                                // this figure's arrowheads, a little smaller
 
 // ---- stages, at their wide coordinates ---------------------------------------
 
 // Substitutions sampled on a fitness landscape, from unrelated branches: uneven spacing, uneven length, and one that
-// runs leftward from beyond the peak. One step is bracketed by its selection coefficient. x 24-174, y 38-167.
+// runs leftward from beyond the peak. One step is bracketed by its selection coefficient. x 24-151, y 44-161.
 function climb(p) {
     const { line, txt, path, arrow, circ } = p;
-    const PX0 = 30, PX1 = 170, PY0 = 44, PY1 = 164;
+    const PX0 = 30, PX1 = 146, PY0 = 50, PY1 = 158;
     const MU = 0.72, TWOSIG2 = 0.1352;
     const fit = (t) => Math.exp(-((MU - t) ** 2) / TWOSIG2);
     const lx = (t) => PX0 + t * (PX1 - PX0);
@@ -77,14 +78,15 @@ function climb(p) {
     txt(xc - 6, yc - 6, ALT, { fill: INK, weight: "600", anchor: "end", cls: "mono" });
 }
 
-// The candidates' wildtype-marginal scores, γ = κ ℓ, around the reference: x 210-318, y 57-165.
+// The candidates' wildtype-marginal scores, γ = κ ℓ, around the reference: x 188-304, y 51-173.
+const ZX = 248;                                  // the scores' zero line
 function scores(p) {
     const { line, txt, circ, rect } = p;
-    const ZX = 262, GSCALE = 11.0;
+    const GSCALE = 13.0;
     line(ZX, ROW0 - 6, ZX, ROW0 + 6 * RH + 15, { stroke: BOXLN, sw: 0.8 });
     CANDS.forEach(([aa, g], i) => {
         const y = ROW0 + i * RH, isf = aa === ALT;
-        txt(ZX - 46, y + 8, aa, { fill: INK, weight: "600", anchor: "end", cls: "mono" });
+        txt(ZX - 54, y + 8, aa, { fill: INK, weight: "600", anchor: "end", cls: "mono" });
         if (aa === REF) {
             circ(ZX, y + 4.5, 2.6, { fill: BLUE, stroke: BLUE, sw: 0.8 });
             txt(ZX + 7, y + 8, "reference *{r}", { size: F_SMALL, fill: MUTED });
@@ -100,10 +102,11 @@ function scores(p) {
 }
 
 // The Kimura tilt φ(γ), the candidate pool on it with the reference and the realized substitution on top:
-// x 354-451, y 56-165.
+// x 340-461, y 49-173.
+const CX0 = 344, CX1 = 456;
 function tilt(p) {
     const { line, txt, path, circ } = p;
-    const CX0 = 358, CX1 = 446, CY0 = FLOW - 43, CY1 = FLOW + 43;
+    const CY0 = FLOW - 50, CY1 = FLOW + 50;
     const G_LO = -5.0, G_HI = 3.2, P_HI = 4.4;
     const gx = (g) => CX0 + ((g - G_LO) / (G_HI - G_LO)) * (CX1 - CX0);
     const py = (v) => CY1 - (v / P_HI) * (CY1 - CY0);
@@ -127,18 +130,17 @@ function tilt(p) {
     txt((CX0 + CX1) / 2, AXL, "γ", { anchor: "middle" });
 }
 
-// The normalized next-substitution P(m), in the same rows as the scores: x 500-594, y 63-165.
+// The normalized next-substitution P(m), in the same rows as the scores: x 510-613, y 57-173.
+const PMX = 510, PMW = 84;
 function pm(p) {
     const { rect, txt } = p;
-    const PMX = 500, PMW = 66;
     const phis = CANDS.map(([, g]) => phi(g));
     const tot = phis.reduce((a, b) => a + b, 0), pmax = phis[0] / tot;
     CANDS.forEach(([aa], i) => {
-        const y = ROW0 + i * RH, s = aa === ALT;
-        rect(PMX, y, Math.max(1.8, (PMW * phis[i]) / tot / pmax), 9, { r: 2, fill: s ? REDFILL : GREY,
-            stroke: s ? RED : GREYLN, sw: s ? 1.1 : 0.8 });
+        const y = ROW0 + i * RH, s = aa === ALT, w = Math.max(1.8, (PMW * phis[i]) / tot / pmax);
+        rect(PMX, y, w, 9, { r: 2, fill: s ? REDFILL : GREY, stroke: s ? RED : GREYLN, sw: s ? 1.1 : 0.8 });
         if (s) txt(PMX + PMW + 6, y + 8, "*{m}*", { size: F_SMALL, fill: RED });
-        if (aa === REF) txt(PMX + 40, y + 8, "synonymous", { size: F_SMALL, fill: MUTED });
+        if (aa === REF) txt(PMX + w + 9, y + 8, "synonymous", { size: F_SMALL, fill: MUTED });
     });
     txt(PMX, AXL, "P(*{m})");
 }
@@ -151,21 +153,21 @@ function wide(p) {
     const caption = (cx, s) => txt(cx, CAPY, s, { anchor: "middle" });
 
     climb(p);
-    caption(100, CAPTIONS[0]);
-    arrow(178, FLOW, 196, FLOW, { head: HEAD });
-    txt(187, FLOW - 10, "pLM", { size: F_SMALL, anchor: "middle" });
+    caption(88, CAPTIONS[0]);
+    arrow(158, FLOW, 178, FLOW, { head: HEAD });
+    txt(168, FLOW - 10, "pLM", { size: F_SMALL, anchor: "middle" });
 
     scores(p);
-    caption(268, CAPTIONS[1]);
-    arrow(326, FLOW, 346, FLOW, { head: HEAD });
+    caption(ZX - 2, CAPTIONS[1]);
+    arrow(312, FLOW, 332, FLOW, { head: HEAD });
 
     tilt(p);
-    caption(402, CAPTIONS[2]);
-    arrow(462, FLOW, 490, FLOW, { head: HEAD });
-    txt(476, FLOW - 10, "normalize", { size: F_SMALL, anchor: "middle" });
+    caption((CX0 + CX1) / 2, CAPTIONS[2]);
+    arrow(469, FLOW, 501, FLOW, { head: HEAD });
+    txt(485, FLOW - 10, "normalize", { size: F_SMALL, anchor: "middle" });
 
     pm(p);
-    caption(540, CAPTIONS[3]);
+    caption(561, CAPTIONS[3]);
 }
 
 // ---- narrow: stacked down one axis, narrated on the right ---------------------
@@ -173,13 +175,13 @@ function wide(p) {
 // starts at NX, each caption level with its stage's middle.
 const AXIS = 90, NX = 186;
 const STAGES = [
-    { draw: climb, shift: [AXIS - 99, -32], mid: 70 },
-    { draw: scores, shift: [AXIS - 262, 103], mid: 214 },
-    { draw: tilt, shift: [AXIS - 402, 237], mid: 347 },
-    { draw: pm, shift: [AXIS - 547, 364], mid: 478 },
+    { draw: climb, shift: [AXIS - 88, -38], mid: 65 },
+    { draw: scores, shift: [AXIS - ZX, 98], mid: 210 },
+    { draw: tilt, shift: [AXIS - (CX0 + CX1) / 2, 248], mid: 359 },
+    { draw: pm, shift: [AXIS - 561, 390], mid: 505 },
 ];
-const ARROWS = [[141, "pLM"], [274, null], [408, "normalize"]];   // between the stages: top, and its label
-const NARROW_H = 534;
+const ARROWS = [[129, "pLM"], [277, null], [427, "normalize"]];   // between the stages: top, and its label
+const NARROW_H = 568;
 
 function narrow(p) {
     const { txt, arrow } = p;
@@ -195,7 +197,7 @@ function narrow(p) {
 
 export function render(container, _data, opts = {}) {
     return mountSchematic(container, opts, {
-        wide: { w: W, y0: 18, h: 192, draw: wide },
+        wide: { w: W, y0: 24, h: 192, draw: wide },
         narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: narrow },
     });
 }
