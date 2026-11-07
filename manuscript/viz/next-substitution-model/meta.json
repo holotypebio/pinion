@@ -1,6 +1,0 @@
-{
-  "datasets": [
-    { "id": "model", "label": "Next-substitution model" }
-  ],
-  "default": "model"
-}

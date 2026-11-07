@@ -50,6 +50,14 @@ export const F_BODY = 10.5;        // labels, captions and equations
 export const F_SMALL = 10;         // secondary labels -- the floor
 export const F_RES = 11.5;         // residue glyphs
 
+// ------------------------------------------------------ running example ---
+// One example runs through every schematic: the parent K L Y G T, whose focal residue Y (codon TAT) becomes F (TTT),
+// the realized substitution m*. The schematics draw no data; this is what they show.
+export const RES = ["K", "L", "Y", "G", "T"];
+export const FOC = 2;
+export const REF = RES[FOC];
+export const ALT = "F";
+
 export const SANS = '"IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif';
 export const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 

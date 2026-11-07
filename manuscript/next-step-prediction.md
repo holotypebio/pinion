@@ -68,7 +68,7 @@ For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynony
 Top-10% recall is the fraction of observed substitutions that fall in the model's top 10% of candidates.
 We evaluate each metric on unseen clades from training trees.
 
-:::figure{#fig:next_substitution_task component=next-substitution-task dataset=task}
+:::figure{#fig:next_substitution_task component=next-substitution-task}
 **Next-substitution prediction task.**
 The phylogeny holds evolutionary trajectories of proteins represented by their nucleotide sequences and we consider mutations at the level of codons.
 For an observed parent → child transition, the model places a distribution $P(m)$ over the $9n$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
@@ -86,7 +86,7 @@ $$P(m \mid x) = \frac{\mu(m \mid x) \; \phi(\gamma(m))}{\sum_{m'} \mu(m' \mid x)
 Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
 Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
-:::figure{#fig:next_substitution_model component=next-substitution-model dataset=model}
+:::figure{#fig:next_substitution_model component=next-substitution-model}
 **Pinion, a neural mutation–selection model.**
 A protein language model (pLM) is co-trained with masked language modeling on a sequence corpus and a next-substitution objective on observed transitions.
 The pLM wildtype-marginal log-odds $\ell$ become scaled selection coefficients $\gamma = \kappa \ell$, weighted by the fixation probability $\phi(\gamma)$ and the mutation spectrum $\mu$, and normalized into $P(m)$.

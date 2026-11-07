@@ -10,20 +10,28 @@
 // Color: blue is the parent (x, its residue Y and codon TAT, and the parent's bases in each neighbor); gray the
 // candidates that didn't happen; red the realized substitution m*.
 //
-// data = {
-//   residues: ["K", "L", "Y", "G", "T"], focal: 2, codon: "TAT",     // the running example; focal is Y's index
-//   neighbors: [[{ codon, pos, aa, kind }, ...] x 3] x 3,             // by changed position; kind ns|syn|stop|star
-//   pm: [...],                                                         // illustrative P(m) bar heights; the max is m*
-// }
+// Draws no data (the figure names no dataset=): the running example is ../lib/schematic.js's RES and FOC, and the
+// figure's own part of it is below.
 // opts = { mode?, width?, layout?: "wide" | "narrow" }   // layout forces a composition; else chosen by width
 //
-// Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
+// Pure: no fetching, no ResizeObserver. The host owns resize.
 // Returns { element, layout, resize(width?), destroy() }.
 
 import {
     W, W_NARROW, F_CALL, F_BODY, F_SMALL, F_RES, INK, TEXT, MUTED, FAINT, TREELN, BLUE, BLUEFILL, BLUEMID, BLUEPALE,
-    RED, REDFILL, CREAM, CREAMLN, OFFW, BOXLN, GREYLN, mountSchematic,
+    RED, REDFILL, CREAM, CREAMLN, OFFW, BOXLN, GREYLN, RES, FOC, mountSchematic,
 } from "../lib/schematic.js";
+
+// ---- the example ------------------------------------------------------------
+// Y's codon; its nine single-nucleotide neighbors, by changed position, as [codon, changed base, amino acid, kind]
+// with kind ns | syn | stop | star (the realized m*); and illustrative P(m) bar heights, the tallest m*.
+const CODON = "TAT";
+const NEIGHBORS = [
+    [["AAT", 0, "N", "ns"], ["CAT", 0, "H", "ns"], ["GAT", 0, "D", "ns"]],
+    [["TCT", 1, "S", "ns"], ["TGT", 1, "C", "ns"], ["TTT", 1, "F", "star"]],
+    [["TAA", 2, "*", "stop"], ["TAC", 2, "Y", "syn"], ["TAG", 2, "*", "stop"]],
+];
+const PM = [3, 8, 2, 4, 12, 2, 3, 6, 2, 10, 3, 2, 5, 3, 26, 4, 2, 8, 3, 2, 13, 3, 5, 2];
 
 // ---- wide geometry, shared by both compositions -----------------------------
 const YA = 100;                                  // the flow axis
@@ -81,22 +89,18 @@ function tree(p) {
 }
 
 // The focal codon's box, in wide coordinates.
-const codonBox = (data) => {
-    const x = RX0 + data.focal * (RW + RG);
-    return { x0: x, x1: x + RW, y0: DY0, y1: DY0 + DH };
-};
+const CB = { x0: RX0 + FOC * (RW + RG), x1: RX0 + FOC * (RW + RG) + RW, y0: DY0, y1: DY0 + DH };
 
 // The parent's protein over its coding sequence, the focal codon spelled out: x 127-265, y 78-129.
-function sequence(p, data) {
+function sequence(p) {
     const { rect, txt, line } = p;
-    const n = data.residues.length, fx0 = codonBox(data).x0;
-    data.residues.forEach((aa, i) => {
-        const x = RX0 + i * (RW + RG), f = i === data.focal;
+    RES.forEach((aa, i) => {
+        const x = RX0 + i * (RW + RG), f = i === FOC;
         rect(x, RY0, RW, RH, { r: 3, fill: f ? BLUEFILL : OFFW, stroke: f ? BLUE : BOXLN, sw: f ? 1.2 : 0.8 });
         txt(x + RW / 2, RY0 + 16, aa, { size: F_RES, fill: f ? BLUE : INK, anchor: "middle", weight: "600", cls: "mono" });
         if (f) {
             rect(x, DY0, RW, DH, { r: 3, fill: BLUEPALE, stroke: BLUE, sw: 1.1 });
-            [...data.codon].forEach((ch, j) =>
+            [...CODON].forEach((ch, j) =>
                 txt(x + 4 + j * 6, DY0 + 13, ch, { size: F_SMALL, fill: BLUE, weight: "600", anchor: "middle", cls: "mono" }));
         } else {
             for (let j = 0; j < 3; j++) rect(x + j * 7.1, DY0, 5.8, DH, { r: 1.6, fill: CREAM, stroke: CREAMLN, sw: 0.7 });
@@ -104,9 +108,9 @@ function sequence(p, data) {
     });
     for (const [yy, hh] of [[RY0, RH], [DY0, DH]]) {
         txt(RX0 - 8, yy + hh / 2 + 4, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
-        txt(RX0 + n * (RW + RG) + 5, yy + hh / 2 + 4, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
+        txt(RX0 + RES.length * (RW + RG) + 5, yy + hh / 2 + 4, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
     }
-    line(fx0 + RW / 2, RY0 + RH, fx0 + RW / 2, DY0, { stroke: BLUEMID, sw: 0.8, dash: "1.5 2" });
+    line(CB.x0 + RW / 2, RY0 + RH, CB.x0 + RW / 2, DY0, { stroke: BLUEMID, sw: 0.8, dash: "1.5 2" });
 }
 
 // The zoom from the focal codon to its neighbors: a pale quad between two edges [x1, y1, x2, y2], drawn beneath both.
@@ -127,12 +131,12 @@ const CELL = {
 // The codon's nine single-nucleotide neighbors, by changed position: x 276-446, y 57-143. Blue keeps the parent's
 // bases, as in TAT beside it; the changed base and its amino acid are gray for a candidate that didn't happen (the text
 // gray, dark enough to read as content) and red for the one that did (m*). Stops stay faint.
-function neighborGrid(p, data) {
+function neighborGrid(p) {
     const { rect, txt } = p;
-    data.neighbors.forEach((row, r) => {
+    NEIGHBORS.forEach((row, r) => {
         const y = GY0 + r * (GH + GG);
         txt(GX0 - 6, y + 17, `nt ${r + 1}`, { size: F_SMALL, fill: FAINT, anchor: "end" });
-        row.forEach(({ codon, pos, aa, kind }, c) => {
+        row.forEach(([codon, pos, aa, kind], c) => {
             const x = GX0 + c * (GW + GG);
             rect(x, y, GW, GH, { r: 3, ...CELL[kind] });
             const [hot, acol] = kind === "star" ? [RED, RED] : kind === "stop" ? [MUTED, FAINT] : [TEXT, TEXT];
@@ -147,15 +151,15 @@ function neighborGrid(p, data) {
 
 // The model's P(m) as bars over the candidates, gray as the candidate pool and red for m*: most are low (most mutations
 // are deleterious), a few moderate, and the realized m* the tallest. x 476-622, y 97-149.
-function candidateBars(p, data) {
+function candidateBars(p) {
     const { line, rect, txt } = p;
-    const pm = data.pm, star = pm.indexOf(Math.max(...pm));
-    line(AX - 2, BASE + 0.5, AX + pm.length * STEP - 1, BASE + 0.5, { stroke: BOXLN, sw: 0.8 });
-    pm.forEach((h, i) => {
+    const star = PM.indexOf(Math.max(...PM));
+    line(AX - 2, BASE + 0.5, AX + PM.length * STEP - 1, BASE + 0.5, { stroke: BOXLN, sw: 0.8 });
+    PM.forEach((h, i) => {
         const hot = i === star;
         rect(AX + i * STEP, BASE - h, 3.0, h, { r: 1.0, fill: hot ? RED : GREYLN, stroke: hot ? RED : GREYLN, sw: 0.5 });
     });
-    txt(AX + pm.length * STEP + 2, BASE - 3, "…", { fill: FAINT });
+    txt(AX + PM.length * STEP + 2, BASE - 3, "…", { fill: FAINT });
     const sx = AX + star * STEP + 1.5;
     line(sx, BASE + 4, sx, BASE + 10, { stroke: RED, sw: 0.9 });
     txt(sx, BASE + 23, "*{m}*", { fill: RED, anchor: "middle" });
@@ -172,29 +176,28 @@ function legend(p, at) {
 }
 
 // ---- wide: left to right, a caption under each stage -------------------------
-function wide(p, data) {
+function wide(p) {
     const { txt, arrow } = p;
-    const cb = codonBox(data);
 
     tree(p);
     txt(ML, CAPY, "an observed");
     txt(ML, CAPY + 14, "parent → child");
     arrow(110, YA, 124, YA);
 
-    wedge(p, [cb.x1, cb.y0, cb.x1, cb.y1], [GX0, GY0, GX0, GY1]);
-    sequence(p, data);
-    txt(cb.x0 + RW / 2, DY0 + 32, "codon *{i}", { size: F_SMALL, fill: BLUE, anchor: "middle" });
+    wedge(p, [CB.x1, CB.y0, CB.x1, CB.y1], [GX0, GY0, GX0, GY1]);
+    sequence(p);
+    txt(CB.x0 + RW / 2, DY0 + 32, "codon *{i}", { size: F_SMALL, fill: BLUE, anchor: "middle" });
     txt(132, CAPY, "parent coding sequence *{x}");      // x DNA, a protein, as in the text
     txt(132, CAPY + 14, "and its protein *{a}");
 
-    neighborGrid(p, data);
+    neighborGrid(p);
     txt(GX0 - 28, GY0 - 9, "all nine neighbors of that codon");
     txt(GX0 - 28, CAPY, "each one a candidate");
     arrow(GX1 + 8, YA, GX1 + 22, YA);
 
     txt(AX, GY0 + 9, "9*{n} candidates", { size: F_CALL, fill: INK, weight: "600" });
     txt(AX, GY0 + 24, "nine per codon", { size: F_SMALL });
-    candidateBars(p, data);
+    candidateBars(p);
     txt(AX, CAPY, "the model's P(*{m}) over all");
     txt(AX, CAPY + 14, "candidates, scored on !{*{m}*}");
 
@@ -212,29 +215,29 @@ const SHIFT = {
 };
 const NARROW_H = 418;
 
-function narrow(p, data) {
+function narrow(p) {
     const { txt, arrow } = p;
     const at = (k) => p.at(...SHIFT[k]);
-    const cb = codonBox(data), [sx, sy] = SHIFT.seq, [gx, gy] = SHIFT.grid;
+    const [sx, sy] = SHIFT.seq, [gx, gy] = SHIFT.grid;
 
     tree(at("tree"));
     txt(NX, 44, "an observed");
     txt(NX, 58, "parent → child");
     arrow(AXIS, 94, AXIS, 108);
 
-    wedge(p, [cb.x0 + sx, cb.y1 + sy, cb.x1 + sx, cb.y1 + sy], [GX0 + gx, GY0 + gy, GX1 + gx, GY0 + gy]);
-    sequence(at("seq"), data);
-    txt(AXIS, cb.y1 + sy + 15, "codon *{i}", { size: F_SMALL, fill: BLUE, anchor: "middle" });
+    wedge(p, [CB.x0 + sx, CB.y1 + sy, CB.x1 + sx, CB.y1 + sy], [GX0 + gx, GY0 + gy, GX1 + gx, GY0 + gy]);
+    sequence(at("seq"));
+    txt(AXIS, CB.y1 + sy + 15, "codon *{i}", { size: F_SMALL, fill: BLUE, anchor: "middle" });
     txt(NX, 136, "parent coding sequence *{x}");
     txt(NX, 150, "and its protein *{a}");
 
-    neighborGrid(at("grid"), data);
+    neighborGrid(at("grid"));
     txt(NX, 234, "all nine neighbors");
     txt(NX, 248, "of that codon,");
     txt(NX, 262, "each one a candidate");
     arrow(AXIS, 293, AXIS, 307);
 
-    candidateBars(at("bars"), data);
+    candidateBars(at("bars"));
     txt(NX, 323, "9*{n} candidates", { size: F_CALL, fill: INK, weight: "600" });
     txt(NX, 338, "nine per codon", { size: F_SMALL });
     txt(NX, 358, "the model's P(*{m}) over all");
@@ -243,9 +246,9 @@ function narrow(p, data) {
     legend(p, [[29, 396], [NX, 396], [29, 411], [NX, 411]]);
 }
 
-export function render(container, data, opts = {}) {
+export function render(container, _data, opts = {}) {
     return mountSchematic(container, opts, {
-        wide: { w: W, y0: 30, h: 185, draw: (p) => wide(p, data) },
-        narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: (p) => narrow(p, data) },
+        wide: { w: W, y0: 30, h: 185, draw: wide },
+        narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: narrow },
     });
 }

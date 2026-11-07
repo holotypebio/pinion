@@ -13,21 +13,24 @@
 //
 // Color: gray is the MLM lane, blue the substitution lane and the model; red the realized substitution m*.
 //
-// data = {
-//   residues: ["K", "L", "Y", "G", "T"], focal: 2, alt: "F",   // the running example: Y (focal) becomes F, m*
-//   conditionals: [{ aa, p }, ...],                             // masked conditionals, relative to the largest
-//   logodds: [{ aa, l }, ...],                                  // wildtype log-odds; l null for the reference
-//   gammas: [{ aa, g }, ...],                                   // scaled selection coefficients, in P(m) row order
-// }
+// Draws no data (the figure names no dataset=): the running example is ../lib/schematic.js's RES, FOC, REF and ALT,
+// and the figure's own part of it is below.
 // opts = { mode?, width?, layout?: "wide" | "narrow" }   // layout forces a composition; else chosen by width
 //
-// Pure: no fetching, no ResizeObserver. The host owns data loading and resize.
+// Pure: no fetching, no ResizeObserver. The host owns resize.
 // Returns { element, layout, resize(width?), destroy() }.
 
 import {
     W, W_NARROW, F_HEAD, F_BODY, F_SMALL, F_RES, INK, TEXT, MUTED, FAINT, RULE, BLUE, BLUEFILL, BLUEPALE, RED,
-    REDFILL, CREAM, OFFW, BOXLN, GREY, GREYLN, mountSchematic,
+    REDFILL, CREAM, OFFW, BOXLN, GREY, GREYLN, RES, FOC, REF, ALT, mountSchematic,
 } from "../lib/schematic.js";
+
+// ---- the example ------------------------------------------------------------
+// The masked conditionals at the focal site, relative to the largest; the wildtype log-odds ℓ of the candidates
+// there, around the reference (null); and their scaled selection coefficients γ, in P(m) row order.
+const CONDITIONALS = [["Y", 1.00], ["I", 0.52], ["D", 0.23]];
+const LOGODDS = [["Y", null], ["F", 1.46], ["C", 0.38], ["S", -0.23], ["N", -0.92], ["H", -1.85], ["D", -2.77]];
+const GAMMAS = [["F", 1.9], ["C", 0.5], ["Y", 0.0], ["S", -0.3], ["N", -1.2], ["H", -2.4], ["D", -3.6]];
 
 // ---- wide geometry, shared by both compositions -----------------------------
 const Y_MLM = 304, Y_SUB = 454;                  // the two lanes
@@ -58,10 +61,10 @@ const phi = (g) => (Math.abs(g) < 1e-9 ? 1.0 : g / (1 - Math.exp(-g)));
 
 // One input's residue tiles, bare as in the task figure, on the row at Y: the masked site is cream, the parent's focal
 // residue blue. x 31-170.
-function tiles(p, Y, data, masked) {
+function tiles(p, Y, masked) {
     const { rect, txt } = p;
-    data.residues.forEach((res, i) => {
-        const x = BX0 + i * (BW + BG), focal = i === data.focal;
+    RES.forEach((res, i) => {
+        const x = BX0 + i * (BW + BG), focal = i === FOC;
         const m = masked && focal, f = !masked && focal;
         rect(x, Y - 10, BW, 20, { r: 3, fill: m ? CREAM : f ? BLUEFILL : OFFW, stroke: m ? "#b9b3a2" : f ? BLUE : BOXLN,
             sw: m || f ? 1.1 : 0.8 });
@@ -69,13 +72,13 @@ function tiles(p, Y, data, masked) {
             anchor: "middle", weight: "600" });
     });
     txt(BX0 - 8, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
-    txt(BX0 + data.residues.length * (BW + BG) + 6, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
+    txt(BX0 + RES.length * (BW + BG) + 6, Y + 5, "…", { size: F_RES, fill: FAINT, anchor: "middle" });
 }
 
 // The masked conditionals and their labels: x 284-360, y 280-354.
-function maskedConditionals(p, data) {
+function maskedConditionals(p) {
     const { txt, rect } = p;
-    data.conditionals.forEach(({ aa, p: v }, i) => {
+    CONDITIONALS.forEach(([aa, v], i) => {
         const y = Y_MLM - 24 + i * 17;
         txt(HX + 2, y + 10, aa, { fill: INK, weight: "600", cls: "mono" });
         rect(HX + 14, y, 62 * v, 12, { r: 3, fill: BLUEFILL, stroke: BLUE, sw: 0.9 });
@@ -94,12 +97,12 @@ function objective(p, x, y, w, h, lambda) {
 }
 
 // The wildtype log-odds of each candidate at the focal site, around the reference: x 284-384, y 394-515.
-function logOdds(p, data) {
+function logOdds(p) {
     const { txt, line, rect, circ } = p;
     txt(HX, Y_SUB - 52, "wildtype log-odds ℓ");
     line(ZX, R_Y0 - 6, ZX, R_Y0 + 6 * RH + 12, { stroke: BOXLN, sw: 0.8 });
-    data.logodds.forEach(({ aa, l }, i) => {
-        const y = R_Y0 + i * RH, isf = aa === data.alt;
+    LOGODDS.forEach(([aa, l], i) => {
+        const y = R_Y0 + i * RH, isf = aa === ALT;
         txt(ZX - 34, y + 8, aa, { fill: isf ? RED : INK, weight: "600", anchor: "end", cls: "mono" });
         if (l == null) {
             circ(ZX, y + 4, 2.4, { fill: BLUE, stroke: BLUE, sw: 0.8 });
@@ -116,7 +119,7 @@ function logOdds(p, data) {
 }
 
 // Kimura fixation φ(γ), the candidates on it: x 394-492, y 406-515.
-function fixation(p, data) {
+function fixation(p) {
     const { line, txt, path, circ } = p;
     line(CX0 - 4, py(0), CX1 + 4, py(0), { stroke: BOXLN, sw: 0.8 });
     line(CX0 - 4, CY1 + 3, CX0 - 4, CY0 - 5, { stroke: BOXLN, sw: 0.8 });
@@ -125,8 +128,8 @@ function fixation(p, data) {
     const pts = [];
     for (let g = G_LO; g <= G_HI + 1e-9; g += 0.1) pts.push(`${gx(g).toFixed(1)},${py(phi(g)).toFixed(1)}`);
     path("M" + pts.join(" L"), { stroke: BLUE, sw: 1.7 });
-    for (const { aa, g } of data.gammas) {
-        const s = aa === data.alt;
+    for (const [aa, g] of GAMMAS) {
+        const s = aa === ALT;
         circ(gx(g), py(phi(g)), s ? 3.0 : 2.3, { fill: s ? RED : CREAM, stroke: s ? RED : BLUE, sw: s ? 1.1 : 1.0 });
     }
     txt(CX0 + 1, CY0 + 9, "fixation φ");
@@ -134,22 +137,22 @@ function fixation(p, data) {
 }
 
 // The candidates' P(m), normalized, in the same pitch and centre as the log-odds rows: x 534-617, y 415-515.
-function normalized(p, data) {
+function normalized(p) {
     const { rect, txt } = p;
-    const phis = data.gammas.map(({ g }) => phi(g));
+    const phis = GAMMAS.map(([, g]) => phi(g));
     const tot = phis.reduce((a, b) => a + b, 0), pmax = Math.max(...phis) / tot;
-    data.gammas.forEach(({ aa }, i) => {
-        const y = R_Y0 + i * RH, s = aa === data.alt;
+    GAMMAS.forEach(([aa], i) => {
+        const y = R_Y0 + i * RH, s = aa === ALT;
         rect(PX, y, Math.max(1.8, (62 * phis[i]) / tot / pmax), 9, { r: 2, fill: s ? REDFILL : GREY,
             stroke: s ? RED : GREYLN, sw: s ? 1.1 : 0.8 });
         if (s) txt(PX + 67, y + 7, "*{m}*", { size: F_SMALL, fill: RED, weight: "600" });
-        if (aa === data.residues[data.focal]) txt(PX + 30, y + 7, "synonymous", { size: F_SMALL, fill: MUTED });
+        if (aa === REF) txt(PX + 30, y + 7, "synonymous", { size: F_SMALL, fill: MUTED });
     });
     txt(PX, AXL, "P(*{m}), normalized");
 }
 
 // ---- wide: the MLM lane along the top, the substitution lane along the bottom --
-function wide(p, data) {
+function wide(p) {
     const { txt, rect, line, arrow } = p;
 
     // inputs
@@ -158,7 +161,7 @@ function wide(p, data) {
         [Y_SUB, false, "observed transitions", "nothing masked", BLUE],
     ]) {
         txt(IX0, Y - 20, head, { size: F_HEAD, fill: accent, weight: "600" });
-        tiles(p, Y, data, masked);
+        tiles(p, Y, masked);
         txt(IX0 + 8, Y + 5, masked ? "*{ã}" : "*{a}", { fill: masked ? TEXT : BLUE });   // the protein the pLM reads
         txt(IX0, Y + 27, cap);
     }
@@ -177,19 +180,19 @@ function wide(p, data) {
 
     // MLM: masked conditionals, into the objective
     arrow(EX1 + 4, Y_MLM, HX - 6, Y_MLM);
-    maskedConditionals(p, data);
+    maskedConditionals(p);
     arrow(HX + 84, Y_MLM, OX0 - 5, Y_MLM);
     txt((HX + 84 + OX0 - 5) / 2, Y_MLM - 6, "L_{MLM}", { anchor: "middle" });
     objective(p, OX0, OY0, OW, OH, ["λ = 0 pure MLM · λ = 1 pure substitution"]);
 
     // substitutions: log-odds, fixation, the next-substitution law, and its loss up into the objective
     arrow(EX1 + 4, Y_SUB, HX - 6, Y_SUB, { stroke: BLUE });
-    logOdds(p, data);
+    logOdds(p);
     arrow(ZX + 42, Y_SUB, 386, Y_SUB, { stroke: BLUE });
-    fixation(p, data);
+    fixation(p);
     arrow(CX1 + 10, Y_SUB, CX1 + 34, Y_SUB, { stroke: BLUE });
     txt(CX1 + 22, Y_SUB - 7, "× μ", { size: F_SMALL, anchor: "middle" });
-    normalized(p, data);
+    normalized(p);
     const LX = PX + 46;
     arrow(LX, Y_SUB - 46, LX, OY0 + OH + 6, { stroke: BLUE });
     txt(LX - 5, Y_SUB - 60, "L_{subst}", { fill: BLUE, anchor: "end" });
@@ -201,7 +204,7 @@ const A_MLM = 80, A_SUB = 240;
 const YC = 34;                                   // the inputs' tile row
 const NARROW_H = 552;
 
-function narrow(p, data) {
+function narrow(p) {
     const { txt, rect, line, arrow } = p;
     const mid = BX0 + 2 * (BW + BG) + BW / 2;   // the middle tile's centre, onto each axis
 
@@ -211,7 +214,7 @@ function narrow(p, data) {
         [A_SUB, false, "observed transitions", "nothing masked", BLUE, "*{a}"],
     ]) {
         txt(A, YC - 20, head, { size: F_HEAD, fill: accent, weight: "600", anchor: "middle" });
-        tiles(p.at(A - mid, 0), YC, data, masked);
+        tiles(p.at(A - mid, 0), YC, masked);
         txt(A, YC + 27, cap, { anchor: "middle" });
         arrow(A, 68, A, 84, { stroke: masked ? undefined : BLUE });
         txt(A + 6, 80, sym, { fill: accent });
@@ -228,25 +231,25 @@ function narrow(p, data) {
     arrow(A_SUB, 152, A_SUB, 166, { stroke: BLUE });
 
     // MLM: masked conditionals, then down the lane into the objective at its foot
-    maskedConditionals(p.at(A_MLM - 322, -108), data);
+    maskedConditionals(p.at(A_MLM - 322, -108));
     arrow(A_MLM, 251, A_MLM, 443);
     txt(A_MLM + 6, 350, "L_{MLM}");
     objective(p, 6, 447, 148, 80, ["λ = 0 pure MLM", "λ = 1 pure substitution"]);
 
     // substitutions: log-odds, fixation, P(m), and its loss across into the objective
-    logOdds(p.at(A_SUB - ZX, -222), data);
+    logOdds(p.at(A_SUB - ZX, -222));
     arrow(A_SUB, 297, A_SUB, 311, { stroke: BLUE });
-    fixation(p.at(A_SUB - (CX0 + CX1) / 2, -91), data);
+    fixation(p.at(A_SUB - (CX0 + CX1) / 2, -91));
     arrow(A_SUB, 428, A_SUB, 442, { stroke: BLUE });
     txt(A_SUB + 7, 438, "× μ", { size: F_SMALL });
-    normalized(p.at(199 - PX, 32), data);
+    normalized(p.at(199 - PX, 32));
     arrow(193, 487, 158, 487, { stroke: BLUE });
     txt(175.5, 481, "L_{subst}", { fill: BLUE, anchor: "middle" });
 }
 
-export function render(container, data, opts = {}) {
+export function render(container, _data, opts = {}) {
     return mountSchematic(container, opts, {
-        wide: { w: W, y0: 258, h: 270, draw: (p) => wide(p, data) },
-        narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: (p) => narrow(p, data) },
+        wide: { w: W, y0: 258, h: 270, draw: wide },
+        narrow: { w: W_NARROW, y0: 0, h: NARROW_H, draw: narrow },
     });
 }
