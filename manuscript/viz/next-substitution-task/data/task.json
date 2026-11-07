@@ -1,0 +1,23 @@
+{
+  "residues": ["K", "L", "Y", "G", "T"],
+  "focal": 2,
+  "codon": "TAT",
+  "neighbors": [
+    [
+      { "codon": "AAT", "pos": 0, "aa": "N", "kind": "ns" },
+      { "codon": "CAT", "pos": 0, "aa": "H", "kind": "ns" },
+      { "codon": "GAT", "pos": 0, "aa": "D", "kind": "ns" }
+    ],
+    [
+      { "codon": "TCT", "pos": 1, "aa": "S", "kind": "ns" },
+      { "codon": "TGT", "pos": 1, "aa": "C", "kind": "ns" },
+      { "codon": "TTT", "pos": 1, "aa": "F", "kind": "star" }
+    ],
+    [
+      { "codon": "TAA", "pos": 2, "aa": "*", "kind": "stop" },
+      { "codon": "TAC", "pos": 2, "aa": "Y", "kind": "syn" },
+      { "codon": "TAG", "pos": 2, "aa": "*", "kind": "stop" }
+    ]
+  ],
+  "pm": [3, 8, 2, 4, 12, 2, 3, 6, 2, 10, 3, 2, 5, 3, 26, 4, 2, 8, 3, 2, 13, 3, 5, 2]
+}

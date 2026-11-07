@@ -1,11 +1,13 @@
 /*
- * Shared IBM Plex Mono for viz components.
+ * Shared IBM Plex Mono and Sans for viz components.
  *
  * Link this from a component's index.html:
  *     <link rel="stylesheet" href="../lib/fonts.css" />
- * to both load the font and set --mono for standalone previews. In the
- * manuscript, press's holotype theme sets --mono to IBM Plex Mono as well, so
- * components that read var(--mono) look the same there.
+ * to both load the fonts and set --mono for standalone previews. In the
+ * manuscript, press's holotype theme loads IBM Plex Mono and Sans and sets
+ * --mono to IBM Plex Mono as well, so components that read var(--mono), and
+ * the schematics (../lib/schematic.js), which name both families, look the
+ * same there.
  *
  * url()s resolve relative to this file, so the woff2 live in ./fonts/ next to it.
  */
@@ -22,6 +24,20 @@
     font-weight: 600;
     font-display: swap;
     src: url("./fonts/IBMPlexMono-600.woff2") format("woff2");
+}
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 100 700;
+    font-display: swap;
+    src: url("./fonts/IBMPlexSans-Variable.woff2") format("woff2");
+}
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: italic;
+    font-weight: 100 700;
+    font-display: swap;
+    src: url("./fonts/IBMPlexSans-Italic-Variable.woff2") format("woff2");
 }
 
 :root {

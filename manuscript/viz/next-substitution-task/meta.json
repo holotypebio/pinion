@@ -1,0 +1,6 @@
+{
+  "datasets": [
+    { "id": "task", "label": "Next-substitution task" }
+  ],
+  "default": "task"
+}

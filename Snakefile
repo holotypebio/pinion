@@ -68,23 +68,13 @@ rule trellis:
         rules.all_trellis.input,
 
 
-# The manuscript's schematic figures: drawn by scripts from no data into manuscript/figures/, committed like the
-# other figures press reads. Not part of `rule all`: run `snakemake schematic_figures`, then
+# The manuscript's schematic figures still drawn as SVGs: by scripts from no data into manuscript/figures/, committed
+# like the other figures press reads. Not part of `rule all`: run `snakemake schematic_figures`, then
 # `press figures manuscript` for the PNGs the LaTeX build uses.
 # Each figure has its own script; all share scripts/svg_schematic.py (canvas, type scale, running example, IBM Plex
-# embedded from manuscript/viz/lib/fonts).
+# embedded from manuscript/viz/lib/fonts). The task figure is a viz component instead (manuscript/viz/
+# next-substitution-task on manuscript/viz/lib/schematic.js), so it reflows on phones.
 SCHEMATIC_LIB = ["scripts/svg_schematic.py"] + glob.glob("manuscript/viz/lib/fonts/*.woff2")
-
-
-rule task_figure:
-    """The main text's overview of the next-substitution task."""
-    input:
-        script="scripts/build_task_figure.py",
-        lib=SCHEMATIC_LIB,
-    output:
-        "manuscript/figures/next_substitution_task.svg",
-    shell:
-        "python scripts/build_task_figure.py --out {output}"
 
 
 rule model_figure:
@@ -113,6 +103,5 @@ rule substitutions_figure:
 rule schematic_figures:
     """Draw every schematic figure."""
     input:
-        rules.task_figure.output,
         rules.model_figure.output,
         rules.substitutions_figure.output,

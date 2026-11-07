@@ -1,0 +1,202 @@
+// Shared drawing for the manuscript's schematic figures (next-substitution-task): the palette, one canvas width and
+// type scale, the drawing primitives, and the mount that picks a wide or a narrow composition. A port of
+// scripts/svg_schematic.py, which still draws the schematics not yet moved here.
+//
+// Each schematic has two compositions on one type scale. Wide is 640 units set at column width: the desktop page, and
+// the PNG `press figures` renders for print and LaTeX. Narrow is 320 units with the stages stacked, used below 600 px
+// of column (phones) and capped at 400 px wide, so its text lands near the desktop size (about 11-13 px).
+//
+// Text is IBM Plex Sans for labels and IBM Plex Mono for residues and nucleotides, from the page: press's holotype
+// theme loads both, and ../lib/fonts.css does for standalone previews. Every coordinate is fixed by the figure, never
+// measured at render time, since `press figures` doesn't wait for fonts; checkFit() catches overflow in preview.
+//
+// Text takes a small markup: _{sub} ^{sup} *{italic} @{blue} !{red}, nesting freely.
+//
+// Self-contained (no imports): press freezes only the ../lib/*.js files a component imports itself.
+
+const SVGNS = "http://www.w3.org/2000/svg";
+
+// ---------------------------------------------------------------- palette ---
+// As scripts/svg_schematic.py. BLUE and RED are palette.js's ROLE.primary and ROLE.highlight.
+export const INK = "#0b0b0b";
+export const TEXT = "#52514e";
+export const MUTED = "#898781";
+export const FAINT = "#a9a7a1";
+export const RULE = "#dedcd8";
+export const TREELN = "#bfbdb8";
+export const LANDLN = "#9d9d9d";   // a fitness landscape
+export const BLUE = "#3471ae";     // sequences / the model
+export const BLUEFILL = "#e1eaf3";
+export const BLUEMID = "#99b7d6";
+export const BLUEPALE = "#f2f6fb";
+export const RED = "#dc2100";      // the realized substitution m*
+export const REDFILL = "#faded9";
+export const CREAM = "#f1efe8";
+export const CREAMLN = "#ddd9ce";
+export const OFFW = "#fcfcfb";
+export const BOXLN = "#d7d5d0";
+export const GREY = "#eef1f4";
+export const GREYLN = "#c2cad3";
+
+// ------------------------------------------------------ canvas and type ---
+export const W = 640;              // wide: 10.5-unit text near 12.7 px in the 774 px column, 7 pt in LaTeX
+export const W_NARROW = 320;       // narrow: half the canvas, the same type scale
+export const NARROW_BELOW = 600;   // px of column below which the narrow composition is drawn
+export const NARROW_MAX = 400;     // px: the narrow composition's widest
+
+export const F_CALL = 13;          // the one big callout
+export const F_HEAD = 11;          // bold section labels
+export const F_BODY = 10.5;        // labels, captions and equations
+export const F_SMALL = 10;         // secondary labels -- the floor
+export const F_RES = 11.5;         // residue glyphs
+
+export const SANS = '"IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif';
+export const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+
+// ----------------------------------------------------------------- pen ------
+function el(tag, attrs) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    return e;
+}
+
+const r1 = (v) => Math.round(v * 10) / 10;
+
+const MARKS = {
+    _: { "baseline-shift": "sub", "font-size": "0.68em" },
+    "^": { "baseline-shift": "super", "font-size": "0.68em" },
+    "*": { "font-style": "italic" },
+    "@": { fill: BLUE },
+    "!": { fill: RED },
+};
+
+// The markup as DOM: text nodes, and a tspan for each mark, nested.
+function markup(parent, s) {
+    let buf = "";
+    const flush = () => { if (buf) { parent.appendChild(document.createTextNode(buf)); buf = ""; } };
+    for (let i = 0; i < s.length;) {
+        const ch = s[i];
+        if (MARKS[ch] && s[i + 1] === "{") {
+            let depth = 1, j = i + 2;
+            for (; j < s.length && depth; j++) {
+                if (s[j] === "{") depth++;
+                else if (s[j] === "}") depth--;
+            }
+            flush();
+            markup(parent.appendChild(el("tspan", MARKS[ch])), s.slice(i + 2, j - 1));
+            i = j;
+        } else {
+            buf += ch;
+            i++;
+        }
+    }
+    flush();
+}
+
+// Drawing primitives into `parent` (an <svg> or <g>), with svg_schematic.py's signatures and defaults.
+export function pen(parent) {
+    const add = (tag, attrs) => parent.appendChild(el(tag, attrs));
+    const p = {
+        // A pen into a <g> shifted by (dx, dy): a stage drawn at its wide coordinates, placed elsewhere.
+        at(dx, dy) {
+            return pen(add("g", { transform: `translate(${r1(dx)},${r1(dy)})` }));
+        },
+        txt(x, y, s, { size = F_BODY, fill = TEXT, anchor = "start", cls = "sans", weight = null } = {}) {
+            const t = add("text", {
+                x: r1(x), y: r1(y), "font-family": cls === "mono" ? MONO : SANS, "font-size": size, fill,
+                "text-anchor": anchor === "start" ? null : anchor, "font-weight": weight,
+            });
+            markup(t, s);
+            return t;
+        },
+        rect(x, y, w, h, { r = 4, fill = "none", stroke = BOXLN, sw = 0.9, dash = null } = {}) {
+            return add("rect", {
+                x: r1(x), y: r1(y), width: r1(w), height: r1(h), rx: r, fill, stroke, "stroke-width": sw,
+                "stroke-dasharray": dash,
+            });
+        },
+        line(x1, y1, x2, y2, { stroke = RULE, sw = 0.9, dash = null, cap = "round", op = null } = {}) {
+            return add("line", {
+                x1: r1(x1), y1: r1(y1), x2: r1(x2), y2: r1(y2), stroke, "stroke-width": sw, "stroke-linecap": cap,
+                "stroke-dasharray": dash, opacity: op,
+            });
+        },
+        path(d, { stroke = MUTED, sw = 1.1, fill = "none", op = null } = {}) {
+            return add("path", {
+                d, fill, stroke, "stroke-width": sw, "stroke-linecap": "round", "stroke-linejoin": "round",
+                opacity: op,
+            });
+        },
+        // A straight arrow. The head is a path rather than a <marker>, whose id would be shared across the page when
+        // two schematics sit in one document; its geometry is svg_schematic.py's marker (viewBox 10, refX 8.6, size
+        // 6 x the stroke width).
+        arrow(x1, y1, x2, y2, { stroke = MUTED, sw = 1.1 } = {}) {
+            p.path(`M${r1(x1)},${r1(y1)} L${r1(x2)},${r1(y2)}`, { stroke, sw });
+            const k = (6 * sw) / 10, a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a);
+            const pt = ([u, v]) => `${r1(x2 + k * (u * c - v * s))},${r1(y2 + k * (u * s + v * c))}`;
+            return add("path", { d: `M${pt([-8, -4.1])} L${pt([0.4, 0])} L${pt([-8, 4.1])} Z`, fill: stroke });
+        },
+        circ(cx, cy, r, { fill = "#fff", stroke = BLUE, sw = 1.0 } = {}) {
+            return add("circle", { cx: r1(cx), cy: r1(cy), r, fill, stroke, "stroke-width": sw });
+        },
+    };
+    return p;
+}
+
+// ---------------------------------------------------------------- mount -----
+// Mount a schematic's two compositions, each { w, y0, h, draw(pen) } over the viewBox 0 y0 w h, and draw the one the
+// container's width calls for (opts.layout "wide" | "narrow" forces one; opts.width overrides the measured width).
+// Pure: no fetching, no ResizeObserver. Returns { element, layout, resize(width?), destroy() }.
+export function mountSchematic(container, opts, compositions) {
+    const root = document.createElement("div");
+    container.appendChild(root);
+    let layout = null;
+
+    const measure = () => opts.width ?? Math.floor(container.getBoundingClientRect().width || container.clientWidth);
+    const pick = (width) => {
+        if (opts.layout === "wide" || opts.layout === "narrow") return opts.layout;
+        return width > 0 && width < NARROW_BELOW ? "narrow" : "wide";
+    };
+
+    function draw(name) {
+        layout = name;
+        const c = compositions[name];
+        const svg = el("svg", {
+            viewBox: `0 ${c.y0} ${c.w} ${c.h}`, "font-family": SANS, "aria-hidden": "true",
+        });
+        Object.assign(svg.style, {
+            display: "block", width: "100%", height: "auto", margin: "0 auto",
+            maxWidth: name === "narrow" ? `${NARROW_MAX}px` : "",
+        });
+        c.draw(pen(svg));
+        root.replaceChildren(svg);
+    }
+
+    draw(pick(measure()));
+    return {
+        element: root,
+        get layout() { return layout; },
+        resize(width) {
+            const name = pick(width ?? measure());
+            if (name !== layout) draw(name);
+        },
+        destroy() { root.remove(); },
+    };
+}
+
+// ---------------------------------------------------------------- check -----
+// Preview-only: warn about any label that runs off its canvas (svg_schematic.py's emit() warning). Call once fonts
+// have loaded. Returns the offending labels.
+export function checkFit(svg) {
+    const vb = svg.viewBox.baseVal, toSvg = svg.getScreenCTM().inverse(), bad = [];
+    for (const t of svg.querySelectorAll("text")) {
+        const b = t.getBBox(), m = toSvg.multiply(t.getScreenCTM());
+        const xs = [b.x, b.x + b.width].map((x) => m.a * x + m.e), ys = [b.y, b.y + b.height].map((y) => m.d * y + m.f);
+        if (xs[0] < vb.x + 2 || xs[1] > vb.x + vb.width - 2 || ys[0] < vb.y || ys[1] > vb.y + vb.height) {
+            bad.push(t.textContent);
+            console.warn(`schematic: ${JSON.stringify(t.textContent)} spans x ${xs.map(Math.round).join("..")}, ` +
+                `y ${ys.map(Math.round).join("..")}, outside ${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
+        }
+    }
+    return bad;
+}

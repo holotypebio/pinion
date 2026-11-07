@@ -68,7 +68,7 @@ For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynony
 Top-10% recall is the fraction of observed substitutions that fall in the model's top 10% of candidates.
 We evaluate each metric on unseen clades from training trees.
 
-:::figure{#fig:next_substitution_task src=figures/next_substitution_task.svg}
+:::figure{#fig:next_substitution_task component=next-substitution-task dataset=task}
 **Next-substitution prediction task.**
 The phylogeny holds evolutionary trajectories of proteins represented by their nucleotide sequences and we consider mutations at the level of codons.
 For an observed parent → child transition, the model places a distribution $P(m)$ over the $9n$ single-nucleotide candidates $m$ of the parent $x$ and is scored on the realized substitution $m^*$.
