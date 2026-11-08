@@ -151,11 +151,11 @@ Vertical dotted lines indicate nearly neutral threshold.
 :::
 
 :::figure{#fig:s9-neutral-network component=neutral-network dataset=actino}
-**The S9 neutral network in Actinomycetota.**
-(A) Tree nodes placed by their fitness landscapes, colored by order; a switch moves them to sequence space.
-(B) Share of an ancestor's allowed mutations ($\gamma > -1$) still allowed in its descendants, by residue differences.
-(C) Fitness of every combination of one clade's observed residues, by residue differences from the clade ancestor, with observed nodes in blue.
-(D) Along a root-to-tip lineage, $\gamma$ of the mutations whose allowed status changes, with each branch's fitness change above.
+**What one fixation does to the nearly neutral mutations of S9.**
+On 3,129 single-substitution branches of the Actinomycetota tree, each fixation's child is compared with its parent at the sites it leaves unchanged; a mutation is allowed when $\gamma > -1$.
+(A) Share of fixations that close (mauve) or open (teal) a given number of allowed mutations; the dashed gray line is a geometric distribution at their average mean.
+(B) Mean shift in fitness effects at the k-th nearest unchanged site, ranked by distance in the 8FR8 structure (solid) and in sequence (dashed), against a random site (dotted).
+(C) Net mutations opened per fixation (opened − closed) in a window of width 1 sliding along the fixation's own fitness effect, with a 95% family-bootstrap band; teal where fixations open more than they close, mauve where they close more; dotted lines mark $|\gamma| = 1$.
 :::
 
 ## Context-dependent adaptive evolution in Rubisco
