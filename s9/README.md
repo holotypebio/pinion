@@ -14,16 +14,15 @@ configs/
 scripts/
   run_sweep.sh            # sequential, resumable GPU dispatcher for the recipe sweep (reads sweep.yaml)
   pull_sweep_curves.sh    # stage all six complete card curves from the host under data/ (laptop)
-  nn_cases.py             # neutral network: the clade slices and lineages, picked from the actino tree by rule
-  neutral_network.py      # neutral network: the tree-wide analyses (tree) and one slice's (slice); self-test
+  neutral_network.py      # neutral network: what one fixation does to the landscape (run); self-test
 source-data/              # VERSIONED
   corpus.pin.yaml         # 5 per-phylum sources (corpus + tree + analysis), the narrow MLM sha, broad rehearsal,
-                          #   the GTDB r226 taxonomy
+                          #   the GTDB r226 taxonomy and the 8FR8 ribosome structure
   model.pin.yaml          # trained weights on S3, keyed by protein: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
   sweep/                  # committed recipe-sweep seam: sweep.yaml + curves/<arm>.jsonl
   ablation/               # ablation.yaml + scores.json + curves/; ablation.json is built from scores.json
-  neutral-network/        # committed neutral-network seam: cases.json, tree.json, slice.<case>.json
+  neutral-network/        # committed neutral-network seam: fixations.json
 data/                     # GITIGNORED: the model stage's corpora, trees, runs, weights, bundle; staged curves
 ```
 
@@ -394,120 +393,93 @@ that carry rows, so it is over 640 and 435 units respectively.
 ## Neutral network (actino)
 
 Fontana and Schuster's neutral networks connect genotypes of equal fitness by single mutations. With Pinion's
-fitness effect of every single amino-acid change at every node, this analysis maps S9's network on the
-Actinomycetota tree, from the whole tree down to one clade and one lineage. The plan, with the reasoning behind
-each choice, is [the spec](../notes/2026-11-08-s9-neutral-network-spec.md); what was run and why it departs from the
-spec in places is [the lab note](../notes/2026-11-08-s9-neutral-network.md).
+fitness effect of every single amino-acid change at every node, this analysis asks what one fixation does to the
+nearly neutral mutations around S9. It digs into the distribution of fitness effects of the realized substitutions
+(panel C of the S9 fitness-effects figure). The design is [the fixations spec](../notes/2026-11-08-s9-neutral-network-fixations-spec.md),
+the third of the day; the run, the two designs it replaced, and why, are in [the lab note](../notes/2026-11-08-s9-neutral-network.md).
 
 At node n carrying residue r at alignment column i, γ_n(i, v) = κ·(log p_n(v | i) − log p_n(r | i)) for every
 alternative v, from the per-node dump. A mutation is **allowed** when γ > −1, the drift barrier. Columns are the
-128 of 205 occupied in at least 99% of nodes. Nodes carrying residues at fewer than 95% of those columns (189
-truncated sequences and the short reconstructed root) are left out of every sample.
+128 of 205 occupied in at least 99% of nodes; nodes are eligible when they carry residues at 95% or more of them.
 
 ### What it computes
 
-- **Is γ a landscape?** On the 1,869 single-residue branches, forward γ_p(j, v) against reverse γ_c(j, r). Their
-  half difference estimates the fitness change; their half sum is a both-ways bias that a landscape has at zero.
-- **Ridge height.** A branch's fitness change from both of its ends, ½ Σ_j [γ_p(j, c_j) − γ_c(j, p_j)] over its
-  residue changes, summed from the root. This is exact when a branch's changes interact at most pairwise, and it
-  cancels the both-ways bias. The parent-only sum that `branch_fitness` accumulates misses every interaction among
-  a branch's own changes.
-- **Turnover.** For up to 200 sampled tips per main GTDB order (and 200 from the other orders), each tip against
-  every ancestor on its root path: the share of the ancestor's allowed mutations at their shared sites (same
-  residue in both) that are still allowed in the tip, by their residue differences. Without epistasis the share
-  is exactly 1. Medians over tips, 95% intervals from a GTDB-family bootstrap, and the same for held-out tips.
-- **Landscape space and sequence space.** Up to 400 nodes per main order, the case clades and lineages, and their
-  LCA closure. Landscape distance is the RMS γ difference over the 19 alternatives at sites where two nodes carry
-  the same residue, so a changed site's own flip never counts. Sequence distance is the share of differing
-  residues. Both are embedded by classical MDS, the sequence layout Procrustes-aligned to the landscape layout.
-- **Clade slices.** One case per main order (`nn_cases.py`): the clade with the most distinct tip sequences whose
-  observed residues at its variable sites combine to at most 2^15 genotypes. Every combination is forwarded on the
-  GPU host. On the slice, one fitness per genotype is fitted by least squares to the antisymmetric halves of both
-  directions of every edge, then split into additive, pairwise and higher-order shares. The slice is also laid out
-  by McCandlish's (2011) eigenvectors of the weak-mutation walk (uniform mutation, Kimura fixation).
-- **Lineages.** The root-to-tip path to the case-clade tip with the most residue changes on its path. Shown are the
-  mutations whose allowed status changes along it, the 120 with the largest γ swing.
+- **Fixations.** Every eligible single-substitution branch: one column changes, r → s, with no gap change (3,129).
+  The confident subset (1,667) adds the Rubisco rule: 80% of descendant tips carry s, 80% of sister tips carry r,
+  support ≥ 0.8. The fixation's **effect** is γ_p(j, s), its fitness effect in the parent's background, the
+  quantity whose distribution is the realized DFE.
+- **What it does.** At the unchanged confident sites, the child's γ's against the parent's: a mutation **closes**
+  when allowed before and not after, **opens** the reverse, and a site's **shift** is the RMS of its Δγ.
+- **Where.** Shift by sequence distance (residues along the protein) and by 3D distance: the minimum heavy-atom
+  distance within S9 (chain k) of the *M. smegmatis* 70S ribosome, RCSB 8FR8 (2.76 Å), mapped to columns through
+  the MC2 155 tip, whose protein contains the 126 resolved residues exactly. The null ranks sites by distance to a
+  random other site.
+- **By the fixation's effect.** The net opened − closed in a window of width 1 in γ sliding from −3 to +3 in steps of
+  0.1 (the figure; the band is paired, so between-family variation in overall turnover cancels), and unit bins out to
+  ±3 with open tails (the table below, and the primary-set checks).
+- **Uncertainty.** 95% intervals from resampling GTDB families (the majority family of a fixation's descendants).
+- **Colors.** Opened and closed have their own palette roles, `OPENED` (teal) and `CLOSED` (mauve), two hues on the
+  palette path that carry no other meaning; lines and dots use the teal's stroke companion.
+- **Primary set.** All eligible fixations are primary unless a confident-set finding falls outside their intervals;
+  all 14 checks pass, so the figure shows all 3,129. Both sets are in `fixations.json`.
 
 ### Results
 
-- **γ behaves like a landscape in S9, unlike Rubisco.**
-  - Forward and reverse γ are both positive on 19% of single-residue branches (Rubisco: 81%), with a median
-    both-ways bias of +0.21.
-  - On every slice, one fitness per genotype explains 97.5–99.7% of the antisymmetric halves.
-- **Within a clade, fitness is nearly additive.**
-  - The slices' fitness is 97.0–99.9% additive.
-  - In every slice, the genotypes within the drift barrier of the clade ancestor form one connected set (4.5–70%
-    of the slice).
-  - The two-ended ridge height of the clade's nodes agrees with the slice fit (Pearson r 0.985–0.997).
-  - McCandlish's layout therefore reduces to a grid of single neutral sites flipping (slowest relaxation times
-    ≈ 0.5, the value for a neutral two-state site). The figure shows the slice as fitness against residue
-    differences instead, with the layout behind a switch.
-- **Across the tree, the allowed set turns over.** An ancestor's allowed mutations are still allowed in a
-  descendant at these medians:
+- **A fixation closes and opens about one mutation each, with the same distribution.** Per fixation, 0.92 [0.71,
+  1.14] close and 0.95 [0.78, 1.13] open of about 50 allowed; 27% change none. The share of fixations closing 0, 1,
+  2 and 3 mutations is 51%, 26%, 12% and 6.5%; opening,
+  50%, 26%, 12% and 6.4%. Closings and openings on a
+  branch are nearly independent (ρ = 0.07). The confident subset gives 0.95 and 0.99.
+  Both counts follow a geometric distribution at their pooled mean (0.93): χ² 11.2 on 5 df over 6,258 counts,
+  against 2,579 for a Poisson, which has too few zeros and too thin a tail (variance/mean 1.92). A negative binomial
+  with its shape free lands on 1.07, barely off the geometric's 1: in a Poisson reading, how strongly a fixation
+  reshapes its surroundings varies roughly exponentially across fixations.
+- **The shift is local, and structure is the better ruler.**
+  - The 10 nearest unchanged sites carry 57% [51, 63] of the shift when ranked by 3D distance and 50% [46, 54] by
+    sequence; 6% at random.
+  - Paired by fixation, 3D beats sequence by 6.8 points [4.1, 10.5].
+  - Structural contacts under 5 Å that are more than 3 residues apart in sequence carry 17.5% of the shift (null
+    3.4%); sequence neighbours within 3 residues carry 40% (null 4%).
+- **Deleterious fixations open new possibilities; beneficial ones open fewer.** The figure slides a window of width
+  1 along the fixation's own effect, centers from −3 to +3 (199–500 fixations per window), and shows the net
+  opened − closed with a paired family-bootstrap band: +0.49 [+0.20, +0.92] at −3, +0.11 at 0 and −0.24 [−0.51,
+  +0.02] at +3, first below zero at +0.4. Openings run from 1.35 to 0.76 while closings stay between 0.80 and 1.04.
+  In unit bins, with open tails beyond ±3 (250–599 fixations per bin):
 
-  | Residue differences | All tips | Held-out tips |
-  |:--|--:|--:|
-  | 1 | 97.5% | 98.0% |
-  | 5–8 | 87.5% | 88.0% |
-  | 9–16 | 72.9% | 72.2% |
-  | 17–32 | 48.2% | 38.7% |
-  | 33+ | 31.8% | 33.0% |
+  | Fixation's effect (γ) | Fixations | Closed | Opened | Net |
+  |:--|--:|--:|--:|--:|
+  | < −3 | 356 | 0.83 | 1.30 | +0.47 [+0.26, +0.68] |
+  | −3 to −2 | 250 | 0.98 | 1.32 | +0.34 [+0.05, +0.62] |
+  | −2 to −1 | 324 | 0.86 | 1.07 | +0.21 [+0.04, +0.41] |
+  | −1 to 0 | 431 | 0.88 | 1.05 | +0.17 [−0.01, +0.33] |
+  | 0 to 1 | 500 | 0.95 | 0.86 | −0.08 [−0.29, +0.06] |
+  | 1 to 2 | 366 | 0.99 | 0.98 | −0.01 [−0.24, +0.19] |
+  | 2 to 3 | 303 | 0.87 | 0.76 | −0.12 [−0.28, +0.11] |
+  | > 3 | 599 | 0.96 | 0.59 | −0.37 [−0.58, −0.18] |
 
-  - The half-life is 22 residue differences (18 for held-out tips).
-  - The rank correlation of all γ at shared sites stays at 0.85 even at 33+ differences: the bulk of the landscape
-    is conserved while its nearly neutral edge turns over.
-- **Landscapes track sequence only loosely.**
-  - Spearman ρ between sequence distance and shared-site landscape distance is 0.35. For the Rubisco-style
-    full-profile distance, which includes each changed site's own flip, it is 0.73.
-  - Landscape distance rises from 0.21 at one residue difference to 2.24 at 33–64, then levels off (2.16 at 65+).
-  - Order explains 74% of the spread in landscape space and 91% in sequence space.
-- **Summed from the root, ridge height is not level.**
-  - The two-ended sum climbs to a median of +113 at the tips. The parent-only sum falls to −81 (the residue-level
-    counterpart of `cumulative_fitness`).
-  - Single-change branches average −0.02 and the per-branch mean is −0.52. The climb comes from a few deep
-    backbone branches shared by thousands of tips, which the model scores as large gains over their reconstructed
-    parents (+8 to +22 each).
-  - The local view does not see deep ancestors below the ridge: about 0.5–0.8% of mutations go uphill (γ > 1)
-    at every depth. The deep reconstructions are the likely cause, not a real rise in fitness.
+  Closings stay flat (0.83–0.99); the trend is in openings (1.30 down to 0.59). It holds with the two-ended estimate
+  of the fixation's effect (+0.60 and -0.41 in the tails) and on confident fixations
+  (+0.45 and -0.45).
+- **γ behaves like a landscape** (unlike Rubisco): on these fixations, forward and reverse γ are both positive on
+  21% (Rubisco 81%), forward against minus reverse Spearman 0.61.
+- **From the trajectory design it replaced:** along tip-to-ancestor trajectories of 40 substitutions, 71% of the
+  start's allowed mutations were still allowed; the allowed set's drift came from long branches, which is why the
+  analysis now uses single-substitution branches only.
 
 ### Reproduce
 
-The GPU work is two forward passes on one host, after the [model runbook](../model/README.md#reproduce) steps 1–3
-with `retrain=false`: the per-node dump of the actino tree (the model stage's `model_dump_logp`) and the slices.
-An A100 40 GB took 3 minutes for the 12,117 unique actino sequences and 20 minutes for the 90,112 slice genotypes.
+The one GPU input is the per-node dump of the actino tree, made by the model stage (`model_dump_logp`, in
+`s9_gpu`; an A100 40 GB took 3 minutes). With it in `s9/data/bundle/logp.actino.npz`, on the laptop:
 
 ```bash
-# laptop: the GTDB taxonomy, the cases and the slices' genotypes (seconds)
-snakemake --cores 1 s9/data/neutral-network/cases.json
-rsync -aR s9/data/gtdb s9/data/neutral-network "$HOST:next-step-prediction/"
-```
-
-```bash
-# host
-cd ~/next-step-prediction
-PATH=~/manifold/.venv/bin:$PATH ~/snakemake-venv/bin/snakemake --cores 1 s9_nn_gpu --config gpu=true retrain=false
-```
-
-```bash
-# laptop: pull the dumps, run the analyses (about a minute), promote, build the figure data
-rsync -a "$HOST:next-step-prediction/s9/data/bundle/logp.actino.npz" s9/data/bundle/
-rsync -a --include='logp.slice.*.npz' --exclude='*' "$HOST:next-step-prediction/s9/data/neutral-network/" \
-    s9/data/neutral-network/
-snakemake --cores 1 s9_nn_analyses
-cp s9/data/neutral-network/{cases,tree,slice.*}.json s9/source-data/neutral-network/
+snakemake --cores 1 s9/data/neutral-network/fixations.json   # fetches the GTDB taxonomy and 8FR8; seconds
+cp s9/data/neutral-network/fixations.json s9/source-data/neutral-network/
 snakemake --cores 1 s9_nn_fig
 ```
 
-`python s9/scripts/neutral_network.py self-test` checks the estimators on planted landscapes:
-- an additive landscape never turns over;
-- the two-ended estimate is exact under pairwise interactions, and the parent-only sum misses exactly those;
-- a three-way term breaks the two-ended estimate;
-- a constant both-ways bias cancels;
-- the least-squares fitness recovers a gradient flow;
-- McCandlish's layout separates two peaks joined through a valley.
+`python s9/scripts/neutral_network.py self-test` checks the estimators: an additive landscape shifts nothing; a
+planted coupling shifts only its partner site and closes and opens exactly the planted mutations; ranking breaks
+ties by column and drops unresolved sites; the structure mapping round-trips and fails on an absent sequence.
 
-`python s9/scripts/nn_cases.py self-test` checks the slice enumeration on a toy tree. The slice forward reproduces
-the tree dump exactly at each clade ancestor (maximum log-probability difference 0).
-
-The figure is the `neutral-network` component (`manuscript/viz/neutral-network/`). Its row groups for `panels` are
-`tree` (A, B) and `clade` (C, D). `case`, `space=sequence` and `walk=true` set its initial state.
+The figure is the `neutral-network` component (`manuscript/viz/neutral-network/`), one row of three panels (row
+group `fixations`).

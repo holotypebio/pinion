@@ -2,7 +2,7 @@
   "datasets": [
     {
       "id": "actino",
-      "label": "Ribosomal protein S9 neutral network (Actinomycetota)"
+      "label": "Ribosomal protein S9: what one fixation does (Actinomycetota)"
     }
   ],
   "default": "actino"

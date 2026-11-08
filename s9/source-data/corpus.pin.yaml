@@ -87,3 +87,9 @@ assets:
     url: "https://data.gtdb.ecogenomic.org/releases/release226/226.0/bac120_taxonomy_r226.tsv.gz"
     sha256: "a54d30b1deb505e813cb754f4298a225687df3cd882675cad7b53796d1429ebc"
     bytes: 7607942
+  # Mycobacterium smegmatis 70S ribosome (RCSB 8FR8, 2.76 Å), for 3D distances within S9 (chain k) in the
+  # neutral-network analysis. Mapped to alignment columns through the M. smegmatis MC2 155 tip (GCF_000015005).
+  structure_8fr8:
+    url: "https://files.rcsb.org/download/8FR8.cif"
+    sha256: "33f7bc75835a546822c24e3ab0930f4c78d4b1b26434e48e47756835c74104c4"
+    bytes: 17027611

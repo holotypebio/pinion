@@ -68,7 +68,7 @@ rule all_s9:
         S9_FIG,
         S9_CARD_CURVE_FIG,
         S9_ABLATION_TABLE,
-        "manuscript/viz/neutral-network/data/actino.json",
+        "manuscript/viz/neutral-network/data/actino.json",      # S9_NN_FIG (defined with its rule, below)
 
 
 rule s9_fitness_effects_data:
@@ -192,19 +192,20 @@ rule s9_fetch_rehearsal:
 
 
 # ---- Neutral network (actino) ---------------------------------------------------------------
-# notes/2026-11-08-s9-neutral-network-spec.md. The cases (one clade slice + one lineage per main GTDB order) are
-# picked on the laptop from the actino tree alone. The GPU host forwards the whole actino tree (the model stage's
-# model_dump_logp, scored: [actino]) and every slice genotype (s9_nn_slice_logp). The laptop analyses read those
-# gitignored dumps and write the seams, which are promoted BY HAND to s9/source-data/neutral-network/ (no
-# producing rule, like the sweep curves); the figure data is built from the promoted seams.
+# notes/2026-11-08-s9-neutral-network-fixations-spec.md. What one fixation does to the landscape: on every eligible
+# single-substitution branch of the actino tree, the mutations it closes and opens at the sites it leaves unchanged
+# (allowed = gamma > -1), where those effects shift (by sequence and by 3D distance within S9 in 8FR8), and how both
+# depend on the fixation's own effect. Laptop only: the one GPU input is the model stage's per-node dump of the actino
+# tree (model_dump_logp, scored: [actino]). The seam is promoted BY HAND to s9/source-data/neutral-network/ (no
+# producing rule, like the sweep curves); the figure data is built from it.
 S9_NN_DATA = "s9/data/neutral-network"
 S9_NN_SEAM = "s9/source-data/neutral-network"
 S9_NN_TREE = "s9/data/auspice/actino.auspice.json"
 S9_NN_DUMP = "s9/data/bundle/logp.actino.npz"
 S9_GTDB_TAXONOMY = "s9/data/gtdb/bac120_taxonomy_r226.tsv.gz"
-# One case per main GTDB order, in nn_cases.MAIN_ORDERS order (case id = order, lower case).
-S9_NN_CASES = ["actinomycetales", "mycobacteriales", "streptomycetales", "propionibacteriales",
-               "streptosporangiales", "coriobacteriales"]
+S9_STRUCTURE = "s9/data/structure/8FR8.cif"
+S9_STRUCTURE_TIP = "GCF_000015005"                       # M. smegmatis MC2 155: its protein contains 8FR8's S9
+S9_NN_FIG = "manuscript/viz/neutral-network/data/actino.json"
 
 
 rule s9_fetch_gtdb_taxonomy:
@@ -227,124 +228,54 @@ rule s9_fetch_gtdb_taxonomy:
         """
 
 
-rule s9_nn_cases:
-    """Pick the neutral-network cases from the actino tree's sequences (no model): per main GTDB order, the clade
-    with the most distinct tip sequences whose slice fits 2^15 genotypes, and one lineage through it. Writes the
-    case table and each slice's genotypes for the GPU forward (laptop, seconds)."""
+rule s9_fetch_structure:
+    """Fetch the M. smegmatis 70S ribosome (RCSB 8FR8) and verify it against the pin (structure_8fr8)."""
+    output:
+        S9_STRUCTURE,
+    params:
+        url=_S9_PIN["assets"]["structure_8fr8"]["url"],
+        pin="s9/source-data/corpus.pin.yaml",
+    log:
+        "logs/s9/fetch_structure.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/structure
+        (
+          curl -sSfL --retry 3 -o {output} {params.url}
+          python scripts/verify_pin.py {params.pin} structure_8fr8 {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule s9_nn_run:
+    """The neutral-network analyses (laptop, seconds) from the per-node dump of the actino tree, for all eligible
+    fixations and for confident ones, with the rule that picks the primary set. Promote
+    data/neutral-network/fixations.json to the seam by hand."""
     input:
-        script="s9/scripts/nn_cases.py",
+        script="s9/scripts/neutral_network.py",
+        dump=S9_NN_DUMP,
         auspice=S9_NN_TREE,
         taxonomy=S9_GTDB_TAXONOMY,
+        structure=S9_STRUCTURE,
     output:
-        cases=f"{S9_NN_DATA}/cases.json",
-        slices=expand(f"{S9_NN_DATA}/slice.{{case}}.tsv", case=S9_NN_CASES),
+        f"{S9_NN_DATA}/fixations.json",
     log:
-        "logs/s9/nn_cases.txt",
+        "logs/s9/nn_run.txt",
     shell:
         """
         set -euo pipefail
         mkdir -p logs/s9
-        python {input.script} run --auspice {input.auspice} --taxonomy {input.taxonomy} \
-            --out-dir {S9_NN_DATA} 2>&1 | tee {log}
+        python {input.script} run --dump {input.dump} --auspice {input.auspice} --taxonomy {input.taxonomy} \
+            --structure {input.structure} --structure-tip {S9_STRUCTURE_TIP} --out {output} 2>&1 | tee {log}
         """
-
-
-if MODEL_GPU:
-
-    rule s9_nn_slice_logp:
-        """Forward every genotype of one case's slice through the frozen S9 model (GPU host): the same per-site
-        20-AA log-probabilities as the tree dump, keyed by genotype id."""
-        input:
-            weights="s9/data/weights/s9.safetensors",
-            orfs=f"{S9_NN_DATA}/slice.{{case}}.tsv",
-            corpus=S9_CORPUS,
-            script="scripts/dump_logp.py",
-        output:
-            f"{S9_NN_DATA}/logp.slice.{{case}}.npz",
-        wildcard_constraints:
-            case="|".join(S9_NN_CASES),
-        params:
-            group=PROTEINS["s9"]["group"],
-        log:
-            "logs/s9/nn_slice_logp_{case}.txt",
-        shell:
-            """
-            set -euo pipefail
-            python {input.script} --orfs {input.orfs} --ckpt {input.weights} --corpus {input.corpus} \
-                --group {params.group:q} --out {output} 2>&1 | tee {log}
-            """
-
-    rule s9_nn_gpu:
-        """Host target: the actino tree dump and every case's slice dump."""
-        input:
-            S9_NN_DUMP,
-            expand(f"{S9_NN_DATA}/logp.slice.{{case}}.npz", case=S9_NN_CASES),
-
-
-rule s9_nn_tree:
-    """The tree-wide neutral-network analyses (laptop, ~5 min) from the GPU dump of every actino node: the gamma
-    check (§1a), ridge height (§2), turnover of allowed mutations (§3), landscape and sequence space (§4) and the
-    case lineages (§6). Promote data/neutral-network/tree.json to the seam by hand."""
-    input:
-        script="s9/scripts/neutral_network.py",
-        helper="s9/scripts/nn_cases.py",
-        dump=S9_NN_DUMP,
-        auspice=S9_NN_TREE,
-        taxonomy=S9_GTDB_TAXONOMY,
-        cases=f"{S9_NN_DATA}/cases.json",
-    output:
-        f"{S9_NN_DATA}/tree.json",
-    log:
-        "logs/s9/nn_tree.txt",
-    shell:
-        """
-        set -euo pipefail
-        mkdir -p logs/s9
-        python {input.script} tree --dump {input.dump} --auspice {input.auspice} --taxonomy {input.taxonomy} \
-            --cases {input.cases} --out {output} 2>&1 | tee {log}
-        """
-
-
-rule s9_nn_slice:
-    """One case's slice (laptop, seconds): fitness fitted to both directions of every edge (§1b), its additive share,
-    the neutral set and the McCandlish layout (§5). Promote data/neutral-network/slice.<case>.json by hand."""
-    input:
-        script="s9/scripts/neutral_network.py",
-        cases=f"{S9_NN_DATA}/cases.json",
-        slice_dump=f"{S9_NN_DATA}/logp.slice.{{case}}.npz",
-        dump=S9_NN_DUMP,
-        tree=f"{S9_NN_DATA}/tree.json",
-    output:
-        f"{S9_NN_DATA}/slice.{{case}}.json",
-    wildcard_constraints:
-        case="|".join(S9_NN_CASES),
-    log:
-        "logs/s9/nn_slice_{case}.txt",
-    shell:
-        """
-        set -euo pipefail
-        python {input.script} slice --case {wildcards.case} --cases {input.cases} --slice-dump {input.slice_dump} \
-            --dump {input.dump} --tree-json {input.tree} --out {output} 2>&1 | tee {log}
-        """
-
-
-rule s9_nn_analyses:
-    """Laptop target: every neutral-network seam, in data/neutral-network/ (promote by hand)."""
-    input:
-        f"{S9_NN_DATA}/tree.json",
-        expand(f"{S9_NN_DATA}/slice.{{case}}.json", case=S9_NN_CASES),
-
-
-S9_NN_FIG = "manuscript/viz/neutral-network/data/actino.json"
 
 
 rule s9_nn_fig:
-    """The neutral-network figure data from the promoted seams (laptop, no GPU)."""
+    """The neutral-network figure data from the promoted seam (laptop, no GPU)."""
     input:
         script="scripts/build_neutral_network_figure.py",
-        palette="scripts/palette.py",
-        tree=f"{S9_NN_SEAM}/tree.json",
-        slices=expand(f"{S9_NN_SEAM}/slice.{{case}}.json", case=S9_NN_CASES),
+        seam=f"{S9_NN_SEAM}/fixations.json",
     output:
         S9_NN_FIG,
     log:
@@ -353,7 +284,7 @@ rule s9_nn_fig:
         """
         set -euo pipefail
         mkdir -p logs/s9
-        python {input.script} --seam {S9_NN_SEAM} --dataset actino \
-            --label "Ribosomal protein S9 neutral network (Actinomycetota)" \
+        python {input.script} --seam {input.seam} --dataset actino \
+            --label "Ribosomal protein S9: what one fixation does (Actinomycetota)" \
             --out-dir manuscript/viz/neutral-network/data 2>&1 | tee {log}
         """

@@ -19,8 +19,14 @@ export const CATEGORICAL_8 = [BLUE, BLUE_GRAY, GREEN, OLIVE, YELLOW, BROWN, RED,
 export const CATEGORICAL_10 = [BLUE, "#7298b5", "#99c7c9", GREEN, OLIVE, YELLOW, "#b99345", "#986544", RED, PURPLE];
 
 // Darker companions for thin strokes and small marks, for the fills below 3:1 contrast on paper.
+// Possibilities opened and closed: two hues from the palette path that carry no other role or categorical meaning
+// (teal at h 180 and mauve at h 353; categorical(seed, 1024) entries 224 and 960). Used for the mutations a fixation
+// opens and closes in the S9 neutral-network figure.
+export const OPENED = "#83c2b5";
+export const CLOSED = "#975a74";
+
 export const STROKE = { [BLUE_GRAY]: "#6d919f", [GREEN]: "#3f9c75", [OLIVE]: "#8f9152", [YELLOW]: "#af8b00",
-    "#7298b5": "#6c92ae", "#99c7c9": "#689497", "#b99345": "#ad8638" };
+    "#7298b5": "#6c92ae", "#99c7c9": "#689497", "#b99345": "#ad8638", [OPENED]: "#5e9c90" };
 export const strokeOf = (c) => STROKE[c] ?? c;
 
 // Neutrals: the palette's ink -> paper mixes.
@@ -52,6 +58,8 @@ export const ROLE = {
     ligand: PURPLE,        // lattice ligand
     allSubs: BROWN,        // all substitutions, synonymous included
     highlight: RED,        // known / called-out (the realized substitution in schematics; the C4 pathway, its origins)
+    opened: OPENED,        // possibilities a fixation opens (mutations newly allowed)
+    closed: CLOSED,        // possibilities a fixation closes (mutations no longer allowed)
 };
 
 // Clades sample the n=10 categorical set in tree order, root -> crown, skipping its blue and red, so no clade shares
@@ -69,14 +77,3 @@ export const CLADE_COLORS = {
     other: GRAY.gray,
 };
 export const PATHWAY_COLORS = { C3: BLUE_GRAY, "C3-C4": YELLOW, C4: RED, CAM: GREEN };
-// Actinomycetota orders (the S9 neutral-network figure) sample the same n=10 set in tree order, skipping its blue and
-// red (the diverging fitness scale in the panels beside them), its yellow (held-out) and its second brown.
-export const ORDER_COLORS = {
-    Coriobacteriales: "#7298b5",
-    Mycobacteriales: "#99c7c9",
-    Streptosporangiales: GREEN,
-    Streptomycetales: OLIVE,
-    Propionibacteriales: "#b99345",
-    Actinomycetales: PURPLE,
-    other: GRAY.gray,
-};
