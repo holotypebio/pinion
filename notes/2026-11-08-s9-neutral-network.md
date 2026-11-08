@@ -164,3 +164,163 @@ status. Only 19–35 of the 2,432 possible stay allowed throughout.
 - **Larger slices.** Would a slice spanning more divergence (two sister clades, more sites, on the GPU) show the
   epistasis the turnover curve accumulates, and give McCandlish's layout real structure?
 - **Trellis (spec §8).** The oracle check for the two-ended estimate and the turnover curve.
+
+## Redesign: divergence-matched trajectories (same day)
+
+**The proposal (user's).** Replace clades with a large collection of lineages: each tip walked back a fixed number
+of substitutions. That gives divergence-matched trajectories, and it avoids the deep reconstructions that drove the
+ridge-height climb. The figure becomes three panels:
+- decay of existing possibilities (the old B);
+- emergence of new ones (new);
+- one lineage showing both (the old D, with a selector).
+
+Spec: [2026-11-08-s9-neutral-network-trajectories-spec.md](2026-11-08-s9-neutral-network-trajectories-spec.md).
+
+**Prototype findings that shaped it.**
+- **The test.** "Newly allowed" equals "closed" exactly when the allowed set keeps its size, so the two curves
+  together test equilibrium.
+- **First pass.** At 30 substitutions (12,815 trajectories), closing reached 26% but emergence only 7–9%; the set
+  shrank to about 0.8.
+- **Not reconstruction bias.** At matched depth, reconstruction-only ancestors and tips have the same allowed share
+  (for example 2.06% against 2.14%), and the median tip-minus-parent difference is 0.
+- **Model sharpness.** Allowed share falls with nesting (3.0% within 15 branches of the root, 1.4% beyond 45).
+  Held-out tips run 15–20% above training tips at matched depth (1.93% against 1.60% in the most nested band).
+  The model is sharper where it trained and where the tree is dense.
+- **Few clean lineages.** At 30 substitutions only 12% of lineages have no indel, and the median longest branch
+  carries 12 substitutions. 150 lineages have no indel and no branch over 6.
+
+**User decisions.** Show the set-size drift and explain it, rather than normalizing it away. Drop the
+landscape-space and clade-slice panels. X = 40.
+
+**What left HEAD** (still in `da70565`):
+- `s9/scripts/nn_cases.py`, the six slice forward passes, `dump_logp.py --orfs` and their rules;
+- the seams `cases.json`, `tree.json` and `slice.*.json`;
+- the landscape embedding;
+- the tree-wide ridge-height sums;
+- `ORDER_COLORS`.
+
+The run step (`s9_nn_run`) is laptop-only and takes about 10 s.
+
+**Results** (`trajectories.json`).
+- **Trajectories.** 12,750 from 13,065 eligible tips: a median of 11 branches and 43 substitutions, from 882
+  starts. 1,249 end at held-out tips.
+
+| Substitutions since start | Still allowed | Newly allowed | Set size | Held-out still allowed | Held-out newly allowed |
+|:--|--:|--:|--:|--:|--:|
+| 1–2 | 96.6% | 2.8% | 1.00 | 96.7% | 4.2% |
+| 9–10 | 87.5% | 8.6% | 0.96 | 87.8% | 9.4% |
+| 19–20 | 79.4% | 10.7% | 0.91 | 80.4% | 10.4% |
+| 39–40 | 70.9% | 12.7% | 0.84 | 73.5% | 16.2% |
+
+- **One trajectory per start ancestor** (882): 78.4% still allowed and 15.5% new at 39–40, set size 0.96. The
+  drift is weakest when each region of the tree counts once.
+- **Per substitution, closing and opening balance.** On 3,129 single-substitution branches, 0.92 closed and 0.95
+  opened of about 50 allowed; set change +0.03 per branch.
+- **The drift sits on long branches.** Set change per branch by substitutions carried: −0.06 (2–3), −0.36 (4–6),
+  −1.40 (7–10), −2.86 (11 or more). Opened per substitution falls from 0.95 to 0.36 over the same classes, while
+  closed falls only from 0.92 to 0.55. Long branches are where the reconstruction compresses many changes into one
+  step, and where the endpoints differ most in nesting.
+- **Lineage candidates** (longest branch, nodes seen among tips, counts):
+
+| Lineage | Longest branch | Seen among tips | Closed / opened / both ways | Set |
+|:--|--:|--:|:--|:--|
+| Actinomycetales · Herbiconiux sp023264895 (default) | 6 | 17% | 8 / 4 / 7 | 35 → 31 |
+| Coriobacteriales · Thermophilibacter sp002159535 | 7 | 25% | 5 / 1 / 2 | 15 → 11 |
+| Propionibacteriales · Nocardioides sp000015265 | 7 | 6% | 15 / 0 / 4 | 44 → 29 |
+| Streptomycetales · Streptomyces paludis | 8 | 10% | 2 / 3 / 3 | 10 → 11 |
+| Streptosporangiales · Streptosporangium sp035917995 | 10 | 50% | 1 / 1 / 3 | 12 → 12 |
+| Mycobacteriales · Gordonia alkaliphila | 10 | 10% | 0 / 13 / 4 | 8 → 21 |
+
+  Individual lineages range from mostly closing to mostly opening. The balance is a property of the collection.
+
+**Figure details.**
+- Panels A and B share 0–100% axes, so B's dashed closed curve is A's curve mirrored.
+- B's annotation gives the per-substitution rates and the set size at 40.
+- Panel C colors γ on the diverging scale centered on the drift barrier (−1 ± 4), so allowed reads warm and not
+  allowed blue. A first version centered on 0 made both states shades of blue.
+
+## Third design: what one fixation does (same day)
+
+**The proposal (user's).** The long-branch drift made the "through time" curves hard to read. So the user asked to
+focus on single-substitution branches, the best-reconstructed part of the tree, and show distributions: how many
+mutations a fixation opens and closes, and how fitness effects shift. The user frames this as digging into the
+realized DFE (panel C of the S9 fitness-effects figure).
+
+**User decisions:**
+- test both confident and all eligible fixations, making all eligible primary if it doesn't change the findings;
+- panel B as a distance curve with both sequence and structure distance;
+- no example-fixation panel, so one row of three panels;
+- the trajectory analysis dropped entirely.
+
+Spec: [2026-11-08-s9-neutral-network-fixations-spec.md](2026-11-08-s9-neutral-network-fixations-spec.md).
+
+**Exploration that led here.**
+- **Per-fixation balance.** On the 3,129 single-substitution branches, closings and openings balance per fixation.
+- **Locality.** Closings and openings sit near the fixed site: 18–21% within 3 columns, against 6% for a random
+  column.
+- **The fixation's effect.** Deleterious fixations open more and beneficial ones open fewer.
+- **Circularity checked.** The two-ended effect uses the child's landscape, so the trend could have been circular.
+  It holds with the parent-only γ, with the child-only reverse γ, and on confident branches.
+
+**Structure.**
+- **Choice.** *M. smegmatis* 70S (RCSB 8FR8, 2.76 Å) over *M. tuberculosis* 70S (7MSC, 2.97 Å). Both have exact
+  matching tips. 8FR8's S9 (chain k) resolves the 126-residue core; 125 confident columns map.
+- **Pin.** `structure_8fr8`, trust-on-first-use sha `33f7bc75…`.
+- **Scope.** Distances are within S9 only.
+
+**Primary set.** All 11 checks pass: A means, C nets and B shares of the confident set (1,667) lie within, or
+overlap, the all-eligible intervals. So all eligible fixations (3,129) are primary. Confident intervals are about
+1.5× wider in C.
+
+**Results:** see the README. In brief:
+- **Counts.** 0.92 closed and 0.95 opened per fixation, and 27% change none.
+- **Where.** The 10 nearest sites carry 57% of the shift in 3D against 50% in sequence. 3D beats sequence by 6.8
+  points [4.1, 10.5], paired by fixation. Non-local contacts carry 17.5% against 3.4%.
+- **By the fixation's effect.** Openings fall from 1.31 for fixations with γ < −2 to 0.64 for γ > 2. Closings stay
+  flat at about 0.9.
+
+**Figure.**
+- **A:** a grid of closed by opened per fixation, shaded by count, with the diagonal outlined.
+- **B:** mean shift at the k-th nearest site, 3D (solid) and sequence (dashed), against the random-site null (dotted).
+- **C:** closed (blue) and opened (red) per fixation by effect bin.
+
+A first render failed on Plot's constant `dy`, which isn't a channel: one text mark per line fixed it, the same bug
+the context-dependence figure had.
+
+**What left HEAD:** the trajectory analysis (its seam `trajectories.json`, the decay, emergence and lineage panels,
+and the lineage candidates). Its headline stays as a sentence in the README.
+
+### Refinements to the third design
+
+- **Panel A** is now two histogram lines, the share of fixations closing and opening k mutations. They are nearly
+  identical: 51%, 26%, 12% and 6.5% closing 0–3, against 50%, 26%, 12% and 6.4% opening.
+- **Panel C** uses unit bins out to ±3 with open tails, 250–599 fixations per bin. Net change goes +0.47, +0.34,
+  +0.21, +0.17, −0.08, −0.01, −0.12 and −0.37. Openings fall from 1.30 to 0.59 while closings stay at 0.83–0.99.
+  Deciles and unit bins out to ±4 showed the same trend; ±3 matched the user's suggestion and keeps every bin at 250
+  fixations or more.
+- **Colors.** New palette roles `OPENED` (teal `#83c2b5`, stroke `#5e9c90`) and `CLOSED` (mauve `#975a74`), from the
+  palette path (dense entries 224 and 960). The user asked for two new colors.
+- **Palette check bug.** `scripts/palette.py check` had been truncating `ROLE` at a ';' inside a comment ("in
+  schematics; the C4 pathway"), so its entries after `highlight` were never compared. The check now strips comments
+  first and compares all 20 constants in full.
+- **Panel A's expectation.** The user asked whether panel A fits a Poisson. It doesn't: closings and openings are
+  overdispersed (variance/mean 1.92), with too many zeros and too thin a tail; χ² is 2,579 on 5 df over the 6,258
+  pooled counts.
+  - A geometric at the pooled mean (0.93) fits closely, χ² 11.2. Observed shares for 0–4 mutations are 0.509,
+    0.260, 0.117, 0.065, 0.026, against 0.517, 0.250, 0.121, 0.058, 0.028 for the geometric.
+  - A negative binomial with its shape free lands on 1.07 and improves on it by only 1.2 log-likelihood units.
+  - The figure draws the geometric dashed gray beneath the two histogram lines. The legend carries each line's
+    mean, as the fitness-effects figure's legends do.
+- **Panel C as a sliding window** (the user's suggestion). The window is 1 wide in γ, with centers from −3 to +3 in
+  steps of 0.1, and holds 199–500 fixations. Openings run from 1.35 at −3 through 0.97 at 0 to 0.76 at +3, while
+  closings stay near 0.9. The unit bins stay in the seam and README, and the primary-set checks still use them.
+  - The family-bootstrap bands of the two series overlap more than the binned net intervals suggest. Each band
+    carries the between-family variation in overall turnover, which the paired net (opened − closed, +0.47
+    [+0.26, +0.68] below −3) cancels.
+- **Panel C as the net** (the user's suggestion). The panel now shows opened − closed in the sliding window, with
+  a paired family-bootstrap band.
+  - Shading is teal above zero (fixations open more than they close) and mauve below, so the opened/closed colors
+    carry over.
+  - The net is +0.49 [+0.20, +0.92] at −3 and +0.11 at 0, first turns negative just above 0, and reaches −0.24
+    [−0.51, +0.02] at +3.
+  - The upper tail is noisier in a window of width 1 than in the open bin above +3 (n = 599, −0.37 [−0.58, −0.18]).
