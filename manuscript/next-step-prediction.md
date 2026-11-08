@@ -444,17 +444,17 @@ The + whichmut column describes a DASM-style selection model trained with netam'
 A dash indicates that a component is not used or not represented separately.
 The 'wiggle' selection factor is $f(z) = e^{0.3 (z-1)}$ when $z<1$ and $f(z) = z^{0.3}$ when $z\geq1$.
 
-|                       | Pinion                       | DASM                              | + whichmut                   | antiGen                                | PEINT                   |
+|                       | Pinion                       | DASM                              | + whichmut                   | antiGen                                | PEINT                   |
 |:----------------------|:-----------------------------|:----------------------------------|:-----------------------------|:---------------------------------------|:------------------------|
 | Training examples     | Substitutions                | Parent–child pairs                | Substitutions                | Substitutions                          | Sequence pairs          |
 | Prediction target     | Next nucleotide substitution | Child codons, including unchanged | Next nucleotide substitution | Next amino-acid change, including gaps | Full protein sequence   |
-| Evolutionary distance | –                            | Fitted per pair                   | –                            | –                                      | Model input             |
+| Evolutionary distance | —                            | Fitted per pair                   | —                            | —                                      | Model input             |
 | Mutation component    | Jointly learned spectrum     | Separately fit; held fixed        | Separately fit; held fixed   | —                                      | —                       |
 | Selection component   | Kimura $\phi(\kappa\ell)$    | 'Wiggle' $f(z)$                   | 'Wiggle' $f(z)$              | —                                      | —                       |
-| MLM co-training       | Yes                          | –                                 | –                            | –                                      | Yes                     |
+| MLM co-training       | Yes                          | —                                 | —                            | —                                      | Yes                     |
 :::
 
-The mutation–selection factorization shared by Pinion, DASM and `whichmut` follows classical codon models [@halpern1998evolutionary; @yang2008mutation].
+The mutation–selection factorization shared by Pinion and DASM follows classical codon models [@halpern1998evolutionary; @yang2008mutation].
 DASM extends DNSM [@matsen2025dnsm], which learns one selection factor per site, to one selection factor per site and amino acid.
 Related work in antibodies combines nucleotide mutation models with selection scores derived from protein language models [@johnson2025nucleotide].
 
