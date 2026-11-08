@@ -150,6 +150,14 @@ Vertical dotted lines indicate nearly neutral threshold.
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
+:::figure{#fig:s9-neutral-network component=neutral-network dataset=actino}
+**The S9 neutral network in Actinomycetota.**
+(A) Tree nodes placed by their fitness landscapes, colored by order; a switch moves them to sequence space.
+(B) Share of an ancestor's allowed mutations ($\gamma > -1$) still allowed in its descendants, by residue differences.
+(C) Fitness of every combination of one clade's observed residues, by residue differences from the clade ancestor, with observed nodes in blue.
+(D) Along a root-to-tip lineage, $\gamma$ of the mutations whose allowed status changes, with each branch's fitness change above.
+:::
+
 ## Context-dependent adaptive evolution in Rubisco
 
 We repeat the primary Pinion analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
