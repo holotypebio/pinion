@@ -429,6 +429,44 @@ Training notes:
   - S9 sweep. 20,000 steps per arm; $\lambda \in \{0, 0.5, 1\}$ with a broad rehearsal corpus of 500,000 sequences [@candido2026language], and the broad and narrow corpora compared at $\lambda = 0.5$.
   - Compute. One 80 GB GPU per run; full fine-tuning takes about 1 h for S9 and 2 h for rbcL.
 
+## Related modeling approaches
+
+Pinion builds on recent models that learn protein evolution from phylogenetic data ([@tbl:model-approaches]).
+DASM [@matsen2026separating] combines a neutral nucleotide mutation model with learned amino-acid selection factors to predict a child antibody sequence, given its parent and a fitted branch length.
+A DASM-style model trained with the whichmut objective of netam [@matsen2025netam] instead normalizes mutation–selection weights over the parent's single-nucleotide neighbors, as Pinion does.
+Forthcoming work uses this objective to extend DASM to SARS-CoV-2 evolution.
+antiGen [@specht2026forecasting], trained on viral phylogenies, normalizes scores jointly over positions and amino-acid replacements, without an explicit mutation model.
+PEINT [@koehl2026peint] predicts a related protein sequence conditional on an input sequence and evolutionary distance, using pairs of observed sequences from phylogenetic trees.
+
+:::table{#tbl:model-approaches .small}
+**Neural models trained on phylogenetic data.**
+The + whichmut column describes a DASM-style selection model trained with netam's whichmut objective.
+A dash indicates that a component is not used or not represented separately.
+The 'wiggle' selection factor is $f(z) = e^{0.3 (z-1)}$ when $z<1$ and $f(z) = z^{0.3}$ when $z\geq1$.
+
+|                       | Pinion                       | DASM                              | + whichmut                   | antiGen                                | PEINT                   |
+|:----------------------|:-----------------------------|:----------------------------------|:-----------------------------|:---------------------------------------|:------------------------|
+| Training examples     | Substitutions                | Parent–child pairs                | Substitutions                | Substitutions                          | Sequence pairs          |
+| Prediction target     | Next nucleotide substitution | Child codons, including unchanged | Next nucleotide substitution | Next amino-acid change, including gaps | Full protein sequence   |
+| Evolutionary distance | –                            | Fitted per pair                   | –                            | –                                      | Model input             |
+| Mutation component    | Jointly learned spectrum     | Separately fit; held fixed        | Separately fit; held fixed   | —                                      | —                       |
+| Selection component   | Kimura $\phi(\kappa\ell)$    | 'Wiggle' $f(z)$                   | 'Wiggle' $f(z)$              | —                                      | —                       |
+| MLM co-training       | Yes                          | –                                 | –                            | –                                      | Yes                     |
+:::
+
+The mutation–selection factorization shared by Pinion, DASM and `whichmut` follows classical codon models [@halpern1998evolutionary; @yang2008mutation].
+DASM extends DNSM [@matsen2025dnsm], which learns one selection factor per site, to one selection factor per site and amino acid.
+Related work in antibodies combines nucleotide mutation models with selection scores derived from protein language models [@johnson2025nucleotide].
+
+In Pinion, the selection factor is the Kimura fixation probability $\phi(\gamma)$, with $\gamma = \kappa\ell$ in the population genetic units of $2N_e s$.
+We co-train the same protein model on masked residues and observed substitutions.
+When sequences are sampled at equilibrium, masked language modeling estimates the same scaled selective effects, so the two objectives share one fitness scale (see [Supporting Results](supplement/#sequence-frequencies-at-equilibrium)).
+PEINT also combines masked language modeling with evolutionary prediction, but predicts a complete sequence rather than a single substitution.
+
+DASM uses Thrifty [@sung2025thrifty] to estimate mutation probabilities from out-of-frame antibody sequences and holds this mutation model fixed during selection training.
+We instead learn a parent-specific spectrum of relative nucleotide mutation rates jointly with selection.
+Synonymous changes have $\gamma = 0$ and $\phi = 1$, so their weights depend on the mutation spectrum alone and give the joint fit a neutral reference.
+
 ## Evaluation metrics
 
 Core metrics
