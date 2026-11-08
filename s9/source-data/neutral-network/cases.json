@@ -1,0 +1,3327 @@
+{
+ "_meta": {
+  "auspice": "s9/data/auspice/actino.auspice.json",
+  "taxonomy": "s9/data/gtdb/bac120_taxonomy_r226.tsv.gz",
+  "cap": 32768,
+  "main_orders": [
+   "Actinomycetales",
+   "Mycobacteriales",
+   "Streptomycetales",
+   "Propionibacteriales",
+   "Streptosporangiales",
+   "Coriobacteriales"
+  ],
+  "n_nodes": 22909,
+  "n_columns": 205,
+  "gtdb_matched_tips": 10236,
+  "rule": "per main GTDB order, the clade with the most distinct tip sequences among clades whose slice (combinations of observed residues at the ancestor's variable columns) has at most cap genotypes; lineage = root path to the clade tip with the most residue changes on its path"
+ },
+ "cases": [
+  {
+   "id": "mycobacteriales",
+   "order": "Mycobacteriales",
+   "family": "Micromonosporaceae",
+   "clade_id": "22ecf2d553f31e90438a",
+   "clade_name": "NODE_0007716",
+   "tips": 29,
+   "distinct_tips": 18,
+   "variable_columns": [
+    17,
+    18,
+    42,
+    52,
+    74,
+    75,
+    95,
+    98,
+    107,
+    110,
+    125,
+    133,
+    163
+   ],
+   "residues": [
+    "TI",
+    "EA",
+    "PT",
+    "TA",
+    "RH",
+    "GN",
+    "VI",
+    "ST",
+    "DE",
+    "AS",
+    "LM",
+    "SMQT",
+    "NS"
+   ],
+   "n_genotypes": 16384,
+   "observed_genotypes": 19,
+   "coverage": 0.00115966796875,
+   "nodes": [
+    {
+     "node_id": "22ecf2d553f31e90438a",
+     "name": "NODE_0007716",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5d4725f9af65eb532380",
+     "name": "NODE_0007717",
+     "tip": false,
+     "parent_id": "22ecf2d553f31e90438a",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "a8e2e2997b108d598d9a",
+     "name": "NODE_0007718",
+     "tip": false,
+     "parent_id": "5d4725f9af65eb532380",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "0e2b5b5c3ec7c85d1952",
+     "name": "actinomycetota_GCF_036902725.1",
+     "tip": true,
+     "parent_id": "a8e2e2997b108d598d9a",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "775f738342f25ae6d72d",
+     "name": "NODE_0007719",
+     "tip": false,
+     "parent_id": "a8e2e2997b108d598d9a",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e577c39ae4ed0501afff",
+     "name": "actinomycetota_GCF_040653835.1",
+     "tip": true,
+     "parent_id": "775f738342f25ae6d72d",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "715ab535b7c8198fc314",
+     "name": "NODE_0007720",
+     "tip": false,
+     "parent_id": "775f738342f25ae6d72d",
+     "genotype": 32,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e4cd625eacad5c7b6ab5",
+     "name": "actinomycetota_GCF_027497235.1",
+     "tip": true,
+     "parent_id": "715ab535b7c8198fc314",
+     "genotype": 32,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5748c02128d49382693d",
+     "name": "actinomycetota_GCF_029581215.1",
+     "tip": true,
+     "parent_id": "715ab535b7c8198fc314",
+     "genotype": 32,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "db2dc956bf51adde3f86",
+     "name": "NODE_0007721",
+     "tip": false,
+     "parent_id": "5d4725f9af65eb532380",
+     "genotype": 64,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "0cdeae254430d18b5479",
+     "name": "actinomycetota_GCF_049841795.1",
+     "tip": true,
+     "parent_id": "db2dc956bf51adde3f86",
+     "genotype": 64,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9f1a0d36dc4f82e0ff7c",
+     "name": "NODE_0007722",
+     "tip": false,
+     "parent_id": "db2dc956bf51adde3f86",
+     "genotype": 4166,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "adcc00cae3b54ef280ae",
+     "name": "actinomycetota_GCF_003253475.1",
+     "tip": true,
+     "parent_id": "9f1a0d36dc4f82e0ff7c",
+     "genotype": 4166,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "85efa5691d41b543e09c",
+     "name": "actinomycetota_GCF_016863675.1",
+     "tip": true,
+     "parent_id": "9f1a0d36dc4f82e0ff7c",
+     "genotype": 4166,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e1698b99e61af736256e",
+     "name": "actinomycetota_GCF_900109115.1",
+     "tip": true,
+     "parent_id": "9f1a0d36dc4f82e0ff7c",
+     "genotype": 4166,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "8ee3a329d27e1316fae5",
+     "name": "NODE_0007723",
+     "tip": false,
+     "parent_id": "22ecf2d553f31e90438a",
+     "genotype": 6,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "93fe1824101583e9b870",
+     "name": "NODE_0007724",
+     "tip": false,
+     "parent_id": "8ee3a329d27e1316fae5",
+     "genotype": 6,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "155767320fb52a63d089",
+     "name": "actinomycetota_GCF_044548625.1",
+     "tip": true,
+     "parent_id": "93fe1824101583e9b870",
+     "genotype": 6,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f1519b0327df7527ff29",
+     "name": "NODE_0007725",
+     "tip": false,
+     "parent_id": "93fe1824101583e9b870",
+     "genotype": 134,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c8f5c14fc117f41516b2",
+     "name": "actinomycetota_GCF_027460165.1",
+     "tip": true,
+     "parent_id": "f1519b0327df7527ff29",
+     "genotype": 134,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "66060493139b157de306",
+     "name": "actinomycetota_GCF_027925725.1",
+     "tip": true,
+     "parent_id": "f1519b0327df7527ff29",
+     "genotype": 134,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "886cb3eaa2e4a0e8a50a",
+     "name": "actinomycetota_GCF_040647835.1",
+     "tip": true,
+     "parent_id": "f1519b0327df7527ff29",
+     "genotype": 134,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "75b0b5156e280d95afaa",
+     "name": "NODE_0007726",
+     "tip": false,
+     "parent_id": "8ee3a329d27e1316fae5",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c21fcd3c3b3607c30ebc",
+     "name": "NODE_0007727",
+     "tip": false,
+     "parent_id": "75b0b5156e280d95afaa",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "7b388efbbf1ad5146ae0",
+     "name": "NODE_0007728",
+     "tip": false,
+     "parent_id": "c21fcd3c3b3607c30ebc",
+     "genotype": 2,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "df77c1e562a3a9f0044d",
+     "name": "actinomycetota_GCF_055586805.1",
+     "tip": true,
+     "parent_id": "7b388efbbf1ad5146ae0",
+     "genotype": 130,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "fa39a9c8f6487b023c85",
+     "name": "NODE_0007729",
+     "tip": false,
+     "parent_id": "7b388efbbf1ad5146ae0",
+     "genotype": 66,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "1b8ae6e2854d48085cc1",
+     "name": "actinomycetota_GCF_000718555.1",
+     "tip": true,
+     "parent_id": "fa39a9c8f6487b023c85",
+     "genotype": 3394,
+     "split": "test",
+     "indel": true
+    },
+    {
+     "node_id": "3faedddaa45d5527d92c",
+     "name": "actinomycetota_GCF_050941805.1",
+     "tip": true,
+     "parent_id": "fa39a9c8f6487b023c85",
+     "genotype": 106,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "1473297382869794d4ea",
+     "name": "NODE_0007730",
+     "tip": false,
+     "parent_id": "c21fcd3c3b3607c30ebc",
+     "genotype": 8707,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "3fc3a9ea39f07842e184",
+     "name": "actinomycetota_GCF_001542325.1",
+     "tip": true,
+     "parent_id": "1473297382869794d4ea",
+     "genotype": 8707,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "45fa244ed76ee26f4814",
+     "name": "actinomycetota_GCF_029581315.1",
+     "tip": true,
+     "parent_id": "1473297382869794d4ea",
+     "genotype": 8707,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "d97d40f2bc24f001513b",
+     "name": "actinomycetota_GCF_029581435.1",
+     "tip": true,
+     "parent_id": "1473297382869794d4ea",
+     "genotype": 515,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "6057293f6215870ee4e6",
+     "name": "actinomycetota_GCF_040631835.1",
+     "tip": true,
+     "parent_id": "1473297382869794d4ea",
+     "genotype": 515,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "9cb40877463ffdd56c7c",
+     "name": "NODE_0007731",
+     "tip": false,
+     "parent_id": "75b0b5156e280d95afaa",
+     "genotype": 2052,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "704ea1fd391c036be6ad",
+     "name": "NODE_0007732",
+     "tip": false,
+     "parent_id": "9cb40877463ffdd56c7c",
+     "genotype": 2052,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "d3544fd8ff069b2ef72a",
+     "name": "NODE_0007733",
+     "tip": false,
+     "parent_id": "704ea1fd391c036be6ad",
+     "genotype": 2084,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "b9c1ae4bec057871b1e5",
+     "name": "actinomycetota_GCF_042431965.1",
+     "tip": true,
+     "parent_id": "d3544fd8ff069b2ef72a",
+     "genotype": 2084,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "09a53f992117ea340935",
+     "name": "actinomycetota_GCF_900090305.1",
+     "tip": true,
+     "parent_id": "d3544fd8ff069b2ef72a",
+     "genotype": 2084,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "4a5073d0ef095142ae66",
+     "name": "NODE_0007734",
+     "tip": false,
+     "parent_id": "9cb40877463ffdd56c7c",
+     "genotype": 2052,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "79f4db4eef40a735fc8b",
+     "name": "actinomycetota_GCF_900091555.1",
+     "tip": true,
+     "parent_id": "4a5073d0ef095142ae66",
+     "genotype": 2052,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "81e972f9e2ac64067cc0",
+     "name": "NODE_0007735",
+     "tip": false,
+     "parent_id": "4a5073d0ef095142ae66",
+     "genotype": 8260,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "6ba78eca248931425e0a",
+     "name": "NODE_0007736",
+     "tip": false,
+     "parent_id": "81e972f9e2ac64067cc0",
+     "genotype": 8276,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "9b294881d6562a4dd229",
+     "name": "actinomycetota_GCF_004217135.1",
+     "tip": true,
+     "parent_id": "6ba78eca248931425e0a",
+     "genotype": 8276,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "50a75d6765d5a410da60",
+     "name": "actinomycetota_GCF_040639245.1",
+     "tip": true,
+     "parent_id": "6ba78eca248931425e0a",
+     "genotype": 8276,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "4d2f5ab63a092812cb40",
+     "name": "NODE_0007737",
+     "tip": false,
+     "parent_id": "81e972f9e2ac64067cc0",
+     "genotype": 8260,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "7b501365e8b76dea4c9e",
+     "name": "actinomycetota_GCF_000718515.1",
+     "tip": true,
+     "parent_id": "4d2f5ab63a092812cb40",
+     "genotype": 8260,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "6b800ad1a3efeb15d8be",
+     "name": "actinomycetota_GCF_018070385.1",
+     "tip": true,
+     "parent_id": "4d2f5ab63a092812cb40",
+     "genotype": 8260,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "3f9bac6aeacf5cd7d335",
+     "name": "actinomycetota_GCF_023656545.1",
+     "tip": true,
+     "parent_id": "4d2f5ab63a092812cb40",
+     "genotype": 68,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "8b8af35569d48ab70a22",
+     "name": "actinomycetota_GCF_029809455.1",
+     "tip": true,
+     "parent_id": "4d2f5ab63a092812cb40",
+     "genotype": 8260,
+     "split": "train",
+     "indel": true
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 1,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "T": [
+      "ACC"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "E": [
+      "GAG"
+     ],
+     "A": [
+      "GCC"
+     ]
+    },
+    {
+     "P": [
+      "CCC",
+      "CCT"
+     ],
+     "T": [
+      "ACC"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "A": [
+      "GCC"
+     ]
+    },
+    {
+     "R": [
+      "CGC",
+      "CGT"
+     ],
+     "H": [
+      "CAT"
+     ]
+    },
+    {
+     "G": [
+      "GGT"
+     ],
+     "N": [
+      "AAC"
+     ]
+    },
+    {
+     "V": [
+      "GTC",
+      "GTG",
+      "GTT"
+     ],
+     "I": [
+      "ATC",
+      "ATT"
+     ]
+    },
+    {
+     "S": [
+      "AGC",
+      "AGT"
+     ],
+     "T": [
+      "ACC"
+     ]
+    },
+    {
+     "D": [
+      "GAC",
+      "GAT"
+     ],
+     "E": [
+      "GAA",
+      "GAG"
+     ]
+    },
+    {
+     "A": [
+      "GCA",
+      "GCC",
+      "GCG"
+     ],
+     "S": [
+      "TCG"
+     ]
+    },
+    {
+     "L": [
+      "CTG"
+     ],
+     "M": [
+      "ATG"
+     ]
+    },
+    {
+     "S": [
+      "TCC",
+      "TCG"
+     ],
+     "M": [
+      "ATG"
+     ],
+     "Q": [
+      "CAG"
+     ],
+     "T": [
+      "ACC",
+      "ACG"
+     ]
+    },
+    {
+     "N": [
+      "AAC"
+     ],
+     "S": [
+      "AGC"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "MTDITETEVAPEATEAPAPVARAPRGDRPIQTVGRRKEAIVRVRIVPGSGKITCNGRDLEAYFPSKVHQQLIKDPLVTAEKPESFDVIANLRGGGTTGQAGALRLAIARALIVNEPDDRPALKKAGFLTRDARVKESKKYGLKKARKAPQYSKR",
+   "ancestor_kidx": [
+    4,
+    5,
+    10,
+    13,
+    24,
+    25,
+    45,
+    48,
+    57,
+    60,
+    75,
+    83,
+    113
+   ],
+   "lineage": {
+    "tip_id": "3f9bac6aeacf5cd7d335",
+    "tip_name": "actinomycetota_GCF_023656545.1",
+    "aa_changes": 217,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "2bd8e44ddf0b0da951f6",
+     "055d83ffd1eef202b060",
+     "b56bbec77d738d32eea1",
+     "7f697c30fd73d365d268",
+     "611978156bb37a1372d7",
+     "a2740ed0e76e0bb1dd36",
+     "22e166a27023a0706fc4",
+     "c1bddf2c2fa7719e9a78",
+     "fd878f028a1c83d639da",
+     "c5fa6f4a3fc5ebcfd299",
+     "44c2c5e0a94a984176da",
+     "217810b27e1cc2911085",
+     "777a926d73ff046d330d",
+     "3c98121c3390db0f413d",
+     "89744d2557d8fe8e3d3f",
+     "be0a732e2cd02fb56b6f",
+     "b0190d3dbac159c82ae7",
+     "e2eeae7ea5590fe65e02",
+     "71a515a65dcc8d2daefc",
+     "8bf1768ad95b9f837d63",
+     "d0b96f8da54c3f0913f1",
+     "7cadc2cbcc8dd6cd813e",
+     "0395830616543ceaa7f1",
+     "6cf084043e9a33cd8239",
+     "d719890c0b371e456fe6",
+     "796d2aaa135f744ae4c9",
+     "60ffc16ed82d1a4c4f48",
+     "0d3e481f482a7d99b441",
+     "862cb17bef6059d104a5",
+     "ac8ec0176963d4083ca0",
+     "8d1a70b29217717df19b",
+     "d10ea6bfd57f92c4908e",
+     "2d94b2cb93c631c868e4",
+     "ab2ee85817672c1e12f7",
+     "e00ecafa2cd7cab6a220",
+     "559d0352718b06a233ea",
+     "f09cab804af454ab4042",
+     "d50185d4bce65f3092f0",
+     "d11e1844c93c72533ddf",
+     "22ecf2d553f31e90438a",
+     "8ee3a329d27e1316fae5",
+     "75b0b5156e280d95afaa",
+     "9cb40877463ffdd56c7c",
+     "4a5073d0ef095142ae66",
+     "81e972f9e2ac64067cc0",
+     "4d2f5ab63a092812cb40",
+     "3f9bac6aeacf5cd7d335"
+    ],
+    "clade_start": 40
+   },
+   "default": true
+  },
+  {
+   "id": "coriobacteriales",
+   "order": "Coriobacteriales",
+   "family": "Eggerthellaceae",
+   "clade_id": "80cc8ebb26c73bfcfe09",
+   "clade_name": "NODE_0006348",
+   "tips": 31,
+   "distinct_tips": 16,
+   "variable_columns": [
+    109,
+    114,
+    120,
+    131,
+    132,
+    139,
+    145,
+    154,
+    157,
+    158,
+    170,
+    177,
+    184
+   ],
+   "residues": [
+    "QE",
+    "RH",
+    "YF",
+    "AITV",
+    "GD",
+    "RN",
+    "VM",
+    "HM",
+    "SA",
+    "RC",
+    "AD",
+    "YF",
+    "MV"
+   ],
+   "n_genotypes": 16384,
+   "observed_genotypes": 15,
+   "coverage": 0.00091552734375,
+   "nodes": [
+    {
+     "node_id": "80cc8ebb26c73bfcfe09",
+     "name": "NODE_0006348",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5eba90ce9349733759cc",
+     "name": "NODE_0006349",
+     "tip": false,
+     "parent_id": "80cc8ebb26c73bfcfe09",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "3fb87b4e95881f60c224",
+     "name": "NODE_0006350",
+     "tip": false,
+     "parent_id": "5eba90ce9349733759cc",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "3bd5ab567aa245fb1d5d",
+     "name": "actinomycetota_GCF_035830635.1",
+     "tip": true,
+     "parent_id": "3fb87b4e95881f60c224",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "988bafb31ba594eed590",
+     "name": "actinomycetota_GCF_035830715.1",
+     "tip": true,
+     "parent_id": "3fb87b4e95881f60c224",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9ddbcc5601e3fdd86f72",
+     "name": "NODE_0006351",
+     "tip": false,
+     "parent_id": "5eba90ce9349733759cc",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "2a1c09c1ad2b41295dd8",
+     "name": "actinomycetota_GCF_900542605.1",
+     "tip": true,
+     "parent_id": "9ddbcc5601e3fdd86f72",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "ec10c838883716ee8a4c",
+     "name": "NODE_0006352",
+     "tip": false,
+     "parent_id": "9ddbcc5601e3fdd86f72",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "67552412cf63f872ca40",
+     "name": "NODE_0006353",
+     "tip": false,
+     "parent_id": "ec10c838883716ee8a4c",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "0998ef8a750f1ee2ac7d",
+     "name": "actinomycetota_GCF_035830675.1",
+     "tip": true,
+     "parent_id": "67552412cf63f872ca40",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "50eb68e472508ecca798",
+     "name": "actinomycetota_GCF_035989245.1",
+     "tip": true,
+     "parent_id": "67552412cf63f872ca40",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c37b57ad1beff81288a8",
+     "name": "NODE_0006354",
+     "tip": false,
+     "parent_id": "ec10c838883716ee8a4c",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "86318340375ac902c345",
+     "name": "actinomycetota_GCF_958431955.1",
+     "tip": true,
+     "parent_id": "c37b57ad1beff81288a8",
+     "genotype": 8198,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "16f06298c8a167fffc07",
+     "name": "NODE_0006355",
+     "tip": false,
+     "parent_id": "c37b57ad1beff81288a8",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "4ccf325f723e99479233",
+     "name": "NODE_0006356",
+     "tip": false,
+     "parent_id": "16f06298c8a167fffc07",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9cdd268a5299439f831b",
+     "name": "actinomycetota_GCF_008831045.1",
+     "tip": true,
+     "parent_id": "4ccf325f723e99479233",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "4e99981ba3ee0b40948e",
+     "name": "actinomycetota_GCF_009927985.1",
+     "tip": true,
+     "parent_id": "4ccf325f723e99479233",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "a8c4bce830a406c41d1a",
+     "name": "actinomycetota_GCF_022798605.1",
+     "tip": true,
+     "parent_id": "4ccf325f723e99479233",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5c31965a8bd55c5603a5",
+     "name": "actinomycetota_GCF_024623245.1",
+     "tip": true,
+     "parent_id": "4ccf325f723e99479233",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "168bc1575d731f4d5229",
+     "name": "NODE_0006357",
+     "tip": false,
+     "parent_id": "16f06298c8a167fffc07",
+     "genotype": 8194,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "28cf76b6f632c7ae67d9",
+     "name": "NODE_0006358",
+     "tip": false,
+     "parent_id": "168bc1575d731f4d5229",
+     "genotype": 8195,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b24aaef9c900ff56a8e2",
+     "name": "NODE_0006359",
+     "tip": false,
+     "parent_id": "28cf76b6f632c7ae67d9",
+     "genotype": 8195,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "fbdba510c00ba1ad657b",
+     "name": "actinomycetota_GCF_000422625.1",
+     "tip": true,
+     "parent_id": "b24aaef9c900ff56a8e2",
+     "genotype": 8195,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "8ea01b00da940bfc2010",
+     "name": "actinomycetota_GCF_024623255.1",
+     "tip": true,
+     "parent_id": "b24aaef9c900ff56a8e2",
+     "genotype": 8195,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "dd281021982f7d2a5579",
+     "name": "NODE_0006360",
+     "tip": false,
+     "parent_id": "28cf76b6f632c7ae67d9",
+     "genotype": 10243,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e2365e38825efb8a3bab",
+     "name": "actinomycetota_GCF_009767905.1",
+     "tip": true,
+     "parent_id": "dd281021982f7d2a5579",
+     "genotype": 10243,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6f1a851436b7ea3ceea1",
+     "name": "actinomycetota_GCF_035041995.1",
+     "tip": true,
+     "parent_id": "dd281021982f7d2a5579",
+     "genotype": 10243,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "fa7775475ee42600e3f8",
+     "name": "NODE_0006361",
+     "tip": false,
+     "parent_id": "168bc1575d731f4d5229",
+     "genotype": 10242,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "aa3ded4b01cde84cd766",
+     "name": "actinomycetota_GCF_000403355.2",
+     "tip": true,
+     "parent_id": "fa7775475ee42600e3f8",
+     "genotype": 10242,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "afd6147789933dc98c38",
+     "name": "actinomycetota_GCF_004801615.1",
+     "tip": true,
+     "parent_id": "fa7775475ee42600e3f8",
+     "genotype": 10242,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "7915c6d840c02e036bd5",
+     "name": "actinomycetota_GCF_009917565.1",
+     "tip": true,
+     "parent_id": "fa7775475ee42600e3f8",
+     "genotype": 10242,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "2b3d00d276b3c7d3c660",
+     "name": "actinomycetota_GCF_024623275.1",
+     "tip": true,
+     "parent_id": "fa7775475ee42600e3f8",
+     "genotype": 10242,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b75a61e35097763125b4",
+     "name": "NODE_0006362",
+     "tip": false,
+     "parent_id": "80cc8ebb26c73bfcfe09",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b2c9b570b4b67f835291",
+     "name": "NODE_0006363",
+     "tip": false,
+     "parent_id": "b75a61e35097763125b4",
+     "genotype": 1296,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "58c1f591f4e18cc03466",
+     "name": "NODE_0006364",
+     "tip": false,
+     "parent_id": "b2c9b570b4b67f835291",
+     "genotype": 784,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c2c1cd841eb8a674e0e8",
+     "name": "actinomycetota_GCF_029076695.1",
+     "tip": true,
+     "parent_id": "58c1f591f4e18cc03466",
+     "genotype": 1840,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "dc1050e301f21f306083",
+     "name": "actinomycetota_GCF_948682235.1",
+     "tip": true,
+     "parent_id": "58c1f591f4e18cc03466",
+     "genotype": 784,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "1f5c469ba871c416ba35",
+     "name": "NODE_0006365",
+     "tip": false,
+     "parent_id": "b2c9b570b4b67f835291",
+     "genotype": 1296,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "35a5ab8abb8c39fc4c2f",
+     "name": "actinomycetota_GCF_910585575.1",
+     "tip": true,
+     "parent_id": "1f5c469ba871c416ba35",
+     "genotype": 1296,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "68cf492abed010bb954f",
+     "name": "actinomycetota_GCF_949053755.1",
+     "tip": true,
+     "parent_id": "1f5c469ba871c416ba35",
+     "genotype": 1296,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "2350fcf5fe802e526f78",
+     "name": "actinomycetota_GCF_951801035.1",
+     "tip": true,
+     "parent_id": "1f5c469ba871c416ba35",
+     "genotype": 1296,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5388b2ac9aca447b23f0",
+     "name": "NODE_0006366",
+     "tip": false,
+     "parent_id": "b75a61e35097763125b4",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "799682eca1db031fca45",
+     "name": "NODE_0006367",
+     "tip": false,
+     "parent_id": "5388b2ac9aca447b23f0",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "a64d98aafd01c7c8a138",
+     "name": "actinomycetota_GCF_048502175.1",
+     "tip": true,
+     "parent_id": "799682eca1db031fca45",
+     "genotype": 1088,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f2d32b8cc175f61df7c4",
+     "name": "actinomycetota_GCF_959598775.1",
+     "tip": true,
+     "parent_id": "799682eca1db031fca45",
+     "genotype": 5120,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "42baf7f29d91e36f288e",
+     "name": "NODE_0006368",
+     "tip": false,
+     "parent_id": "5388b2ac9aca447b23f0",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6587672b09ed8123e178",
+     "name": "NODE_0006369",
+     "tip": false,
+     "parent_id": "42baf7f29d91e36f288e",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "18406afd5eba9e41214c",
+     "name": "actinomycetota_GCF_934879575.1",
+     "tip": true,
+     "parent_id": "6587672b09ed8123e178",
+     "genotype": 1032,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b4c801789305d4e249d3",
+     "name": "NODE_0006370",
+     "tip": false,
+     "parent_id": "42baf7f29d91e36f288e",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5a7d0f274bc27b2a4c2c",
+     "name": "actinomycetota_GCF_000478885.1",
+     "tip": true,
+     "parent_id": "b4c801789305d4e249d3",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "bc53e8e5b3f8ffe28552",
+     "name": "actinomycetota_GCF_003340325.1",
+     "tip": true,
+     "parent_id": "b4c801789305d4e249d3",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "d726c8c2bd83de756fcd",
+     "name": "actinomycetota_GCF_003428235.1",
+     "tip": true,
+     "parent_id": "b4c801789305d4e249d3",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "612bc23eea3949071f88",
+     "name": "actinomycetota_GCF_003428485.1",
+     "tip": true,
+     "parent_id": "b4c801789305d4e249d3",
+     "genotype": 1024,
+     "split": "train",
+     "indel": false
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 1,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "Q": [
+      "CAG"
+     ],
+     "E": [
+      "GAG"
+     ]
+    },
+    {
+     "R": [
+      "CGC",
+      "CGT"
+     ],
+     "H": [
+      "CAC"
+     ]
+    },
+    {
+     "Y": [
+      "TAC"
+     ],
+     "F": [
+      "TTC",
+      "TTT"
+     ]
+    },
+    {
+     "A": [
+      "GCC",
+      "GCT"
+     ],
+     "I": [
+      "ATC"
+     ],
+     "T": [
+      "ACC"
+     ],
+     "V": [
+      "GTT"
+     ]
+    },
+    {
+     "G": [
+      "GGC",
+      "GGT"
+     ],
+     "D": [
+      "GAT"
+     ]
+    },
+    {
+     "R": [
+      "CGC"
+     ],
+     "N": [
+      "AAC"
+     ]
+    },
+    {
+     "V": [
+      "GTG"
+     ],
+     "M": [
+      "ATG"
+     ]
+    },
+    {
+     "H": [
+      "CAC"
+     ],
+     "M": [
+      "ATG"
+     ]
+    },
+    {
+     "S": [
+      "TCC",
+      "TCT"
+     ],
+     "A": [
+      "GCC"
+     ]
+    },
+    {
+     "R": [
+      "CGC",
+      "CGT"
+     ],
+     "C": [
+      "TGC"
+     ]
+    },
+    {
+     "A": [
+      "GCC"
+     ],
+     "D": [
+      "GAC"
+     ]
+    },
+    {
+     "Y": [
+      "TAC"
+     ],
+     "F": [
+      "TTC"
+     ]
+    },
+    {
+     "M": [
+      "ATG"
+     ],
+     "V": [
+      "GTG"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "MADEALYYGTGRRKNAVARVRLVPGTGKVTINGRDGQEYFGREALFNYAMTPFKVTDTAGHFDVKARIDGGGVSGQAGALRHGISRALLEAGDYRAELKKAGYLTRDARMVERKKYGLKKARKRPQFSKR",
+   "ancestor_kidx": [
+    36,
+    41,
+    47,
+    58,
+    59,
+    66,
+    72,
+    81,
+    84,
+    85,
+    95,
+    102,
+    109
+   ],
+   "lineage": {
+    "tip_id": "c2c1cd841eb8a674e0e8",
+    "tip_name": "actinomycetota_GCF_029076695.1",
+    "aa_changes": 52,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "127a4310ea2322a5d87e",
+     "4cb905203f2853104ceb",
+     "830cf89e61a64ca452ad",
+     "529e37710598edfaba74",
+     "afcfbb0897244c32101c",
+     "1309b0f57c2dcad8a982",
+     "30b4c7e2010169dfd593",
+     "a8c9b1e781a9fd13dd46",
+     "80cc8ebb26c73bfcfe09",
+     "b75a61e35097763125b4",
+     "b2c9b570b4b67f835291",
+     "58c1f591f4e18cc03466",
+     "c2c1cd841eb8a674e0e8"
+    ],
+    "clade_start": 9
+   },
+   "default": false
+  },
+  {
+   "id": "streptomycetales",
+   "order": "Streptomycetales",
+   "family": "Streptomycetaceae",
+   "clade_id": "6b263cc11fdba919e166",
+   "clade_name": "NODE_0000023",
+   "tips": 27,
+   "distinct_tips": 14,
+   "variable_columns": [
+    49,
+    50,
+    68,
+    72,
+    75,
+    98,
+    112,
+    137,
+    141,
+    174
+   ],
+   "residues": [
+    "ED",
+    "VA",
+    "LM",
+    "RA",
+    "ED",
+    "TS",
+    "FL",
+    "IV",
+    "ASTV",
+    "KR"
+   ],
+   "n_genotypes": 2048,
+   "observed_genotypes": 16,
+   "coverage": 0.0078125,
+   "nodes": [
+    {
+     "node_id": "6b263cc11fdba919e166",
+     "name": "NODE_0000023",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "978dfb6bbf18573de7f3",
+     "name": "NODE_0000024",
+     "tip": false,
+     "parent_id": "6b263cc11fdba919e166",
+     "genotype": 8,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9619784c7507a93b006f",
+     "name": "NODE_0000025",
+     "tip": false,
+     "parent_id": "978dfb6bbf18573de7f3",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b1aa017773528cf2708d",
+     "name": "actinomycetota_GCF_044768125.1",
+     "tip": true,
+     "parent_id": "9619784c7507a93b006f",
+     "genotype": 1036,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "11571d368899d632486e",
+     "name": "NODE_0000026",
+     "tip": false,
+     "parent_id": "9619784c7507a93b006f",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "ffe7872db39a314e9fcc",
+     "name": "actinomycetota_GCF_040295905.1",
+     "tip": true,
+     "parent_id": "11571d368899d632486e",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e2a7a9932f66a100e626",
+     "name": "actinomycetota_GCF_040296425.1",
+     "tip": true,
+     "parent_id": "11571d368899d632486e",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "abfdc4ac63055405ada4",
+     "name": "actinomycetota_GCF_040297185.1",
+     "tip": true,
+     "parent_id": "11571d368899d632486e",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "98923ff3ba094f82a302",
+     "name": "actinomycetota_GCF_040297205.1",
+     "tip": true,
+     "parent_id": "11571d368899d632486e",
+     "genotype": 1034,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "ea37c199f799b260df89",
+     "name": "NODE_0000027",
+     "tip": false,
+     "parent_id": "978dfb6bbf18573de7f3",
+     "genotype": 8,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "88dfd16b466fa89294bb",
+     "name": "actinomycetota_GCF_003675325.1",
+     "tip": true,
+     "parent_id": "ea37c199f799b260df89",
+     "genotype": 264,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "52c594a855b8a385d240",
+     "name": "actinomycetota_GCF_004217285.1",
+     "tip": true,
+     "parent_id": "ea37c199f799b260df89",
+     "genotype": 1032,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "1af81d191fed6f642dba",
+     "name": "actinomycetota_GCF_030499535.1",
+     "tip": true,
+     "parent_id": "ea37c199f799b260df89",
+     "genotype": 8,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "130cb8255d8c2808eb58",
+     "name": "actinomycetota_GCF_040613095.1",
+     "tip": true,
+     "parent_id": "ea37c199f799b260df89",
+     "genotype": 8,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "45dedb5fac9b763338da",
+     "name": "NODE_0000028",
+     "tip": false,
+     "parent_id": "6b263cc11fdba919e166",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "3b1b3e8c1bcea0c12997",
+     "name": "NODE_0000029",
+     "tip": false,
+     "parent_id": "45dedb5fac9b763338da",
+     "genotype": 32,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "71b4fbd173cb1aef096d",
+     "name": "NODE_0000030",
+     "tip": false,
+     "parent_id": "3b1b3e8c1bcea0c12997",
+     "genotype": 40,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9d16ca85df724b2f6ff6",
+     "name": "actinomycetota_GCF_048159505.1",
+     "tip": true,
+     "parent_id": "71b4fbd173cb1aef096d",
+     "genotype": 40,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "a8f7caeb7b371b849b26",
+     "name": "NODE_0000031",
+     "tip": false,
+     "parent_id": "71b4fbd173cb1aef096d",
+     "genotype": 298,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "8e89524baface9edab86",
+     "name": "NODE_0000032",
+     "tip": false,
+     "parent_id": "a8f7caeb7b371b849b26",
+     "genotype": 810,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "cda25d9fd71f4d7e78f7",
+     "name": "actinomycetota_GCF_044753705.1",
+     "tip": true,
+     "parent_id": "8e89524baface9edab86",
+     "genotype": 811,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f0f0f9b4bc714d1ecfac",
+     "name": "NODE_0000033",
+     "tip": false,
+     "parent_id": "8e89524baface9edab86",
+     "genotype": 810,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "8cdf792007ff9e68b003",
+     "name": "actinomycetota_GCF_040642295.1",
+     "tip": true,
+     "parent_id": "f0f0f9b4bc714d1ecfac",
+     "genotype": 810,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b413c3bb91694c465c70",
+     "name": "actinomycetota_GCF_040680275.1",
+     "tip": true,
+     "parent_id": "f0f0f9b4bc714d1ecfac",
+     "genotype": 810,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b629dd61628117ce0a30",
+     "name": "NODE_0000034",
+     "tip": false,
+     "parent_id": "a8f7caeb7b371b849b26",
+     "genotype": 370,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "488f5c8d98d576a17654",
+     "name": "actinomycetota_GCF_043081325.1",
+     "tip": true,
+     "parent_id": "b629dd61628117ce0a30",
+     "genotype": 370,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "7629df1225556b2b53f8",
+     "name": "actinomycetota_GCF_044767735.1",
+     "tip": true,
+     "parent_id": "b629dd61628117ce0a30",
+     "genotype": 370,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "89730c06d64e426d5032",
+     "name": "actinomycetota_GCF_055576475.1",
+     "tip": true,
+     "parent_id": "b629dd61628117ce0a30",
+     "genotype": 370,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "55e2d4340146b38ece5d",
+     "name": "actinomycetota_GCF_055580885.1",
+     "tip": true,
+     "parent_id": "b629dd61628117ce0a30",
+     "genotype": 370,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "339a4337d078a95bbe82",
+     "name": "NODE_0000035",
+     "tip": false,
+     "parent_id": "3b1b3e8c1bcea0c12997",
+     "genotype": 96,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5682ada2f4e861ca2740",
+     "name": "actinomycetota_GCF_036345155.1",
+     "tip": true,
+     "parent_id": "339a4337d078a95bbe82",
+     "genotype": 96,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e72ae62236f73c8d6231",
+     "name": "actinomycetota_GCF_040682975.1",
+     "tip": true,
+     "parent_id": "339a4337d078a95bbe82",
+     "genotype": 352,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "df8012cc1ceb7283351c",
+     "name": "actinomycetota_GCF_042673545.1",
+     "tip": true,
+     "parent_id": "339a4337d078a95bbe82",
+     "genotype": 352,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "25e6bb96201d770f869b",
+     "name": "actinomycetota_GCF_044331705.1",
+     "tip": true,
+     "parent_id": "339a4337d078a95bbe82",
+     "genotype": 352,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6a56f49bb823d523877a",
+     "name": "NODE_0000036",
+     "tip": false,
+     "parent_id": "45dedb5fac9b763338da",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "cf3351fbe193a2b5fa9f",
+     "name": "NODE_0000037",
+     "tip": false,
+     "parent_id": "6a56f49bb823d523877a",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "a9763b053c1610e97823",
+     "name": "actinomycetota_GCF_044765865.1",
+     "tip": true,
+     "parent_id": "cf3351fbe193a2b5fa9f",
+     "genotype": 1030,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "49fcb9015a9ed2dd96a2",
+     "name": "actinomycetota_GCF_053587975.1",
+     "tip": true,
+     "parent_id": "cf3351fbe193a2b5fa9f",
+     "genotype": 128,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "d2119c903b13cf41b3e4",
+     "name": "NODE_0000038",
+     "tip": false,
+     "parent_id": "6a56f49bb823d523877a",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "bb4ac126ceda0947db8c",
+     "name": "actinomycetota_GCF_000719665.1",
+     "tip": true,
+     "parent_id": "d2119c903b13cf41b3e4",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6acf2c224bbf547f535c",
+     "name": "actinomycetota_GCF_000721335.1",
+     "tip": true,
+     "parent_id": "d2119c903b13cf41b3e4",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "23619b9cf6ff0e4a1d25",
+     "name": "actinomycetota_GCF_000721365.1",
+     "tip": true,
+     "parent_id": "d2119c903b13cf41b3e4",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "5b7142fcce175aa3dc8a",
+     "name": "actinomycetota_GCF_000725645.1",
+     "tip": true,
+     "parent_id": "d2119c903b13cf41b3e4",
+     "genotype": 128,
+     "split": "train",
+     "indel": false
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 0,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "E": [
+      "GAG"
+     ],
+     "D": [
+      "GAC"
+     ]
+    },
+    {
+     "V": [
+      "GTC",
+      "GTG",
+      "GTT"
+     ],
+     "A": [
+      "GCC"
+     ]
+    },
+    {
+     "L": [
+      "CTG"
+     ],
+     "M": [
+      "ATG"
+     ]
+    },
+    {
+     "R": [
+      "CGC"
+     ],
+     "A": [
+      "GCG"
+     ]
+    },
+    {
+     "E": [
+      "GAG"
+     ],
+     "D": [
+      "GAC"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "S": [
+      "TCC"
+     ]
+    },
+    {
+     "F": [
+      "TTC"
+     ],
+     "L": [
+      "CTC"
+     ]
+    },
+    {
+     "I": [
+      "ATC"
+     ],
+     "V": [
+      "GTC"
+     ]
+    },
+    {
+     "A": [
+      "GCC",
+      "GCG"
+     ],
+     "S": [
+      "TCC",
+      "TCG"
+     ],
+     "T": [
+      "ACC"
+     ],
+     "V": [
+      "GTC"
+     ]
+    },
+    {
+     "K": [
+      "AAG"
+     ],
+     "R": [
+      "AGG"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "VAETTAEQPLEELDIDSYTTESEVPVEGEYTSESLASRFGEPQPAAGLGRRKNAIARVRIVPGTGKWKINGRTLEDYFPNKVHQQEVNEPFKVLELEGRYDVIARIAGGGVSGQAGALRLGVARALNEADVDNNRGPLKKAGFLTRDDRAVERKKAGLKKARKAPQYSKR",
+   "ancestor_kidx": [
+    22,
+    23,
+    34,
+    37,
+    40,
+    63,
+    77,
+    102,
+    106,
+    139
+   ],
+   "lineage": {
+    "tip_id": "488f5c8d98d576a17654",
+    "tip_name": "actinomycetota_GCF_043081325.1",
+    "aa_changes": 218,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "2bd8e44ddf0b0da951f6",
+     "055d83ffd1eef202b060",
+     "b56bbec77d738d32eea1",
+     "7f697c30fd73d365d268",
+     "611978156bb37a1372d7",
+     "a2740ed0e76e0bb1dd36",
+     "22e166a27023a0706fc4",
+     "c1bddf2c2fa7719e9a78",
+     "fd878f028a1c83d639da",
+     "d4971e17f5a0752ff1da",
+     "29ba60dbeca8fcce9f30",
+     "eceadcf697e13b798487",
+     "fdb2449fe01a5462d895",
+     "0eed38bd8ed8ce9ab787",
+     "04bc1d1394639d2b3254",
+     "90edb242f05870e62a97",
+     "2353ef65a8771159a4dd",
+     "cfbdde37e7093d4bcfd7",
+     "b7e2f2a9a10c64db6605",
+     "7bdfa80e570af83377d5",
+     "c34144178b23cac3361d",
+     "0abc0cd46898c0a7cbfa",
+     "4b2f5f9d858bb881a604",
+     "823cf9992c75ea1a5292",
+     "6a4f39bd094fdece7793",
+     "74d469a4a01236ed43ad",
+     "939cc0fa6c03865d5905",
+     "3dcc35ac94c0d0fe42e5",
+     "af2b6d25b1e07c2a00cd",
+     "bf3b789ce86f57a81136",
+     "044132c6c922a08111d3",
+     "ca60a98cdc3c6572577f",
+     "a63df1e007ea6bc18a2b",
+     "e1b452d0317c6f3a4999",
+     "48c74d1772ff4ff9740c",
+     "42e5cfc54c9969beb755",
+     "a91324b0a5cfa04ac64d",
+     "e4566a8c1b678bc3f9aa",
+     "cd95b1c2bbd8ec354f87",
+     "b53ad6bfeb550d6357b5",
+     "d8f3145b6152bef28665",
+     "2fbe97110d9d28a9964b",
+     "7fb4167634673f458083",
+     "a6c09ccb02cee966cedc",
+     "af51ee22554d9e439270",
+     "482a11520a9c647cecb0",
+     "c1590510cc3137539801",
+     "934db9cb8b2fbfbab959",
+     "20ce19d2159590a56257",
+     "125e5e7598daebfaf760",
+     "6b263cc11fdba919e166",
+     "45dedb5fac9b763338da",
+     "3b1b3e8c1bcea0c12997",
+     "71b4fbd173cb1aef096d",
+     "a8f7caeb7b371b849b26",
+     "b629dd61628117ce0a30",
+     "488f5c8d98d576a17654"
+    ],
+    "clade_start": 51
+   },
+   "default": false
+  },
+  {
+   "id": "actinomycetales",
+   "order": "Actinomycetales",
+   "family": "Micrococcaceae",
+   "clade_id": "a7b56b9df5c0655d3418",
+   "clade_name": "NODE_0003569",
+   "tips": 23,
+   "distinct_tips": 13,
+   "variable_columns": [
+    51,
+    52,
+    56,
+    60,
+    95,
+    102,
+    103,
+    109,
+    123,
+    165,
+    179,
+    184
+   ],
+   "residues": [
+    "TAS",
+    "SAN",
+    "AGTV",
+    "ED",
+    "VI",
+    "TI",
+    "IV",
+    "DE",
+    "ED",
+    "VI",
+    "RS",
+    "VA"
+   ],
+   "n_genotypes": 18432,
+   "observed_genotypes": 14,
+   "coverage": 0.0007595486111111111,
+   "nodes": [
+    {
+     "node_id": "a7b56b9df5c0655d3418",
+     "name": "NODE_0003569",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "2c7c96528311c85087f6",
+     "name": "NODE_0003570",
+     "tip": false,
+     "parent_id": "a7b56b9df5c0655d3418",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "633ff4473551346e6158",
+     "name": "NODE_0003571",
+     "tip": false,
+     "parent_id": "2c7c96528311c85087f6",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "253fd439bdd640c7fef5",
+     "name": "NODE_0003572",
+     "tip": false,
+     "parent_id": "633ff4473551346e6158",
+     "genotype": 1,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "ee0f30b71fcd6b857721",
+     "name": "actinomycetota_GCF_031454575.1",
+     "tip": true,
+     "parent_id": "253fd439bdd640c7fef5",
+     "genotype": 1,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e8f55548796b5b4bdf48",
+     "name": "actinomycetota_GCF_900102805.1",
+     "tip": true,
+     "parent_id": "253fd439bdd640c7fef5",
+     "genotype": 1,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "3ddf97b92546ab535209",
+     "name": "NODE_0003573",
+     "tip": false,
+     "parent_id": "633ff4473551346e6158",
+     "genotype": 1744,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "fc0d8a7aeead01b40d9d",
+     "name": "actinomycetota_GCF_019038615.1",
+     "tip": true,
+     "parent_id": "3ddf97b92546ab535209",
+     "genotype": 1744,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f09cfabb181a667f5453",
+     "name": "actinomycetota_GCF_019976975.1",
+     "tip": true,
+     "parent_id": "3ddf97b92546ab535209",
+     "genotype": 1744,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "fd0adc2cbdffae61fb91",
+     "name": "actinomycetota_GCF_019977195.1",
+     "tip": true,
+     "parent_id": "3ddf97b92546ab535209",
+     "genotype": 1744,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "bc25e78524b5490367f6",
+     "name": "actinomycetota_GCF_019977235.1",
+     "tip": true,
+     "parent_id": "3ddf97b92546ab535209",
+     "genotype": 1744,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "24acdf20d991cca9423b",
+     "name": "NODE_0003574",
+     "tip": false,
+     "parent_id": "2c7c96528311c85087f6",
+     "genotype": 0,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "1f5a6f01eef53be6b0ea",
+     "name": "actinomycetota_GCF_000514015.1",
+     "tip": true,
+     "parent_id": "24acdf20d991cca9423b",
+     "genotype": 0,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "4099e29dbb07ed3fd623",
+     "name": "actinomycetota_GCF_000514155.1",
+     "tip": true,
+     "parent_id": "24acdf20d991cca9423b",
+     "genotype": 0,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "1750fa56ba4b82ec68c7",
+     "name": "actinomycetota_GCF_002224285.1",
+     "tip": true,
+     "parent_id": "24acdf20d991cca9423b",
+     "genotype": 512,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "b52f81d538bcadc8af23",
+     "name": "actinomycetota_GCF_013179505.1",
+     "tip": true,
+     "parent_id": "24acdf20d991cca9423b",
+     "genotype": 0,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "e8ddfce1ad881dfacfc0",
+     "name": "NODE_0003575",
+     "tip": false,
+     "parent_id": "a7b56b9df5c0655d3418",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "d622252bb4b06bbcc46f",
+     "name": "NODE_0003576",
+     "tip": false,
+     "parent_id": "e8ddfce1ad881dfacfc0",
+     "genotype": 14610,
+     "split": "test",
+     "indel": true
+    },
+    {
+     "node_id": "e45cb6e1cb07beacd7df",
+     "name": "actinomycetota_GCF_021538675.1",
+     "tip": true,
+     "parent_id": "d622252bb4b06bbcc46f",
+     "genotype": 14610,
+     "split": "test",
+     "indel": true
+    },
+    {
+     "node_id": "c9119da0f4580a5f9d43",
+     "name": "actinomycetota_GCF_040137855.1",
+     "tip": true,
+     "parent_id": "d622252bb4b06bbcc46f",
+     "genotype": 14610,
+     "split": "test",
+     "indel": true
+    },
+    {
+     "node_id": "92180dd148d6093e8ee9",
+     "name": "NODE_0003577",
+     "tip": false,
+     "parent_id": "e8ddfce1ad881dfacfc0",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "76b6c544962761f2a09e",
+     "name": "NODE_0003578",
+     "tip": false,
+     "parent_id": "92180dd148d6093e8ee9",
+     "genotype": 1154,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e07ad4e0dfbd073d6eb1",
+     "name": "actinomycetota_GCF_030208915.1",
+     "tip": true,
+     "parent_id": "76b6c544962761f2a09e",
+     "genotype": 1154,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "2dbe2ed003cac560b806",
+     "name": "actinomycetota_GCF_030209745.1",
+     "tip": true,
+     "parent_id": "76b6c544962761f2a09e",
+     "genotype": 1154,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "3c1ffbe14eb7438ad885",
+     "name": "actinomycetota_GCF_042786555.1",
+     "tip": true,
+     "parent_id": "76b6c544962761f2a09e",
+     "genotype": 8322,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "819f6db5c7abf062b979",
+     "name": "actinomycetota_GCF_046535135.1",
+     "tip": true,
+     "parent_id": "76b6c544962761f2a09e",
+     "genotype": 1154,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "94ef4f027744413acd54",
+     "name": "NODE_0003579",
+     "tip": false,
+     "parent_id": "92180dd148d6093e8ee9",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "1bc737878cf63121f1d3",
+     "name": "NODE_0003580",
+     "tip": false,
+     "parent_id": "94ef4f027744413acd54",
+     "genotype": 6,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "a1fe063b401e35cd9049",
+     "name": "actinomycetota_GCF_018613695.1",
+     "tip": true,
+     "parent_id": "1bc737878cf63121f1d3",
+     "genotype": 14,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "fbc526884277cb26e99a",
+     "name": "actinomycetota_GCF_056156245.1",
+     "tip": true,
+     "parent_id": "1bc737878cf63121f1d3",
+     "genotype": 6,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "d7aa075e076058da3167",
+     "name": "NODE_0003581",
+     "tip": false,
+     "parent_id": "94ef4f027744413acd54",
+     "genotype": 12290,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c0e62c8a7c3f32a6fbf4",
+     "name": "actinomycetota_GCF_045063885.1",
+     "tip": true,
+     "parent_id": "d7aa075e076058da3167",
+     "genotype": 16418,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "3a6fd28e7ba406251f85",
+     "name": "NODE_0003582",
+     "tip": false,
+     "parent_id": "d7aa075e076058da3167",
+     "genotype": 12290,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f5e6877e82b2c153935a",
+     "name": "actinomycetota_GCF_000014925.1",
+     "tip": true,
+     "parent_id": "3a6fd28e7ba406251f85",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6668a74944add02332f4",
+     "name": "actinomycetota_GCF_000281065.1",
+     "tip": true,
+     "parent_id": "3a6fd28e7ba406251f85",
+     "genotype": 514,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b3f3890aea2b3bc5790c",
+     "name": "actinomycetota_GCF_000294695.2",
+     "tip": true,
+     "parent_id": "3a6fd28e7ba406251f85",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "59bafec039299a518afe",
+     "name": "actinomycetota_GCF_000526335.1",
+     "tip": true,
+     "parent_id": "3a6fd28e7ba406251f85",
+     "genotype": 16386,
+     "split": "train",
+     "indel": true
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 0,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "T": [
+      "ACA"
+     ],
+     "A": [
+      "GCA"
+     ],
+     "S": [
+      "AGC"
+     ]
+    },
+    {
+     "S": [
+      "TCT"
+     ],
+     "A": [
+      "GCC",
+      "GCT"
+     ],
+     "N": [
+      "AAC"
+     ]
+    },
+    {
+     "A": [
+      "GCA",
+      "GCT"
+     ],
+     "G": [
+      "GGT"
+     ],
+     "T": [
+      "ACT"
+     ],
+     "V": [
+      "GTT"
+     ]
+    },
+    {
+     "E": [
+      "GAA",
+      "GAG"
+     ],
+     "D": [
+      "GAC"
+     ]
+    },
+    {
+     "V": [
+      "GTA",
+      "GTG",
+      "GTT"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "I": [
+      "ATC"
+     ],
+     "V": [
+      "GTT"
+     ]
+    },
+    {
+     "D": [
+      "GAC"
+     ],
+     "E": [
+      "GAA",
+      "GAG"
+     ]
+    },
+    {
+     "E": [
+      "GAA",
+      "GAG"
+     ],
+     "D": [
+      "GAT"
+     ]
+    },
+    {
+     "V": [
+      "GTC"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "R": [
+      "CGC"
+     ],
+     "S": [
+      "AGC"
+     ]
+    },
+    {
+     "V": [
+      "GTC"
+     ],
+     "A": [
+      "GCC"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "VAQNEELTAEAVEAEETLTSYTSESTSAEDAPKKERPALTVAGAAVGRRKEAVARVRVVPGSGKWTINGRTLDNYFPNKLHQQDVNEPFKILDLEGAYDVIARIHGGGISGQAGALRLGVARSLNEIDVDNNRATLKKAGYLRRDARVIERKKAGLKKARKAQQYSKR",
+   "ancestor_kidx": [
+    25,
+    26,
+    27,
+    28,
+    58,
+    65,
+    66,
+    72,
+    86,
+    128,
+    142,
+    147
+   ],
+   "lineage": {
+    "tip_id": "3c1ffbe14eb7438ad885",
+    "tip_name": "actinomycetota_GCF_042786555.1",
+    "aa_changes": 301,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "2bd8e44ddf0b0da951f6",
+     "055d83ffd1eef202b060",
+     "b56bbec77d738d32eea1",
+     "7f697c30fd73d365d268",
+     "611978156bb37a1372d7",
+     "a2740ed0e76e0bb1dd36",
+     "22e166a27023a0706fc4",
+     "c1bddf2c2fa7719e9a78",
+     "fd878f028a1c83d639da",
+     "d4971e17f5a0752ff1da",
+     "29ba60dbeca8fcce9f30",
+     "eceadcf697e13b798487",
+     "fdb2449fe01a5462d895",
+     "0eed38bd8ed8ce9ab787",
+     "624766404e7d05ceb73a",
+     "a4c947dcc0c4c9a92364",
+     "2165af39a65594dd8a15",
+     "5b0840fed96e5468efde",
+     "5182c4cbc7a66efc811a",
+     "0d76e0c22dee0a735f26",
+     "483a5232729d3dc52c47",
+     "846ed88d3f3ed3cc57da",
+     "cf028c107c8ba446b1bd",
+     "d63865dcb563b70cf9e9",
+     "150b5b21993d6842becb",
+     "6bf69417e0a359f07b28",
+     "4af311c7049e1e118d59",
+     "24542ac3871be3cd77a4",
+     "fc378fb6e3914d476e7c",
+     "3c768d01d9be98b548a0",
+     "3f5e3892a11124f374a3",
+     "c49faa4713b9a0d12d7c",
+     "f64918b7751ec2b620cb",
+     "f8848fe86890a553259e",
+     "602613196355c1abc625",
+     "850c52b50867e27f9790",
+     "af4aa665f822e734af93",
+     "832714a833099760ea2e",
+     "4826c90923686ae38e35",
+     "b3760c77967f928f84eb",
+     "7491180fc246c72bd73d",
+     "a468e9321483708b7ead",
+     "83b067858f772e44e3a9",
+     "3b5be24b6e74a7f6b47d",
+     "4541420578680f913a8b",
+     "051fe3aabee18c1609fe",
+     "53fb167e552430b87059",
+     "b0ee5dc71ab035360ec1",
+     "f617ed669162d0279fae",
+     "c126dbf860e052a0caa3",
+     "509acdb2526085e9a69a",
+     "a7b56b9df5c0655d3418",
+     "e8ddfce1ad881dfacfc0",
+     "92180dd148d6093e8ee9",
+     "76b6c544962761f2a09e",
+     "3c1ffbe14eb7438ad885"
+    ],
+    "clade_start": 52
+   },
+   "default": false
+  },
+  {
+   "id": "streptosporangiales",
+   "order": "Streptosporangiales",
+   "family": "Streptosporangiaceae",
+   "clade_id": "fdbb95603c5271f001be",
+   "clade_name": "NODE_0006090",
+   "tips": 12,
+   "distinct_tips": 10,
+   "variable_columns": [
+    17,
+    18,
+    22,
+    23,
+    25,
+    28,
+    33,
+    51,
+    88,
+    136,
+    167
+   ],
+   "residues": [
+    "AV",
+    "VAE",
+    "EAV",
+    "AEPT",
+    "LV",
+    "DE",
+    "DE",
+    "AT",
+    "AS",
+    "VI",
+    "VAIT"
+   ],
+   "n_genotypes": 18432,
+   "observed_genotypes": 12,
+   "coverage": 0.0006510416666666666,
+   "nodes": [
+    {
+     "node_id": "fdbb95603c5271f001be",
+     "name": "NODE_0006090",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "1b4bb999a254babb94f3",
+     "name": "NODE_0006091",
+     "tip": false,
+     "parent_id": "fdbb95603c5271f001be",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f5d84911af58ab912e26",
+     "name": "actinomycetota_GCF_021699195.1",
+     "tip": true,
+     "parent_id": "1b4bb999a254babb94f3",
+     "genotype": 68,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "86a6ee744bf1aa684e30",
+     "name": "NODE_0006092",
+     "tip": false,
+     "parent_id": "1b4bb999a254babb94f3",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e1eb58b121edd5d3d333",
+     "name": "NODE_0006093",
+     "tip": false,
+     "parent_id": "86a6ee744bf1aa684e30",
+     "genotype": 33,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e1d3ceed2d8dd794afab",
+     "name": "actinomycetota_GCF_043204415.1",
+     "tip": true,
+     "parent_id": "e1eb58b121edd5d3d333",
+     "genotype": 161,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "36d15c3a3fcfe71e6ef8",
+     "name": "actinomycetota_GCF_053590415.1",
+     "tip": true,
+     "parent_id": "e1eb58b121edd5d3d333",
+     "genotype": 611,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "dd3872f1237a93967214",
+     "name": "NODE_0006094",
+     "tip": false,
+     "parent_id": "86a6ee744bf1aa684e30",
+     "genotype": 2,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "4094e518ba4c235cea5f",
+     "name": "actinomycetota_GCF_055586305.1",
+     "tip": true,
+     "parent_id": "dd3872f1237a93967214",
+     "genotype": 9226,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f1c372389ecc77c9ab58",
+     "name": "NODE_0006095",
+     "tip": false,
+     "parent_id": "dd3872f1237a93967214",
+     "genotype": 610,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f4e4081e143c22709999",
+     "name": "actinomycetota_GCF_039536965.1",
+     "tip": true,
+     "parent_id": "f1c372389ecc77c9ab58",
+     "genotype": 9218,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "7b814f4ca24cf3a5274e",
+     "name": "actinomycetota_GCF_040297025.1",
+     "tip": true,
+     "parent_id": "f1c372389ecc77c9ab58",
+     "genotype": 610,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "9ab4c8425cb2cf317148",
+     "name": "actinomycetota_GCF_040610775.1",
+     "tip": true,
+     "parent_id": "f1c372389ecc77c9ab58",
+     "genotype": 610,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "d62e9b5b0ff2b1d7615e",
+     "name": "actinomycetota_GCF_040675285.1",
+     "tip": true,
+     "parent_id": "f1c372389ecc77c9ab58",
+     "genotype": 610,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "1bcff616388be612e420",
+     "name": "NODE_0006096",
+     "tip": false,
+     "parent_id": "fdbb95603c5271f001be",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "da547270678525ac1ba8",
+     "name": "actinomycetota_GCF_000379885.1",
+     "tip": true,
+     "parent_id": "1bcff616388be612e420",
+     "genotype": 16656,
+     "split": "train",
+     "indel": true
+    },
+    {
+     "node_id": "f642f0cb9d0a5462c468",
+     "name": "actinomycetota_GCF_001083785.1",
+     "tip": true,
+     "parent_id": "1bcff616388be612e420",
+     "genotype": 944,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e9c785a1c0bb1ca0de0d",
+     "name": "actinomycetota_GCF_002057455.1",
+     "tip": true,
+     "parent_id": "1bcff616388be612e420",
+     "genotype": 768,
+     "split": "train",
+     "indel": false
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 1,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "A": [
+      "GCC"
+     ],
+     "V": [
+      "GTC"
+     ]
+    },
+    {
+     "V": [
+      "GTA",
+      "GTC"
+     ],
+     "A": [
+      "GCC"
+     ],
+     "E": [
+      "GAG"
+     ]
+    },
+    {
+     "E": [
+      "GAG"
+     ],
+     "A": [
+      "GCC"
+     ],
+     "V": [
+      "GTC"
+     ]
+    },
+    {
+     "A": [
+      "GCC",
+      "GCG"
+     ],
+     "E": [
+      "GAG"
+     ],
+     "P": [
+      "CCC"
+     ],
+     "T": [
+      "ACG"
+     ]
+    },
+    {
+     "L": [
+      "CTG"
+     ],
+     "V": [
+      "GTG"
+     ]
+    },
+    {
+     "D": [
+      "GAC"
+     ],
+     "E": [
+      "GAA",
+      "GAG"
+     ]
+    },
+    {
+     "D": [
+      "GAC"
+     ],
+     "E": [
+      "GAA",
+      "GAG"
+     ]
+    },
+    {
+     "A": [
+      "GCC",
+      "GCT"
+     ],
+     "T": [
+      "ACC"
+     ]
+    },
+    {
+     "A": [
+      "GCG"
+     ],
+     "S": [
+      "TCG"
+     ]
+    },
+    {
+     "V": [
+      "GTC"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "V": [
+      "GTC"
+     ],
+     "A": [
+      "GCC"
+     ],
+     "I": [
+      "ATC"
+     ],
+     "T": [
+      "ACC"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "VAEPTGVETAVEAELEDSEDFPSEYTTESAASADAPVRKPVTTGNSYGTGRRKEAIARVRIVPGTGKWTINGRSLDVYFPNKVHQQIVNEPFVVLGAEEAFDVIARIDGGGVTGQAGALRMGLSRALAILDVEVNRPPLKKAGFLTRDARATERKKYGLKKARKAPQYSKR",
+   "ancestor_kidx": [
+    9,
+    10,
+    11,
+    12,
+    14,
+    16,
+    19,
+    29,
+    54,
+    102,
+    133
+   ],
+   "lineage": {
+    "tip_id": "f4e4081e143c22709999",
+    "tip_name": "actinomycetota_GCF_039536965.1",
+    "aa_changes": 197,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "2bd8e44ddf0b0da951f6",
+     "055d83ffd1eef202b060",
+     "b56bbec77d738d32eea1",
+     "7f697c30fd73d365d268",
+     "611978156bb37a1372d7",
+     "a2740ed0e76e0bb1dd36",
+     "22e166a27023a0706fc4",
+     "c1bddf2c2fa7719e9a78",
+     "fd878f028a1c83d639da",
+     "d4971e17f5a0752ff1da",
+     "566dfb17405a40f0cafd",
+     "01e4229450a375b2d1c3",
+     "60a5f0a348dfaba92502",
+     "d27d0b0878dbd39fed94",
+     "1ffe25ff391e93bbe1be",
+     "a118a5f6817e395fb50b",
+     "b278a0b40fdb72d655c2",
+     "49b50fd28d2b66eedadb",
+     "a0e655ca3f22a1127641",
+     "aac3bfc884f1936d1948",
+     "e6239d7c301fa79d2f0e",
+     "31d899387c345da928ff",
+     "bcd41f13842a553d2764",
+     "a1e747321dd119e9460d",
+     "07f78bbbcee686618a23",
+     "8e4c1cf3ffe983c4186a",
+     "da52ff38e654dd61f0b5",
+     "516f1b9fa59821869b37",
+     "fa2eb05bc630106f806c",
+     "8e112db74f10462c03fd",
+     "84d85f7cf5b6e8119a7f",
+     "9c0c3b7551b8a064a2ed",
+     "a14e9ac71750b0fd6cba",
+     "cc032e2a83bff89782c4",
+     "c48e70d7a5091125d62e",
+     "3008a7d018ea09a5e495",
+     "d5d65da8605365507b09",
+     "4e8bb3e5a9591957e367",
+     "3767a94c9cd60e11de21",
+     "fdbb95603c5271f001be",
+     "1b4bb999a254babb94f3",
+     "86a6ee744bf1aa684e30",
+     "dd3872f1237a93967214",
+     "f1c372389ecc77c9ab58",
+     "f4e4081e143c22709999"
+    ],
+    "clade_start": 40
+   },
+   "default": false
+  },
+  {
+   "id": "propionibacteriales",
+   "order": "Propionibacteriales",
+   "family": "Kribbellaceae",
+   "clade_id": "cb9b6807284b3b1d3921",
+   "clade_name": "NODE_0005323",
+   "tips": 10,
+   "distinct_tips": 9,
+   "variable_columns": [
+    16,
+    18,
+    22,
+    23,
+    28,
+    52,
+    69,
+    89,
+    98,
+    103,
+    107,
+    165,
+    182
+   ],
+   "residues": [
+    "EA",
+    "LF",
+    "DE",
+    "TP",
+    "TNS",
+    "AT",
+    "TAQ",
+    "VI",
+    "TS",
+    "IV",
+    "ND",
+    "EL",
+    "AS"
+   ],
+   "n_genotypes": 18432,
+   "observed_genotypes": 13,
+   "coverage": 0.0007052951388888889,
+   "nodes": [
+    {
+     "node_id": "cb9b6807284b3b1d3921",
+     "name": "NODE_0005323",
+     "tip": false,
+     "parent_id": null,
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b29fa4989ac6a95c60fc",
+     "name": "actinomycetota_GCF_053607525.1",
+     "tip": true,
+     "parent_id": "cb9b6807284b3b1d3921",
+     "genotype": 0,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "74ffabef2fdf1abf93db",
+     "name": "NODE_0005324",
+     "tip": false,
+     "parent_id": "cb9b6807284b3b1d3921",
+     "genotype": 6,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "411ce5633b9e3d07eb70",
+     "name": "NODE_0005325",
+     "tip": false,
+     "parent_id": "74ffabef2fdf1abf93db",
+     "genotype": 15,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "96cd0a417032c1b06d47",
+     "name": "actinomycetota_GCF_004365875.1",
+     "tip": true,
+     "parent_id": "411ce5633b9e3d07eb70",
+     "genotype": 9295,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "f32ae9364dd0ca05ec1a",
+     "name": "NODE_0005326",
+     "tip": false,
+     "parent_id": "411ce5633b9e3d07eb70",
+     "genotype": 47,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "6065518660ff546c670f",
+     "name": "actinomycetota_GCF_004216905.1",
+     "tip": true,
+     "parent_id": "f32ae9364dd0ca05ec1a",
+     "genotype": 2351,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "24de6267907d37099bb7",
+     "name": "actinomycetota_GCF_050942355.1",
+     "tip": true,
+     "parent_id": "f32ae9364dd0ca05ec1a",
+     "genotype": 175,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "e35155897beb9e5d29d9",
+     "name": "NODE_0005327",
+     "tip": false,
+     "parent_id": "74ffabef2fdf1abf93db",
+     "genotype": 5766,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "79504633f5d98972e2ff",
+     "name": "NODE_0005328",
+     "tip": false,
+     "parent_id": "e35155897beb9e5d29d9",
+     "genotype": 6550,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "c28366a79dad4a6b4233",
+     "name": "actinomycetota_GCF_039529615.1",
+     "tip": true,
+     "parent_id": "79504633f5d98972e2ff",
+     "genotype": 6550,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "24cf3acd5995fe801d46",
+     "name": "actinomycetota_GCF_040682535.1",
+     "tip": true,
+     "parent_id": "79504633f5d98972e2ff",
+     "genotype": 6550,
+     "split": "train",
+     "indel": false
+    },
+    {
+     "node_id": "b594b90e9c25649fc3ac",
+     "name": "NODE_0005329",
+     "tip": false,
+     "parent_id": "e35155897beb9e5d29d9",
+     "genotype": 5766,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "18d8a4724f01341d85b5",
+     "name": "actinomycetota_GCF_004217145.1",
+     "tip": true,
+     "parent_id": "b594b90e9c25649fc3ac",
+     "genotype": 134,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "037b1975a5bbd9f0a18a",
+     "name": "actinomycetota_GCF_004365355.1",
+     "tip": true,
+     "parent_id": "b594b90e9c25649fc3ac",
+     "genotype": 6726,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "d7fd4c43119c23359161",
+     "name": "actinomycetota_GCF_005233875.1",
+     "tip": true,
+     "parent_id": "b594b90e9c25649fc3ac",
+     "genotype": 6150,
+     "split": "test",
+     "indel": false
+    },
+    {
+     "node_id": "95cf19cc2556a132b02d",
+     "name": "actinomycetota_GCF_006715085.1",
+     "tip": true,
+     "parent_id": "b594b90e9c25649fc3ac",
+     "genotype": 6534,
+     "split": "test",
+     "indel": false
+    }
+   ],
+   "off_slice": {
+    "gap_at_variable_column": 0,
+    "unscoreable": 0
+   },
+   "codons": [
+    {
+     "E": [
+      "GAA"
+     ],
+     "A": [
+      "GCA"
+     ]
+    },
+    {
+     "L": [
+      "CTC"
+     ],
+     "F": [
+      "TTC"
+     ]
+    },
+    {
+     "D": [
+      "GAC"
+     ],
+     "E": [
+      "GAG"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "P": [
+      "CCC"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "N": [
+      "AAC"
+     ],
+     "S": [
+      "AGC"
+     ]
+    },
+    {
+     "A": [
+      "GCT"
+     ],
+     "T": [
+      "ACT"
+     ]
+    },
+    {
+     "T": [
+      "ACG"
+     ],
+     "A": [
+      "GCG"
+     ],
+     "Q": [
+      "CAG"
+     ]
+    },
+    {
+     "V": [
+      "GTC"
+     ],
+     "I": [
+      "ATC"
+     ]
+    },
+    {
+     "T": [
+      "ACC"
+     ],
+     "S": [
+      "TCC"
+     ]
+    },
+    {
+     "I": [
+      "ATC"
+     ],
+     "V": [
+      "GTC"
+     ]
+    },
+    {
+     "N": [
+      "AAC"
+     ],
+     "D": [
+      "GAC"
+     ]
+    },
+    {
+     "E": [
+      "GAG"
+     ],
+     "L": [
+      "CTC"
+     ]
+    },
+    {
+     "A": [
+      "GCG"
+     ],
+     "S": [
+      "TCG"
+     ]
+    }
+   ],
+   "ancestor_orf_aa": "VSDITTETEELDTEVIDTEGPVAYTSETNPAPEQRAETGRVAVINPAGATGRRKEAVARVRIVPGTGKWKINGKNLDVYFPNKVHQQHVNEPFVVAGLEGSYDVIARINGGGITGQAGALQLGVARCLNAADEEANRPGLKKAGLLTRDARIKERKKAGLKKARKAPQYSKR",
+   "ancestor_kidx": [
+    8,
+    10,
+    11,
+    12,
+    17,
+    30,
+    37,
+    56,
+    65,
+    70,
+    74,
+    132,
+    149
+   ],
+   "lineage": {
+    "tip_id": "18d8a4724f01341d85b5",
+    "tip_name": "actinomycetota_GCF_004217145.1",
+    "aa_changes": 168,
+    "node_ids": [
+     "c3365c0b9111f23e6f82",
+     "2bd8e44ddf0b0da951f6",
+     "055d83ffd1eef202b060",
+     "b56bbec77d738d32eea1",
+     "7f697c30fd73d365d268",
+     "611978156bb37a1372d7",
+     "a2740ed0e76e0bb1dd36",
+     "22e166a27023a0706fc4",
+     "c1bddf2c2fa7719e9a78",
+     "fd878f028a1c83d639da",
+     "d4971e17f5a0752ff1da",
+     "29ba60dbeca8fcce9f30",
+     "eceadcf697e13b798487",
+     "fdb2449fe01a5462d895",
+     "cbf4e8104058cdb86bfe",
+     "94f4c9473d58526b140d",
+     "5445bf8690abe4dd1e6d",
+     "2c8e9fc8ce88d8e3d5c7",
+     "6a28c3dbd4cda09be976",
+     "f9f92c66fac61eee0192",
+     "cb9b6807284b3b1d3921",
+     "74ffabef2fdf1abf93db",
+     "e35155897beb9e5d29d9",
+     "b594b90e9c25649fc3ac",
+     "18d8a4724f01341d85b5"
+    ],
+    "clade_start": 20
+   },
+   "default": false
+  }
+ ]
+}

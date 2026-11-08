@@ -69,3 +69,14 @@ export const CLADE_COLORS = {
     other: GRAY.gray,
 };
 export const PATHWAY_COLORS = { C3: BLUE_GRAY, "C3-C4": YELLOW, C4: RED, CAM: GREEN };
+// Actinomycetota orders (the S9 neutral-network figure) sample the same n=10 set in tree order, skipping its blue and
+// red (the diverging fitness scale in the panels beside them), its yellow (held-out) and its second brown.
+export const ORDER_COLORS = {
+    Coriobacteriales: "#7298b5",
+    Mycobacteriales: "#99c7c9",
+    Streptosporangiales: GREEN,
+    Streptomycetales: OLIVE,
+    Propionibacteriales: "#b99345",
+    Actinomycetales: PURPLE,
+    other: GRAY.gray,
+};

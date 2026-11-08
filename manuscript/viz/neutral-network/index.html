@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Neutral network</title>
+<style>
+    html, body { margin: 0; background: #fff; }
+    #fig { width: 100vw; min-height: 100vh; padding: 12px; box-sizing: border-box; }
+</style>
+<div id="fig"></div>
+<script type="module">
+    import { render } from "./neutral-network.js";
+    const slot = document.getElementById("fig");
+    const meta = await fetch("./meta.json").then((r) => r.json()).catch(() => null);
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dataset") ?? meta?.default ?? "actino";
+    const data = await fetch(`./data/${id}.json`).then((r) => r.json());
+    // ?panels=tree,all (row-group steps) and ?step=N preview a talk's build; ?case=<id>, ?space=sequence, ?walk=true
+    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? undefined,
+        case: params.get("case") ?? undefined, space: params.get("space") ?? undefined, walk: params.get("walk") ?? undefined });
+    fig.setStep(Number(params.get("step") ?? 0));
+    new ResizeObserver(() => fig.resize()).observe(slot);
+</script>

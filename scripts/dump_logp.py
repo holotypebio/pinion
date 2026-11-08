@@ -19,6 +19,10 @@ patterns. Runs on a CUDA GPU host in the manifold env (imports manifold + torch)
 Usage:
     dump_logp.py --auspice <rbcL.auspice.json> --ckpt <model.safetensors> --corpus <substitutions.jsonl.zst> \
         --group rubisco-nt-full-rbcL [--bs 24] [--esmc-name esmc_600m] [--limit N] --out <logp.npz>
+    dump_logp.py --orfs <slice.tsv> ...          # same, over a TSV of (id, protein sequence) instead of a tree
+
+With ``--orfs`` the output keeps aa_logp / aa_off / aa_ref / meta and replaces the node arrays with ``orf_id``
+(N,) and ``orf_aa`` (N,) i4, each id's index into the unique table.
 
 Output ``logp.npz`` (uncompressed, ~1.8 GB fp16; gitignored under data/):
     aa_logp (sum_u Lr, 20) f2   per-unique-sequence residue log-probs over "ACDEFGHIKLMNPQRSTVWY"
@@ -133,7 +137,8 @@ def forward_unique(model, kappa, seqs, aa_ids, bs, dev):
     return out
 
 
-def dump(auspice_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source, limit, out):
+def load(ckpt, corpus, *, group, esmc_name, mu_head, z_source):
+    """The frozen model, its one fixation-regime kappa and the AA token ids."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     gm = group_map(corpus, group)
     model = load_model(ckpt, esmc_name=esmc_name, n_groups=max(1, len(gm)), mu_head=mu_head, z_source=z_source)
@@ -144,6 +149,56 @@ def dump(auspice_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source,
     kappa = float(kappa_arr[gm[kgroup]])
     aa_ids = [model.trunk.aa_to_id[a] for a in AA]
     print(f"group_map={gm} kappa_group={kgroup} kappa={kappa:.6f}  dev={dev}", flush=True)
+    return model, kappa, kgroup, aa_ids, dev
+
+
+def ckpt_sha16(ckpt):
+    return hashlib.sha256(pathlib.Path(ckpt).read_bytes()).hexdigest()[:16] \
+        if ckpt.endswith(".safetensors") and pathlib.Path(ckpt).exists() else ckpt
+
+
+def dump_orfs(orfs_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source, limit, out):
+    """``--orfs`` mode: forward a TSV of (id, protein sequence) instead of a tree's nodes, for sequences that are
+    not on the tree (the neutral-network slices). Same forward and arrays, keyed by id instead of node."""
+    model, kappa, kgroup, aa_ids, dev = load(ckpt, corpus, group=group, esmc_name=esmc_name, mu_head=mu_head,
+                                             z_source=z_source)
+    ids, seqs = [], []
+    with open(orfs_path) as fh:
+        for line in fh:
+            if line.strip():
+                i, s = line.rstrip("\n").split("\t")
+                ids.append(i)
+                seqs.append(s)
+    if limit:
+        ids, seqs = ids[:limit], seqs[:limit]
+    uniq_idx: dict[str, int] = {}
+    uniq_aa: list[str] = []
+    orf_aa = []
+    for s in seqs:
+        ui = uniq_idx.setdefault(s, len(uniq_aa))
+        if ui == len(uniq_aa):
+            uniq_aa.append(s)
+        orf_aa.append(ui)
+    print(f"orfs={len(ids)} unique={len(uniq_aa)}", flush=True)
+    logp_parts = forward_unique(model, kappa, uniq_aa, aa_ids, bs, dev)
+    aa_off = np.zeros(len(uniq_aa) + 1, dtype=np.int64)
+    for i, s in enumerate(uniq_aa):
+        aa_off[i + 1] = aa_off[i] + len(s)
+    aa_logp = np.concatenate(logp_parts, axis=0).astype(np.float16)
+    aa_ref = np.frombuffer("".join(uniq_aa).encode("ascii"), dtype="S1").astype("U1")
+    meta = {"kappa": kappa, "kappa_group": kgroup, "aa_order": AA, "esmc_name": esmc_name,
+            "mu_head": mu_head, "z_source": z_source, "ckpt_sha16": ckpt_sha16(ckpt),
+            "n_orfs": len(ids), "n_unique": len(uniq_aa), "orfs": str(orfs_path)}
+    pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out, aa_logp=aa_logp, aa_off=aa_off, aa_ref=aa_ref,
+             orf_id=np.asarray(ids), orf_aa=np.asarray(orf_aa, dtype=np.int32), meta=np.asarray(json.dumps(meta)))
+    print(f"WROTE {out}  orfs={len(ids)} unique={len(uniq_aa)} residues={aa_off[-1]} kappa={kappa:.6f}  "
+          f"~{aa_logp.nbytes / 1e9:.2f} GB", flush=True)
+
+
+def dump(auspice_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source, limit, out):
+    model, kappa, kgroup, aa_ids, dev = load(ckpt, corpus, group=group, esmc_name=esmc_name, mu_head=mu_head,
+                                             z_source=z_source)
 
     with open(auspice_path) as fh:
         auspice = json.load(fh)
@@ -184,10 +239,8 @@ def dump(auspice_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source,
     node_col = np.concatenate(node_col_parts) if node_col_parts else np.zeros(0, np.int16)
     node_nt = np.concatenate(node_nt_parts) if node_nt_parts else np.zeros(0, "S1")
 
-    ckpt_sha = hashlib.sha256(pathlib.Path(ckpt).read_bytes()).hexdigest()[:16] \
-        if ckpt.endswith(".safetensors") and pathlib.Path(ckpt).exists() else ckpt
     meta = {"kappa": kappa, "kappa_group": kgroup, "aa_order": AA, "esmc_name": esmc_name,
-            "mu_head": mu_head, "z_source": z_source, "ckpt_sha16": ckpt_sha,
+            "mu_head": mu_head, "z_source": z_source, "ckpt_sha16": ckpt_sha16(ckpt),
             "n_nodes": len(nodes), "n_unique": len(uniq_aa), "n_sites": n_sites}
 
     pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -203,7 +256,9 @@ def dump(auspice_path, ckpt, corpus, *, group, bs, esmc_name, mu_head, z_source,
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--auspice", required=True, help="rbcL Auspice v2 JSON (root_sequence + per-branch nuc mutations)")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--auspice", help="Auspice v2 JSON (root_sequence + per-branch nuc mutations): every node")
+    src.add_argument("--orfs", help="TSV of id + protein sequence: sequences off the tree (neutral-network slices)")
     ap.add_argument("--ckpt", required=True, help="model.safetensors (frozen v2 weights)")
     ap.add_argument("--corpus", required=True, help="substitutions.jsonl.zst (for the group_map / kappa index)")
     ap.add_argument("--group", default="rubisco-nt-full-rbcL")
@@ -214,8 +269,9 @@ def main(argv):
     ap.add_argument("--limit", type=int, default=0, help="forward only the first N nodes (smoke test)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
-    dump(args.auspice, args.ckpt, args.corpus, group=args.group, bs=args.bs, esmc_name=args.esmc_name,
-         mu_head=args.mu_head, z_source=args.z_source, limit=args.limit, out=args.out)
+    fn, src = (dump, args.auspice) if args.auspice else (dump_orfs, args.orfs)
+    fn(src, args.ckpt, args.corpus, group=args.group, bs=args.bs, esmc_name=args.esmc_name,
+       mu_head=args.mu_head, z_source=args.z_source, limit=args.limit, out=args.out)
     return 0
 
 
