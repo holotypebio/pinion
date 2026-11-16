@@ -117,3 +117,9 @@ Asked for by the user once the figure was up:
 3. **A finer panel C.** Unit bins of the fixation's effect with open tails beyond ±3, eight bins of 250–599
    fixations. Each sits at its bin's median effect on a numeric γ axis, with dotted lines at ±1 as in the DFE figure.
    The primary-set rule now runs 14 checks (all pass).
+4. **A Measure toggle.** "Open / closed" (the default and the static export) or "Mean γ", for all three panels.
+   - **A.** The distribution of each fixation's mean change in γ over every mutation at its unchanged sites.
+   - **B.** The flips per site (the counts) or the RMS shift (γ).
+   - **C.** The mean change in γ in the sliding window.
+
+   B's flips add three shares to the primary-set rule, for 17 checks (all pass). The run note has the findings.

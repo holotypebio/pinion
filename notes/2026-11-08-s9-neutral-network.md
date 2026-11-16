@@ -324,3 +324,51 @@ and the lineage candidates). Its headline stays as a sentence in the README.
   - The net is +0.49 [+0.20, +0.92] at −3 and +0.11 at 0, first turns negative just above 0, and reaches −0.24
     [−0.51, +0.02] at +3.
   - The upper tail is noisier in a window of width 1 than in the open bin above +3 (n = 599, −0.37 [−0.58, −0.18]).
+- **Measure toggle: open / closed against mean γ** (the user's idea, 2026-11-08). The question was whether a fixation
+  also nudges γ across the ~50 available mutations, beyond flipping about one in and one out.
+  - **The ~50 available mutations.** Selected without regression-to-the-mean bias (near the barrier on average
+    across parent and child), their mean γ barely moves: +0.001 per fixation (sd 0.046), and only ±0.007 between
+    deleterious and beneficial fixations. Selecting them in the parent biases the mean change to −0.005; selecting
+    them in the child biases it to +0.007. This was exploration, not in the seam.
+  - **All mutations.** Over all ~2,400 mutations at the unchanged sites, the mean change in γ tracks the fixation's
+    effect (Spearman −0.46): +0.082 below −3 down to −0.040 above +3. It is protein-wide (−0.44 using only sites more
+    than 10 residues away) and sits in the strongly deleterious bulk (parent γ < −5).
+  - **Panel C's net, split by distance.** Most of it is that protein-wide shift pushing mutations near the barrier
+    across it: near / mid / far net +0.09 / +0.06 / +0.32 below −3, and −0.01 / −0.03 / −0.34 above +3. Local
+    compensation within 3 residues is the smaller part.
+  - **Two readings.** Global epistasis (Fisher's geometric model) and the model's sharpness responding to how
+    typical a sequence is both fit; this data can't separate them. The README says so.
+  - **What was built.** A "Measure:" segmented control above the panels (`role=radiogroup`, so press strips it from
+    the static export, which shows the counts), styled like the fitness-effects Model toggle. It switches A to the
+    distribution of each fixation's mean change in γ (bars teal above 0, mauve below) and C to the mean change in γ
+    in the sliding window. B is unchanged.
+  - **RNG side effect.** The new bootstrap draws shifted later random draws, so a few intervals and the random-site
+    share in B moved slightly (6% to 7%). The README was regenerated from the seam.
+- **Panel B joins the toggle** (the user's question, 2026-11-08: B was already continuous). In the open / closed mode
+  B now shows the mean number of mutations flipped (closed or opened) at the k-th nearest unchanged site, ranked by
+  3D and by sequence distance against a random site; the Mean γ mode keeps the RMS shift. The seam's B carries both
+  views (`b.shift`, `b.flips`), each with curves and shares, and the primary-set rule adds the three flip shares
+  (17 checks, all pass).
+  - **Flips are local, but 3D and sequence tie.** The 1,806 fixations at resolved sites flip 2.2 mutations each
+    there. The 10 nearest take 40% [38, 42] by 3D and 39% [36, 43] by sequence, 7% at random; paired, +0.9 points
+    [−1.0, +3.5]. Non-local contacts take 13.6% (null 3.2%), sites within 3 residues 27% (null 4.7%).
+  - **The curve.** It is jagged: ranks 1–2 are the two chain neighbours in both rankings (1.3 Å, the peptide bond),
+    and the 3D curve bumps at rank 7 in both views.
+  - **Why the rulers disagree** (a one-off check, not in the seam). It is the weighting, not where things happen.
+    Shares at the 10 nearest, 3D against sequence:
+
+    | Weight | 3D | Sequence | Difference |
+    |:--|--:|--:|--:|
+    | Squared shift (the seam's) | 56.6% | 49.8% | +6.8 |
+    | Plain RMS shift | 27.6% | 26.9% | +0.6 |
+    | Flips | 40.3% | 39.4% | +0.9 |
+    | Sites with RMS shift > 0.8 | 69.7% | 58.6% | +11.1 |
+
+    Flips per unit RMS shift are the same at sequence neighbours within 3 residues (0.27) and at non-local contacts
+    (0.28); those sites average RMS shifts of 0.38 and 0.25 and flips of 0.10 and 0.07. The squared shift's 3D edge
+    comes from a few very large shifts at contacts. Flips scale like the plain shift, so they tie.
+  - **Figure.** B's y axis reads "Mutations closed or opened per site" in the counts mode and its note gives the
+    flip shares. B's left margin is now 58 px in both modes, since the 0.15-style tick labels crowded the label.
+  - **RNG side effect again.** The flip bootstraps come after B's shift draws, so A and B's shift numbers on all
+    fixations are unchanged. C's intervals and the confident set's moved in the second decimal, and the README was
+    regenerated from the seam.
