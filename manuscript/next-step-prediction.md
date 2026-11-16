@@ -150,12 +150,15 @@ Vertical dotted lines indicate nearly neutral threshold.
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
-:::figure{#fig:s9-neutral-network component=neutral-network dataset=actino}
-**What one fixation does to the nearly neutral mutations of S9.**
-On 3,129 single-substitution branches of the Actinomycetota tree, each fixation's child is compared with its parent at the sites it leaves unchanged; a mutation is allowed when $\gamma > -1$.
-(A) Share of fixations that close (mauve) or open (teal) a given number of allowed mutations; the dashed gray line is a geometric distribution at their average mean.
-(B) Mean shift in fitness effects at the k-th nearest unchanged site, ranked by distance in the 8FR8 structure (solid) and in sequence (dashed), against a random site (dotted).
-(C) Net mutations opened per fixation (opened − closed) in a window of width 1 sliding along the fixation's own fitness effect, with a 95% family-bootstrap band; teal where fixations open more than they close, mauve where they close more; dotted lines mark $|\gamma| = 1$.
+:::figure{#fig:s9-hillside component=hillside dataset=actino}
+**Nearly neutral evolution of S9 as a walk along a contour below its fitness peak.**
+A genotype's peak is the best residue at every site in its own fitness landscape, and its altitude is the summed fitness gap to that peak in $\gamma$.
+(A) Fitness relative to the peak for 13,065 tips in tree order (blue: running median, middle 50% and 80%), against the drift–selection expectation (gray).
+(B) Share of tips off peak at each site, with residues numbered as in *Mycobacterium smegmatis*, shaded by the mean gap when off.
+(C) Altitude split into the number of sites off peak and their mean gap, for all tips (gray density) and GTDB families with at least 30 tips (blue, sized by tips); dashed curves mark equal altitude, the ring the median tip and the cross the drift–selection expectation.
+(D) Share of 3,129 single-substitution fixations that close (mauve) or open (teal) a given number of allowed mutations at the sites they leave unchanged, over a geometric distribution (dashed gray).
+(E) Mutations closed (mauve) and opened (teal) per unchanged site and fixation by 3D distance from the fixed site in 8FR8, against sites placed by a random other site (gray).
+(F) Coupling between sites estimated from fixations (upper triangle) against 8FR8 contacts within 5 Å (lower), numbered as in B; circles mark the 25 strongest couplings at least six residues apart, black when the pair is in contact.
 :::
 
 ## Context-dependent adaptive evolution in Rubisco
