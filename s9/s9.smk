@@ -69,6 +69,7 @@ rule all_s9:
         S9_CARD_CURVE_FIG,
         S9_ABLATION_TABLE,
         "manuscript/viz/neutral-network/data/actino.json",      # S9_NN_FIG (defined with its rule, below)
+        "manuscript/viz/hillside/data/actino.json",             # S9_HILL_FIG (defined with its rule, below)
 
 
 rule s9_fitness_effects_data:
@@ -287,4 +288,55 @@ rule s9_nn_fig:
         python {input.script} --seam {input.seam} --dataset actino \
             --label "Ribosomal protein S9: what one fixation does (Actinomycetota)" \
             --out-dir manuscript/viz/neutral-network/data 2>&1 | tee {log}
+        """
+
+
+# ---- Hillside (actino) ----------------------------------------------------------------------
+# notes/2026-11-08-s9-hillside-spec.md. Nearly neutral evolution as a walk along a contour: each node's altitude below
+# its own peak (the best residue at every confident site), the off-peak sites, drift-selection balance site by site,
+# the fixations by their site's state, what they open and close elsewhere by 3D distance, and the coupling map from
+# fixations against the 8FR8 contacts. Same inputs as the neutral network; laptop only. The seam is promoted BY HAND to
+# s9/source-data/neutral-network/hillside.json, and the figure data is built from it.
+S9_HILL_FIG = "manuscript/viz/hillside/data/actino.json"
+
+
+rule s9_hill_run:
+    """The hillside analyses (laptop, about 10 s) from the per-node dump of the actino tree. Promote
+    data/neutral-network/hillside.json to the seam by hand."""
+    input:
+        script="s9/scripts/hillside.py",
+        lib="s9/scripts/neutral_network.py",
+        dump=S9_NN_DUMP,
+        auspice=S9_NN_TREE,
+        taxonomy=S9_GTDB_TAXONOMY,
+        structure=S9_STRUCTURE,
+    output:
+        f"{S9_NN_DATA}/hillside.json",
+    log:
+        "logs/s9/hill_run.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python {input.script} run --dump {input.dump} --auspice {input.auspice} --taxonomy {input.taxonomy} \
+            --structure {input.structure} --structure-tip {S9_STRUCTURE_TIP} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule s9_hill_fig:
+    """The hillside figure data from the promoted seam (laptop, no GPU)."""
+    input:
+        script="scripts/build_hillside_figure.py",
+        seam=f"{S9_NN_SEAM}/hillside.json",
+    output:
+        S9_HILL_FIG,
+    log:
+        "logs/s9/hill_fig.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python {input.script} --seam {input.seam} --dataset actino \
+            --label "Ribosomal protein S9: the hillside (Actinomycetota)" \
+            --out-dir manuscript/viz/hillside/data 2>&1 | tee {log}
         """

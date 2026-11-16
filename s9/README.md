@@ -397,6 +397,8 @@ fitness effect of every single amino-acid change at every node, this analysis as
 nearly neutral mutations around S9. It digs into the distribution of fitness effects of the realized substitutions
 (panel C of the S9 fitness-effects figure). The design is [the fixations spec](../notes/2026-11-08-s9-neutral-network-fixations-spec.md),
 the third of the day; the run, the two designs it replaced, and why, are in [the lab note](../notes/2026-11-08-s9-neutral-network.md).
+Its figure is no longer in the manuscript: the [hillside](#hillside-actino) below builds on it, and its closings and
+openings per fixation are the hillside's panel D.
 
 At node n carrying residue r at alignment column i, γ_n(i, v) = κ·(log p_n(v | i) − log p_n(r | i)) for every
 alternative v, from the per-node dump. A mutation is **allowed** when γ > −1, the drift barrier. Columns are the
@@ -410,56 +412,79 @@ alternative v, from the per-node dump. A mutation is **allowed** when γ > −1,
   quantity whose distribution is the realized DFE.
 - **What it does.** At the unchanged confident sites, the child's γ's against the parent's: a mutation **closes**
   when allowed before and not after, **opens** the reverse, and a site's **shift** is the RMS of its Δγ.
-- **Where.** Shift by sequence distance (residues along the protein) and by 3D distance: the minimum heavy-atom
-  distance within S9 (chain k) of the *M. smegmatis* 70S ribosome, RCSB 8FR8 (2.76 Å), mapped to columns through
-  the MC2 155 tip, whose protein contains the 126 resolved residues exactly. The null ranks sites by distance to a
-  random other site.
+- **Where.** The mutations flipped (closed or opened) and the shift at the k-th nearest unchanged site, by sequence
+  distance (residues along the protein) and by 3D distance: the minimum heavy-atom distance within S9 (chain k) of
+  the *M. smegmatis* 70S ribosome, RCSB 8FR8 (2.76 Å), mapped to columns through the MC2 155 tip, whose protein
+  contains the 126 resolved residues exactly. The null ranks sites by distance to a random other site.
 - **By the fixation's effect.** The net opened − closed in a window of width 1 in γ sliding from −3 to +3 in steps of
   0.1 (the figure; the band is paired, so between-family variation in overall turnover cancels), and unit bins out to
   ±3 with open tails (the table below, and the primary-set checks).
+- **The continuous view (the figure's Measure toggle).** Each fixation's mean change in γ over every mutation at its
+  unchanged sites (all 19 alternatives at each): its distribution across fixations (A) and its mean in the sliding
+  window (C); B shows the shift in place of the flips. The net is also split by distance from the fixed site (within
+  3 residues, 4–10, beyond 10).
 - **Uncertainty.** 95% intervals from resampling GTDB families (the majority family of a fixation's descendants).
 - **Colors.** Opened and closed have their own palette roles, `OPENED` (teal) and `CLOSED` (mauve), two hues on the
   palette path that carry no other meaning; lines and dots use the teal's stroke companion.
 - **Primary set.** All eligible fixations are primary unless a confident-set finding falls outside their intervals;
-  all 14 checks pass, so the figure shows all 3,129. Both sets are in `fixations.json`.
+  all 17 checks pass, so the figure shows all 3,129. Both sets are in `fixations.json`.
 
 ### Results
 
-- **A fixation closes and opens about one mutation each, with the same distribution.** Per fixation, 0.92 [0.71,
-  1.14] close and 0.95 [0.78, 1.13] open of about 50 allowed; 27% change none. The share of fixations closing 0, 1,
-  2 and 3 mutations is 51%, 26%, 12% and 6.5%; opening,
-  50%, 26%, 12% and 6.4%. Closings and openings on a
-  branch are nearly independent (ρ = 0.07). The confident subset gives 0.95 and 0.99.
-  Both counts follow a geometric distribution at their pooled mean (0.93): χ² 11.2 on 5 df over 6,258 counts,
-  against 2,579 for a Poisson, which has too few zeros and too thin a tail (variance/mean 1.92). A negative binomial
-  with its shape free lands on 1.07, barely off the geometric's 1: in a Poisson reading, how strongly a fixation
-  reshapes its surroundings varies roughly exponentially across fixations.
-- **The shift is local, and structure is the better ruler.**
-  - The 10 nearest unchanged sites carry 57% [51, 63] of the shift when ranked by 3D distance and 50% [46, 54] by
-    sequence; 6% at random.
-  - Paired by fixation, 3D beats sequence by 6.8 points [4.1, 10.5].
-  - Structural contacts under 5 Å that are more than 3 residues apart in sequence carry 17.5% of the shift (null
-    3.4%); sequence neighbours within 3 residues carry 40% (null 4%).
+- **A fixation closes and opens about one mutation each, with the same distribution.** Per fixation, 0.92 [0.71, 1.13]
+  close and 0.95 [0.79, 1.14] open of about 50 allowed; 27% change none. The share of fixations closing 0,
+  1, 2 and 3 mutations is 51%, 26%, 12% and 6.5%; opening, 50%, 26%, 12% and 6.4%.
+  Closings and openings on a branch are nearly independent (ρ = 0.07). Both counts follow a geometric
+  distribution at their pooled mean (0.93): χ² 11.2 on 5 df over 6,258 counts, against
+  2,579 for a Poisson, which has too few zeros and too thin a tail (variance/mean 1.92). A negative binomial
+  with its shape free lands on 1.07, barely off the geometric's 1: in a Poisson reading, how strongly a
+  fixation reshapes its surroundings varies roughly exponentially across fixations.
+- **A fixation's effects land near it; 3D distance is the better ruler only for the largest shifts.**
+  - **Flips** (the figure's default). The 1,806 fixations at sites resolved in 8FR8 flip 2.2 mutations each at
+    resolved sites. The 10 nearest unchanged sites take 40% [38%, 42%] of them when ranked by 3D distance and
+    39% [36%, 43%] by sequence; 7% at random. Paired by fixation, 3D beats sequence by 0.9 points [−1.0, +3.5].
+  - **Shift** (the Mean γ toggle). The 10 nearest carry 57% [51%, 62%] of the summed squared shift by 3D and
+    50% [45%, 54%] by sequence; 7% at random. Paired, 3D beats sequence by 6.8 points [4.1, 10.6].
+  - **Contacts.** Structural contacts under 5 Å that are more than 3 residues apart in sequence take 13.6% of the
+    flips (null 3.2%) and 17.5% of the squared shift (null 3.8%). Sequence neighbours within 3 residues take 27% of
+    the flips (null 5%) and 40% of the squared shift (null 4%).
+  - **Why the rulers disagree.** It is the weighting, not where things happen: squaring lets the few largest shifts
+    dominate, and those sit at 3D contacts. Flips grow roughly in proportion to the shift, and they tie as the
+    plain RMS shift does (a one-off check in the lab note).
 - **Deleterious fixations open new possibilities; beneficial ones open fewer.** The figure slides a window of width
   1 along the fixation's own effect, centers from −3 to +3 (199–500 fixations per window), and shows the net
-  opened − closed with a paired family-bootstrap band: +0.49 [+0.20, +0.92] at −3, +0.11 at 0 and −0.24 [−0.51,
-  +0.02] at +3, first below zero at +0.4. Openings run from 1.35 to 0.76 while closings stay between 0.80 and 1.04.
-  In unit bins, with open tails beyond ±3 (250–599 fixations per bin):
+  opened − closed with a paired family-bootstrap band: +0.49 [+0.20, +0.88] at −3, +0.11 at 0 and
+  −0.24 [−0.52, +0.02] at +3, first below zero at +0.4. Openings run from 1.35 to 0.76 while
+  closings stay between 0.80 and 1.04. It holds with the two-ended estimate of the fixation's effect
+  (+0.60 and −0.41 in the tails) and on confident fixations (+0.45 and −0.45).
+- **The whole distribution of fitness effects shifts with the fixation (the Mean γ toggle).** Averaged over every
+  mutation at a fixation's unchanged sites (~2,421), the mean change in γ is +0.005 [+0.002, +0.009] per fixation
+  (sd 0.079; 52% of fixations raise it). In the sliding window it runs from +0.036 [+0.024, +0.048] at −3
+  through +0.009 at 0 to −0.022 [−0.031, −0.014] at +3, crossing zero at +0.6; Spearman with the
+  fixation's effect −0.46, and −0.44 using only sites more than 10 residues away. After a deleterious fixation
+  the bulk of strongly deleterious mutations becomes less deleterious, protein-wide; after a beneficial one, more.
+- **Most of the net is that protein-wide shift, not local compensation.** In unit bins of the fixation's effect, with
+  open tails beyond ±3 (250–599 fixations per bin), splitting the net by distance from the fixed site (within 3
+  residues / 4–10 / beyond 10):
 
-  | Fixation's effect (γ) | Fixations | Closed | Opened | Net |
-  |:--|--:|--:|--:|--:|
-  | < −3 | 356 | 0.83 | 1.30 | +0.47 [+0.26, +0.68] |
-  | −3 to −2 | 250 | 0.98 | 1.32 | +0.34 [+0.05, +0.62] |
-  | −2 to −1 | 324 | 0.86 | 1.07 | +0.21 [+0.04, +0.41] |
-  | −1 to 0 | 431 | 0.88 | 1.05 | +0.17 [−0.01, +0.33] |
-  | 0 to 1 | 500 | 0.95 | 0.86 | −0.08 [−0.29, +0.06] |
-  | 1 to 2 | 366 | 0.99 | 0.98 | −0.01 [−0.24, +0.19] |
-  | 2 to 3 | 303 | 0.87 | 0.76 | −0.12 [−0.28, +0.11] |
-  | > 3 | 599 | 0.96 | 0.59 | −0.37 [−0.58, −0.18] |
+  | Fixation's effect (γ) | Fixations | Closed | Opened | Net | Net near / mid / far | Mean change in γ |
+  |:--|--:|--:|--:|--:|:--|--:|
+  | < −3 | 356 | 0.83 | 1.30 | +0.47 [+0.25, +0.69] | +0.09 / +0.06 / +0.32 | +0.082 [+0.064, +0.100] |
+  | −3 to −2 | 250 | 0.98 | 1.32 | +0.34 [+0.04, +0.60] | +0.24 / −0.03 / +0.14 | +0.035 [+0.024, +0.041] |
+  | −2 to −1 | 324 | 0.86 | 1.07 | +0.21 [+0.03, +0.42] | +0.06 / +0.06 / +0.09 | +0.018 [+0.011, +0.025] |
+  | −1 to 0 | 431 | 0.88 | 1.05 | +0.17 [+0.00, +0.33] | +0.04 / +0.07 / +0.07 | +0.012 [+0.007, +0.016] |
+  | 0 to 1 | 500 | 0.95 | 0.86 | −0.08 [−0.29, +0.06] | +0.04 / −0.07 / −0.05 | +0.001 [−0.006, +0.007] |
+  | 1 to 2 | 366 | 0.99 | 0.98 | −0.01 [−0.28, +0.20] | −0.02 / +0.05 / −0.04 | −0.010 [−0.018, −0.003] |
+  | 2 to 3 | 303 | 0.87 | 0.76 | −0.12 [−0.28, +0.11] | −0.03 / +0.06 / −0.15 | −0.015 [−0.022, −0.008] |
+  | > 3 | 599 | 0.96 | 0.59 | −0.37 [−0.56, −0.17] | −0.01 / −0.03 / −0.34 | −0.040 [−0.047, −0.035] |
 
-  Closings stay flat (0.83–0.99); the trend is in openings (1.30 down to 0.59). It holds with the two-ended estimate
-  of the fixation's effect (+0.60 and -0.41 in the tails) and on confident fixations
-  (+0.45 and -0.45).
+  Below −3, +0.32 of the +0.47 net comes from sites beyond 10 residues; above +3, −0.34 of −0.37. The
+  shift pushes mutations near the barrier across it. Two readings fit and this analysis can't separate them: global
+  epistasis (Fisher's geometric model predicts that a genotype pushed away from its optimum sees its whole
+  distribution of fitness effects shift toward beneficial), or the model scoring a less typical sequence with
+  flatter distributions everywhere (the sharpness seen with held-out tips and densely sampled clades). A smaller
+  local component remains near the fixation (+0.09 within 3 residues below −3; mean change in γ +0.237 near against
+  +0.070 far).
 - **γ behaves like a landscape** (unlike Rubisco): on these fixations, forward and reverse γ are both positive on
   21% (Rubisco 81%), forward against minus reverse Spearman 0.61.
 - **From the trajectory design it replaced:** along tip-to-ancestor trajectories of 40 substitutions, 71% of the
@@ -479,7 +504,131 @@ snakemake --cores 1 s9_nn_fig
 
 `python s9/scripts/neutral_network.py self-test` checks the estimators: an additive landscape shifts nothing; a
 planted coupling shifts only its partner site and closes and opens exactly the planted mutations; ranking breaks
-ties by column and drops unresolved sites; the structure mapping round-trips and fails on an absent sequence.
+ties by column and drops unresolved sites; a planted contact far along the chain but nearest in 3D takes all of B's
+3D share and none of its sequence share; the structure mapping round-trips and fails on an absent sequence.
 
 The figure is the `neutral-network` component (`manuscript/viz/neutral-network/`), one row of three panels (row
-group `fixations`).
+group `fixations`). Its Measure toggle switches all three panels between the open / closed counts (the default, and
+the static export) and the change in γ; `measure=gamma` opens on the latter.
+
+## Hillside (actino)
+
+The main-text S9 figure. It reads nearly neutral evolution as a walk along a contour of the fitness landscape, a
+hillside rather than a ridge: plenty of uphill is available, but drift holds the altitude down. The design is
+[the hillside spec](../notes/2026-11-08-s9-hillside-spec.md); the explorations that led to it (Fisher's geometric model,
+the summit, the epistasis budget, the band, the coupling map) are in [its lab note](../notes/2026-11-08-s9-hillside.md).
+It uses the same inputs as the neutral network above, on the laptop.
+
+### What it computes
+
+- **Peak and altitude.** At node n a confident site's deficit is g_n(i) = max_v γ_n(i, v) ≥ 0, zero when the site
+  carries its best residue. The **peak** is the best residue at every confident site. This is the additive
+  approximation, which S9 supports: the landscape is 99.6% additive within clade slices, its specific couplings
+  cancel in sign, and it shows no diminishing returns. A node's **altitude** is the sum of its deficits, in γ below
+  the peak, and a site is **off peak** when its deficit is positive.
+- **Drift–selection expectation** (Sella and Hirsh). Kimura's fixation probability gives φ(γ)/φ(−γ) = e^γ, so at
+  stationarity a site carries residue v with probability ∝ π(v)·e^γ(v). Here π is the neutral residue frequency of a
+  codon model at the GC content of the tips' S9 sequences (0.681).
+- **Six panels.**
+  - A: the altitude of every observed tip in tree order.
+  - B: the share of tips off peak at each site along the sequence.
+  - C: each tip's altitude as the number of sites off peak times their mean gap, for all tips and for GTDB families,
+    with curves of equal altitude.
+  - D: how many of the ~50 allowed mutations a fixation closes and opens at the sites it leaves unchanged.
+  - E: closings and openings at other sites by 3D distance.
+  - F: a coupling map from fixations against the 8FR8 contacts.
+- **Coupling.** For a site with at least 3 fixations, it is the mean shift (RMS change in γ over the alternatives)
+  that they cause at each other site. It is symmetrized and average-product corrected, as in contact prediction.
+- **Fixations.** All eligible fixations, as in the neutral network; the confident set is reported for robustness.
+  Intervals are 95% GTDB-family bootstraps.
+
+### Results
+
+- **S9 sits on a contour about 25 γ below its peak.** The median tip's altitude is 25.1 γ (IQR 18.4–32.8).
+  Drift–selection balance on each tip's own landscape predicts 25.2 ± 8.3. With a uniform residue prior it predicts
+  23.8, and with codon degeneracy alone 22.8.
+- **That altitude is 13 of 128 sites off peak, by about 2 γ each.**
+  - The median tip has 115 sites at peak and 13 off (IQR 11–17; 13.0 expected), each off by 1.86 γ on average
+    (median 1.48).
+  - By deficit, about 5.1 off-peak sites are off by under 1 γ (2.5 γ in all), 3.9 by 1–2 γ (5.7 γ), 3.6 by 2–4 γ
+    (10.1 γ) and 1.5 by more than 4 γ (8.0 γ).
+  - The off-peak sites hold 46 of the median 52 allowed mutations. All 30 uphill mutations are there, with 16.0
+    sideways ones (−1 < γ ≤ 0); the 115 sites at peak offer 7.9 between them.
+- **Altitude is count times gap, and both vary** (panel C).
+  - Across tips, the number of sites off peak and their mean gap are uncorrelated (Spearman −0.03).
+  - Among the 24 GTDB families with 30 or more tips, the count runs from 9.9 to 25.7 sites and the mean gap from 0.92
+    to 2.41 γ, with similar spread (coefficient of variation 0.23 and 0.24).
+  - Coriobacteriaceae sits low by gap: 13.7 sites at 0.92 γ, 12.6 γ in all. Propionibacteriaceae sits far out by
+    count: 25.7 sites at 2.13 γ, 54.7 γ.
+  - The drift–selection expectation (13.0 sites at 1.94 γ) falls on the median tip (13 sites at 1.93 γ).
+- **Drift holds a site off peak when being off costs little** (in the seam, not drawn). By the gap between a site's best and second-best
+  residue, the share of tips off peak and the expectation are:
+
+  | Gap (γ, median) | Off peak, observed | Expected |
+  |--:|--:|--:|
+  | 0.12 | 64% [61%, 66%] | 61% |
+  | 0.75 | 48% [46%, 50%] | 46% |
+  | 1.24 | 38% [35%, 40%] | 35% |
+  | 2.51 | 15% [14%, 16%] | 14% |
+  | 3.52 | 4.4% [3.6%, 5.6%] | 5.5% |
+  | 5.09 | 1.8% [1.2%, 2.5%] | 1.5% |
+
+- **Each fixation turns over about one of the ~50 allowed mutations** (panel D, all 3,129 fixations, at the sites
+  they leave unchanged). 0.92 [0.70, 1.14] close and 0.95 [0.78, 1.14] open, out of 49.9 allowed (median 47), and 27%
+  change none. Both counts follow a geometric distribution at their pooled mean of 0.93, as in the neutral network
+  above.
+- **The walk is a turnover of which sites are off peak** (in the seam, not drawn). This covers the 1,866 fixations at
+  confident columns; 1,263 fall at other columns and have no defined site state.
+  - 65% [61%, 68%] happen at the sites that were off peak in the parent, which are 10.8% of sites: 15 times the
+    per-site rate of sites at their peak.
+  - From a site at its peak, every step goes down (mean −2.65; 10% go up by the two-ended effect).
+  - From an off-peak site, 78% [73%, 82%] go up (61% two-ended), 55% [49%, 61%] straight to the best residue (mean
+    +1.40).
+- **Each fixation also opens and closes about one mutation elsewhere, mostly at 3D contacts.** This covers the 1,806
+  fixations at sites resolved in 8FR8, at unchanged sites.
+
+  | 3D distance from the fixed site | Sites per fixation | Closed per site | Opened per site | Random site |
+  |:--|--:|--:|--:|--:|
+  | Contact (< 5 Å) | 9.0 | 0.042 [0.031, 0.053] | 0.053 [0.043, 0.063] | 0.008 / 0.006 |
+  | 5–10 Å | 18.2 | 0.012 [0.009, 0.016] | 0.013 [0.010, 0.015] | 0.009 / 0.009 |
+  | 10 Å or more | 96.8 | 0.0047 [0.0039, 0.0058] | 0.0046 [0.0038, 0.0056] | 0.009 / 0.010 |
+
+  On these fixations, 1.08 [0.86, 1.34] close and 1.17 [0.94, 1.40] open in all. A contact flips 6.6 times as often
+  as a site placed at random; sites 10 Å or more away flip half as often.
+- **The coupling map recovers the fold.**
+  - 70 sites carry 3 or more fixations, which covers 6,475 of the 8,128 site pairs.
+  - Among pairs 6 or more residues apart (2.8% of them in contact), 80% of the top 10 and top 25 couplings are
+    contacts, 68% of the top 50 and 52% of the top 100. On confident fixations, 88% of the top 25.
+  - The mean coupling is 0.36 at contacts, 0.15 at 5–10 Å and 0.07 beyond.
+  - Of the five top-25 pairs that aren't contacts, two sit just over 5 Å, one is in the C-terminal tail, and two link
+    residue 61 with the tail (134 and 140, 26 and 20 Å apart). The tail reaches toward the P-site tRNA in the
+    ribosome, so these may run through partners that intra-S9 distances miss.
+- **Caveats.**
+  - **Altitude is model-relative.** Tips sit lower the more isolated they are: 24.4 γ with under one substitution on
+    their own branch and 35.0 with eight or more. Ancestors sit lower the further they are above their tips (24.4
+    to 34.7), so traces along lineages climb artificially toward the present. The contour therefore uses observed
+    tips only.
+  - **Clades differ.** Among 57 genera with 30 or more tips, the median altitude runs from 9.4 (Specibacter) and
+    11.4 (Arthrobacter) to 52.9 (Cutibacterium) and 55.7 (Arachnia). The order doesn't follow effective population
+    size: Mycobacterium, with its small-population pathogens, sits high. The likely reason is that the peak reflects
+    the phylum, since the model sees S9 alone.
+  - **Calibration.** The drift–selection fit is partly the model's own calibration, since e^γ ∝ p^κ. The peak and
+    the expectation are additive, so specific couplings are ignored there.
+
+### Reproduce
+
+```bash
+snakemake --cores 1 s9/data/neutral-network/hillside.json   # seconds, from the per-node dump, taxonomy and 8FR8
+cp s9/data/neutral-network/hillside.json s9/source-data/neutral-network/
+snakemake --cores 1 s9_hill_fig
+```
+
+`python s9/scripts/hillside.py self-test` checks the estimators:
+- a toy node's deficits and off-peak count;
+- the two-residue stationary expectation against its closed form, and a prior that favors the costly residue;
+- the codon priors;
+- average-product correction ranking a planted coupling first;
+- the distance classes and the typical-tip rule.
+
+The figure is the `hillside` component (`manuscript/viz/hillside/`), two rows of three panels in the row groups
+`contour` (A–C) and `walk` (D–F).

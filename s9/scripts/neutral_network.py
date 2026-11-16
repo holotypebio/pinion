@@ -12,10 +12,10 @@ unchanged confident sites the child is compared with the parent: Delta gamma = g
 19 alternatives, a mutation *closed* when allowed before and not after, *opened* the reverse, and a site's shift
 the RMS of its Delta gamma.
 
-  run        A closings and openings per fixation (their distributions), B the mean shift at the k-th nearest
-             unchanged site ranked by sequence distance and by 3D distance within S9 (8FR8, M. smegmatis) against a
-             random-site null, C closings and openings by the fixation's own effect (a window of width 1 sliding
-             from -3 to +3, and unit bins out to +-3); for all
+  run        A closings and openings per fixation (their distributions), B the mean shift and the mean number of
+             mutations flipped (closed or opened) at the k-th nearest unchanged site ranked by sequence distance and
+             by 3D distance within S9 (8FR8, M. smegmatis) against a random-site null, C closings and openings by the
+             fixation's own effect (a window of width 1 sliding from -3 to +3, and unit bins out to +-3); for all
              eligible fixations and for confident ones, with GTDB-family bootstrap intervals and the rule that picks
              the primary set; plus the gamma check on single-residue branches.
   self-test  planted landscapes, distances and a toy structure mapping.
@@ -52,6 +52,8 @@ HIST = 8                                        # panel A histograms 0..8, the l
 RANKS = 30                                      # panel B: the 30 nearest unchanged sites
 NEAREST = 10                                    # share of the shift at the 10 nearest sites
 CONTACT, LOCAL = 5.0, 3                         # a non-local contact: < 5 A apart in 3D, > 3 residues in sequence
+FAR = 10                                        # far from the fixation: > 10 residues along the protein
+DG_STEP, DG_MAX = 0.025, 0.25                   # panel A, mean gamma: histogram bins of the per-fixation mean change
 EFFECT_BINS = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)   # panel C: the fixation's effect, unit bins out to +-3
 EFFECT_LABELS = ["< −3", "−3 to −2", "−2 to −1", "−1 to 0", "0 to 1", "1 to 2", "2 to 3", "> 3"]
 WINDOW, WINDOW_CENTERS = 1.0, np.round(np.arange(-3.0, 3.0001, 0.1), 1)   # panel C: a sliding window of width 1
@@ -234,14 +236,17 @@ def structure_columns(letters, row):
 
 def fixation_stats(Gp, Gc, Rp, Rc, conf):
     """At the unchanged confident sites of a parent/child pair: their columns, the counts closed and opened, the
-    parent's allowed-set size, and each site's shift (RMS of Delta gamma over the alternatives) and squared total."""
+    parent's allowed-set size, each site's shift (RMS of Delta gamma over the alternatives) and squared total, and per
+    site the signed sum of Delta gamma and the counts closed and opened there."""
     U = np.flatnonzero(conf & (Rp != GAP) & (Rc != GAP) & (Rp == Rc))
     gp, gc = Gp[U], Gc[U]
     alt = np.ones(gp.shape, dtype=bool)
     alt[np.arange(U.size), Rp[U]] = False
     Ap, Ac = (gp > ALLOWED) & alt, (gc > ALLOWED) & alt
-    d2 = np.where(alt, (gc - gp) ** 2, 0.0).sum(1)
-    return U, int((Ap & ~Ac).sum()), int((Ac & ~Ap).sum()), int(Ap.sum()), np.sqrt(d2 / alt.sum(1)), d2
+    d = np.where(alt, gc - gp, 0.0)
+    d2 = (d ** 2).sum(1)
+    site = {"dsum": d.sum(1), "n_alt": alt.sum(1), "closed": (Ap & ~Ac).sum(1), "opened": (Ac & ~Ap).sum(1)}
+    return U, int((Ap & ~Ac).sum()), int((Ac & ~Ap).sum()), int(Ap.sum()), np.sqrt(d2 / alt.sum(1)), d2, site
 
 
 def rank_order(dist, cols):
@@ -300,7 +305,7 @@ def collect(tree, L, dist3, fam_of_tip):
             continue
         j = int(changed[0])
         r, s = int(R[p, j]), int(R[c, j])
-        U, closed, opened, size, shift, d2 = fixation_stats(G[p], G[c], R[p], R[c], L.conf)
+        U, closed, opened, size, shift, d2, site = fixation_stats(G[p], G[c], R[p], R[c], L.conf)
         lo_c, hi_c = tip_rows(c)
         lo_p, hi_p = tip_rows(p)
         desc = RT[lo_c:hi_c, j]
@@ -315,13 +320,21 @@ def collect(tree, L, dist3, fam_of_tip):
         fams = fams[fams >= 0]
         family = fam_names[int(np.bincount(fams).argmax())] if fams.size else f"?{tree.name[c]}"
         kpos = np.cumsum(R[p] != GAP) - 1                  # residue index along the parent's protein
+        dseq = np.abs(kpos[U] - kpos[j])
+        near, far = dseq <= LOCAL, dseq > FAR
+        mid = ~near & ~far
         out.append({
             "child": c, "col": j, "from": AA[r], "to": AA[s], "closed": closed, "opened": opened, "size": size,
             "effect": float(G[p, j, s]), "reverse": float(G[c, j, r]),
             "two_ended": branch_delta(G[p], G[c], R[p], R[c]), "confident": confident,
             "held_out": tree.split[c] == "test", "family": family,
-            "sites": U, "shift": shift, "d2": d2, "dseq": np.abs(kpos[U] - kpos[j]).astype(float),
-            "d3": dist3[U, j],
+            "sites": U, "shift": shift, "d2": d2, "flips": (site["closed"] + site["opened"]).astype(float),
+            "dseq": dseq.astype(float), "d3": dist3[U, j],
+            # the continuous view: mean change in gamma over every alternative at the unchanged sites
+            "mean_dgamma": float(site["dsum"].sum() / site["n_alt"].sum()),
+            "mean_dgamma_near": float(site["dsum"][near].sum() / max(site["n_alt"][near].sum(), 1)),
+            "mean_dgamma_far": float(site["dsum"][far].sum() / max(site["n_alt"][far].sum(), 1)),
+            "net_by_distance": [int(site["opened"][m].sum() - site["closed"][m].sum()) for m in (near, mid, far)],
         })
     return out
 
@@ -332,7 +345,14 @@ def panel_a(fx, rng):
     op = np.array([f["opened"] for f in fx])
     hist = {k: (np.bincount(np.minimum(v, HIST), minlength=HIST + 1) / len(v)).tolist()
             for k, v in (("closed", cl), ("opened", op))}             # share of fixations closing / opening k
-    return {"fixations": len(fx), "hist": hist, "fits": count_fits(cl, op),
+    mg = np.array([f["mean_dgamma"] for f in fx])
+    edges = np.arange(-DG_MAX, DG_MAX + DG_STEP / 2, DG_STEP)
+    counts = np.histogram(np.clip(mg, -DG_MAX + 1e-9, DG_MAX - 1e-9), bins=edges)[0]
+    mean_gamma = {"mean": boot_mean(mg, fam, rng), "median": float(np.median(mg)), "sd": float(mg.std()),
+                  "share_positive": float(np.mean(mg > 0)), "edges": edges.tolist(), "share": (counts / len(mg)).tolist(),
+                  "tails": [float(np.mean(mg < -DG_MAX)), float(np.mean(mg > DG_MAX))],
+                  "mutations_per_fixation": float(np.mean([f["shift"].size * 19 for f in fx]))}
+    return {"fixations": len(fx), "hist": hist, "fits": count_fits(cl, op), "mean_gamma": mean_gamma,
             "closed": boot_mean(cl, fam, rng), "opened": boot_mean(op, fam, rng),
             "net": boot_mean(op - cl, fam, rng),
             "no_change": float(np.mean((cl == 0) & (op == 0))), "spearman": float(spearmanr(cl, op)[0]),
@@ -368,51 +388,59 @@ def count_fits(cl, op):
 
 
 def panel_b(fx, mapped, rng):
-    """Mean shift at the k-th nearest unchanged site by sequence and by 3D distance, over the fixations whose site is
-    resolved in the structure and the sites resolved there; a null ranks sites by 3D distance to a random other
-    resolved column. Also the shares of the shift at the nearest sites and at non-local contacts."""
+    """Where a fixation's effects land, over the fixations whose site is resolved in the structure and the sites
+    resolved there. At the k-th nearest unchanged site by sequence and by 3D distance: the mean shift (the continuous
+    view) and the mean number of mutations flipped, closed or opened (the counts view); a null ranks sites by 3D
+    distance to a random other resolved column. Also the shares at the nearest sites and at non-local contacts, of the
+    summed squared shift and of the flips."""
     use = [f for f in fx if mapped[f["col"]]]
-    ranks = {"sequence": np.full((len(use), RANKS), np.nan), "structure": np.full((len(use), RANKS), np.nan),
-             "null": np.full((len(use), RANKS), np.nan)}
+    views = {"shift": ("shift", "d2"), "flips": ("flips", "flips")}     # per-site value, and its weight in the shares
+    ranks = {v: {k: np.full((len(use), RANKS), np.nan) for k in ("sequence", "structure", "null")} for v in views}
     at = {"sequence": [[] for _ in range(RANKS)], "structure": [[] for _ in range(RANKS)]}
-    num = {k: np.zeros(len(use)) for k in ("sequence", "structure", "null", "contact", "contact_null", "local",
-                                            "local_null")}
-    den = np.zeros(len(use))
+    num = {v: {k: np.zeros(len(use)) for k in ("sequence", "structure", "null", "contact", "contact_null", "local",
+                                               "local_null")} for v in views}
+    den = {v: np.zeros(len(use)) for v in views}
     mapped_cols = np.flatnonzero(mapped)
     dist3 = panel_b.dist3
     for i, f in enumerate(use):
         keep = mapped[f["sites"]]
-        cols, shift, d2 = f["sites"][keep], f["shift"][keep], f["d2"][keep]
-        dseq, d3 = f["dseq"][keep], f["d3"][keep]
+        cols, dseq, d3 = f["sites"][keep], f["dseq"][keep], f["d3"][keep]
         jr = int(rng.choice(mapped_cols[mapped_cols != f["col"]]))
         d3r = dist3[cols, jr]
         dseqr = np.abs(cols - jr).astype(float)            # null for sequence locality: column distance to jr
         for key, dd in (("sequence", dseq), ("structure", d3), ("null", d3r)):
-            order = rank_order(dd, cols)[:RANKS]
-            ranks[key][i, :order.size] = shift[order]
+            order = rank_order(dd, cols)
             if key != "null":
-                for k, o in enumerate(order):
+                for k, o in enumerate(order[:RANKS]):
                     at[key][k].append(float(dd[o]))
-            num[key][i] = d2[rank_order(dd, cols)[:NEAREST]].sum()
-        den[i] = d2.sum()
-        num["contact"][i] = d2[(d3 < CONTACT) & (dseq > LOCAL)].sum()
-        num["contact_null"][i] = d2[(d3r < CONTACT) & (dseqr > LOCAL)].sum()
-        num["local"][i] = d2[dseq <= LOCAL].sum()
-        num["local_null"][i] = d2[dseqr <= LOCAL].sum()
+            for v, (val, wt) in views.items():
+                ranks[v][key][i, :min(order.size, RANKS)] = f[val][keep][order[:RANKS]]
+                num[v][key][i] = f[wt][keep][order[:NEAREST]].sum()
+        for v, (_, wt) in views.items():
+            w = f[wt][keep]
+            den[v][i] = w.sum()
+            num[v]["contact"][i] = w[(d3 < CONTACT) & (dseq > LOCAL)].sum()
+            num[v]["contact_null"][i] = w[(d3r < CONTACT) & (dseqr > LOCAL)].sum()
+            num[v]["local"][i] = w[dseq <= LOCAL].sum()
+            num[v]["local_null"][i] = w[dseqr <= LOCAL].sum()
     fam = [f["family"] for f in use]
-    curves = {}
-    for key, M in ranks.items():
-        rows = []
-        for k in range(RANKS):
-            ok = ~np.isnan(M[:, k])
-            rows.append(boot_mean(M[ok, k], [fam[i] for i in np.flatnonzero(ok)], rng))
-        curves[key] = rows
-    shares = {k: boot_ratio(v, den, fam, rng) for k, v in num.items()}
-    # paired: is the 3D neighbourhood stronger than the sequence one, fixation by fixation?
-    shares["structure_minus_sequence"] = boot_ratio(num["structure"] - num["sequence"], den, fam, rng)
-    return {"fixations": len(use), "k": list(range(1, RANKS + 1)), "curves": curves,
+    out = {}
+    for v in views:
+        curves = {}
+        for key, M in ranks[v].items():
+            rows = []
+            for k in range(RANKS):
+                ok = ~np.isnan(M[:, k])
+                rows.append(boot_mean(M[ok, k], [fam[i] for i in np.flatnonzero(ok)], rng))
+            curves[key] = rows
+        shares = {k: boot_ratio(x, den[v], fam, rng) for k, x in num[v].items()}
+        # paired: is the 3D neighbourhood stronger than the sequence one, fixation by fixation?
+        shares["structure_minus_sequence"] = boot_ratio(num[v]["structure"] - num[v]["sequence"], den[v], fam, rng)
+        out[v] = {"curves": curves, "shares": shares}
+    return {"fixations": len(use), "k": list(range(1, RANKS + 1)), "shift": out["shift"], "flips": out["flips"],
+            "flips_per_fixation": float(den["flips"].mean()),
             "median_distance": {k: [float(np.median(v)) if v else None for v in at[k]] for k in at},
-            "shares": shares, "nearest": NEAREST, "contact_angstrom": CONTACT, "local_residues": LOCAL,
+            "nearest": NEAREST, "contact_angstrom": CONTACT, "local_residues": LOCAL,
             "sites_per_fixation": float(np.mean([mapped[f["sites"]].sum() for f in use]))}
 
 
@@ -459,14 +487,22 @@ def panel_c(fx, rng, key="effect"):
         fam = [f["family"] for f in sel]
         cl = [f["closed"] for f in sel]
         op = [f["opened"] for f in sel]
+        nd = np.array([f["net_by_distance"] for f in sel], dtype=float)
         rows.append({"bin": EFFECT_LABELS[b], "fixations": len(sel),
                      "median_effect": float(np.median([f[key] for f in sel])) if sel else None,
+                     "mean_dgamma": boot_mean([f["mean_dgamma"] for f in sel], fam, rng),
+                     "mean_dgamma_near": float(np.mean([f["mean_dgamma_near"] for f in sel])),
+                     "mean_dgamma_far": float(np.mean([f["mean_dgamma_far"] for f in sel])),
+                     "net_near_mid_far": nd.mean(0).tolist(),
                      "closed": boot_mean(cl, fam, rng),
                      "opened": boot_mean(op, fam, rng),
                      "net": boot_mean(np.array(op) - np.array(cl), fam, rng)})
     eff = np.array([f[key] for f in fx])
     net = np.array([f["opened"] - f["closed"] for f in fx])
-    return {"by": key, "bins": rows, "spearman_effect_net": float(spearmanr(eff, net)[0])}
+    mg = np.array([f["mean_dgamma"] for f in fx])
+    return {"by": key, "bins": rows, "spearman_effect_net": float(spearmanr(eff, net)[0]),
+            "spearman_effect_mean_dgamma": float(spearmanr(eff, mg)[0]),
+            "spearman_effect_mean_dgamma_far": float(spearmanr(eff, [f["mean_dgamma_far"] for f in fx])[0])}
 
 
 def panel_c_window(fx, rng, key="effect"):
@@ -480,7 +516,8 @@ def panel_c_window(fx, rng, key="effect"):
         rows.append({"center": float(c), "fixations": int(idx.size),
                      "closed": boot_mean([fx[i]["closed"] for i in idx], fam, rng),
                      "opened": boot_mean([fx[i]["opened"] for i in idx], fam, rng),
-                     "net": boot_mean([fx[i]["opened"] - fx[i]["closed"] for i in idx], fam, rng)})
+                     "net": boot_mean([fx[i]["opened"] - fx[i]["closed"] for i in idx], fam, rng),
+                     "mean_dgamma": boot_mean([fx[i]["mean_dgamma"] for i in idx], fam, rng)})
     return {"by": key, "width": WINDOW, "windows": rows}
 
 
@@ -494,7 +531,8 @@ def choose_primary(res):
     A, C = res["all"], res["confident"]
     checks = [overlaps(C["a"][k], A["a"][k]) for k in ("closed", "opened", "net")]
     checks += [overlaps(c["net"], a["net"]) for a, c in zip(A["c"]["bins"], C["c"]["bins"])]
-    checks += [overlaps(C["b"]["shares"][k], A["b"]["shares"][k]) for k in ("sequence", "structure", "contact")]
+    checks += [overlaps(C["b"][v]["shares"][k], A["b"][v]["shares"][k]) for v in ("shift", "flips")
+               for k in ("sequence", "structure", "contact")]
     return ("all" if all(checks) else "confident"), int(sum(checks)), len(checks)
 
 
@@ -545,7 +583,7 @@ def run(args):
         print(f"  A fits (pooled mean {fit['pooled_mean']:.3f}, variance/mean {fit['variance_to_mean']:.2f}): chi2 "
               f"Poisson {fit['chi2_5df']['poisson']:.0f}, geometric {fit['chi2_5df']['geometric']:.1f} (5 df); "
               f"negative binomial shape {fit['negative_binomial_shape']:.2f}", file=sys.stderr)
-        sh = b["shares"]
+        sh = b["shift"]["shares"]
         print(f"  B ({b['fixations']} fixations, {b['sites_per_fixation']:.0f} sites each): share at the {NEAREST} "
               f"nearest — sequence {sh['sequence'][0]:.3f} [{sh['sequence'][1]:.3f},{sh['sequence'][2]:.3f}], structure "
               f"{sh['structure'][0]:.3f} [{sh['structure'][1]:.3f},{sh['structure'][2]:.3f}], null {sh['null'][0]:.3f}; "
@@ -553,15 +591,30 @@ def run(args):
               f"{sh['local'][0]:.3f} (null {sh['local_null'][0]:.3f}); structure minus sequence "
               f"{sh['structure_minus_sequence'][0]:+.3f} [{sh['structure_minus_sequence'][1]:+.3f},"
               f"{sh['structure_minus_sequence'][2]:+.3f}]", file=sys.stderr)
+        fl, fsh = b["flips"]["curves"], b["flips"]["shares"]
+        print(f"  B flips ({b['flips_per_fixation']:.2f} per fixation at mapped sites): at the nearest site 3D "
+              f"{fl['structure'][0][0]:.3f}, sequence {fl['sequence'][0][0]:.3f}, null {fl['null'][0][0]:.3f}; share "
+              f"at the {NEAREST} nearest — sequence {fsh['sequence'][0]:.3f} [{fsh['sequence'][1]:.3f},"
+              f"{fsh['sequence'][2]:.3f}], structure {fsh['structure'][0]:.3f} [{fsh['structure'][1]:.3f},"
+              f"{fsh['structure'][2]:.3f}], null {fsh['null'][0]:.3f}; non-local contacts {fsh['contact'][0]:.3f} "
+              f"(null {fsh['contact_null'][0]:.3f}); local {fsh['local'][0]:.3f} (null {fsh['local_null'][0]:.3f}); "
+              f"structure minus sequence {fsh['structure_minus_sequence'][0]:+.3f} "
+              f"[{fsh['structure_minus_sequence'][1]:+.3f},{fsh['structure_minus_sequence'][2]:+.3f}]", file=sys.stderr)
+        mgs = a["mean_gamma"]
+        print(f"  A mean gamma: mean {mgs['mean'][0]:+.4f} [{mgs['mean'][1]:+.4f},{mgs['mean'][2]:+.4f}] sd {mgs['sd']:.3f}, "
+              f"{mgs['share_positive']:.2f} of fixations raise it; spearman with effect {c['spearman_effect_mean_dgamma']:+.2f} "
+              f"(far sites {c['spearman_effect_mean_dgamma_far']:+.2f})", file=sys.stderr)
         win = res[name]["c_window"]["windows"]
         print(f"  C window (width {WINDOW:g}, centers -3..3): {min(w['fixations'] for w in win)}-"
               f"{max(w['fixations'] for w in win)} fixations per window; net {win[0]['net'][0]:+.2f} "
               f"[{win[0]['net'][1]:+.2f},{win[0]['net'][2]:+.2f}] at -3, {win[len(win) // 2]['net'][0]:+.2f} at 0, "
               f"{win[-1]['net'][0]:+.2f} [{win[-1]['net'][1]:+.2f},{win[-1]['net'][2]:+.2f}] at +3", file=sys.stderr)
         for row in c["bins"]:
+            nnm = row["net_near_mid_far"]
             print(f"  C {row['bin']:>12s}: n={row['fixations']:4d} closed {row['closed'][0]:.2f} opened "
-                  f"{row['opened'][0]:.2f} net {row['net'][0]:+.2f} [{row['net'][1]:+.2f},{row['net'][2]:+.2f}]",
-                  file=sys.stderr)
+                  f"{row['opened'][0]:.2f} net {row['net'][0]:+.2f} [{row['net'][1]:+.2f},{row['net'][2]:+.2f}] "
+                  f"(near {nnm[0]:+.2f} mid {nnm[1]:+.2f} far {nnm[2]:+.2f}); mean gamma "
+                  f"{row['mean_dgamma'][0]:+.3f} [{row['mean_dgamma'][1]:+.3f},{row['mean_dgamma'][2]:+.3f}]", file=sys.stderr)
     primary, passed, total = choose_primary(res)
     print(f"primary set: {primary} ({passed}/{total} confident findings within or overlapping the all-eligible "
           f"intervals)", file=sys.stderr)
@@ -630,8 +683,9 @@ def self_test():
     c[0] = 5                                               # the fixation: column 0, 3 -> 5
     conf = np.ones(C, dtype=bool)
     # an additive landscape: nothing at the unchanged sites shifts, closes or opens
-    U, closed, opened, size, shift, d2 = fixation_stats(land(p), land(c), p, c, conf)
+    U, closed, opened, size, shift, d2, site = fixation_stats(land(p), land(c), p, c, conf)
     assert list(U) == list(range(1, C)) and closed == opened == 0 and np.allclose(shift, 0)
+    assert np.allclose(site["dsum"], 0)
     # a planted coupling between columns 0 and 1: only column 1 shifts, and the planted mutations open / close
     J = np.zeros(20)
     J[7], J[8] = 4.0, -4.0                                 # with 5 at column 0, 7 at column 1 gains, 8 loses
@@ -639,9 +693,11 @@ def self_test():
         p[1] = c[1] = 2
     h[1, 7] = h[1, p[1]] - 2.5                             # 7: not allowed before (-2.5), allowed after (+1.5)
     h[1, 8] = h[1, p[1]] + 0.5                             # 8: allowed before (+0.5), not after (-3.5)
-    U, closed, opened, size, shift, d2 = fixation_stats(land(p, J), land(c, J), p, c, conf)
+    U, closed, opened, size, shift, d2, site = fixation_stats(land(p, J), land(c, J), p, c, conf)
     assert closed == 1 and opened == 1, (closed, opened)
     assert shift[0] > 0 and np.allclose(shift[1:], 0)
+    # the planted coupling moves 7 up by 4 and 8 down by 4: column 1's signed sum is 0, and its counts are 1 and 1
+    assert abs(site["dsum"][0]) < 1e-9 and site["closed"][0] == 1 and site["opened"][0] == 1
     # ranking: the nearest site by distance comes first, ties broken by column; NaN distances dropped
     assert list(rank_order(np.array([3.0, 1.0, np.nan, 1.0]), np.array([4, 9, 2, 1]))) == [3, 1, 0]
     # the structure mapping round-trips through a tip containing the resolved sequence, and fails otherwise
@@ -652,6 +708,20 @@ def self_test():
         raise AssertionError("an absent sequence should fail")
     except ValueError:
         pass
+    # panel B on toy fixations whose flips and shift sit at column 30, far along the chain but nearest in 3D
+    D = np.abs(np.arange(40)[:, None] - np.arange(40)[None, :]) + 1.0
+    np.fill_diagonal(D, 0.0)
+    D[0, 30] = D[30, 0] = 1.0
+    panel_b.dist3 = D
+    sites = np.arange(1, 40)
+    at30 = (sites == 30).astype(float)
+    toy = [{"col": 0, "family": fam, "sites": sites, "shift": at30, "d2": 19 * at30, "flips": 2 * at30,
+            "dseq": sites.astype(float), "d3": D[sites, 0]} for fam in "ab"]
+    b = panel_b(toy, np.ones(40, dtype=bool), rng)
+    assert b["flips"]["curves"]["structure"][0][0] == 2 and b["flips"]["curves"]["sequence"][0][0] == 0
+    for view in (b["shift"], b["flips"]):
+        assert view["shares"]["structure"][0] == 1 and view["shares"]["sequence"][0] == 0
+        assert view["shares"]["contact"][0] == 1 and view["shares"]["local"][0] == 0
     # bootstrap of a pooled ratio
     m, lo, hi = boot_ratio(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 1.0]), ["a", "b", "c"], rng)
     assert abs(m - 2.0) < 1e-12 and lo <= m <= hi

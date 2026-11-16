@@ -14,7 +14,9 @@
     const id = params.get("dataset") ?? meta?.default ?? "actino";
     const data = await fetch(`./data/${id}.json`).then((r) => r.json());
     // ?panels=fixations (the one row group) and ?step=N preview a talk's build outside zoetrope
-    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? undefined });
+    // ?measure=gamma opens on the mean-γ view
+    const fig = render(slot, data, { mode: "slide", panels: params.get("panels") ?? undefined,
+        measure: params.get("measure") ?? undefined });
     fig.setStep(Number(params.get("step") ?? 0));
     new ResizeObserver(() => fig.resize()).observe(slot);
 </script>
