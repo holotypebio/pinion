@@ -66,6 +66,17 @@ arms:
     \ the train/test label, so the profile is built from TRAINING leaves only. Note that softmax(log1p(c)) == (1+c)/sum(1+c)\
     \ exactly, so through the pool softmax this arm IS an add-one-smoothed occupancy prior \u2014 a good ranker\
     \ but, on S9, a sub-uniform likelihood.\n"
+- id: context_free
+  label: Context-free mutation-selection model (one fitness profile per site)
+  model_type: context_free
+  beta: rubisco/source-data/context/context_gain.json
+  note: 'The classical mutation-selection model with no epistasis: one amino-acid fitness profile per alignment
+    column, gamma = beta_i(v) - beta_i(r), with the primary checkpoint''s DNA-only mutation head and the Kimura
+    fixation law. These are the committed profiles of the context-dependence analysis (the paper''s context-free
+    baseline); benchmark/scripts/score_context_free.py loads them and checks that analysis''s held-out
+    nucleotide-space numbers before scoring the amino-acid grid.
+
+    '
 primary:
   label: Ours (primary; rubisco)
   manifold_ref: b7d54500306e5b2eaab5a621fcfd30a1fa9316ed

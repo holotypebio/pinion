@@ -227,6 +227,74 @@
     "pseudo": 0
    },
    "minutes": 0.0
+  },
+  "context_free": {
+   "label": "Context-free mutation-selection model (one fitness profile per site)",
+   "model_type": "context_free",
+   "epoch_budget": 0,
+   "headline": true,
+   "ig_aa": {
+    "value": 2.0868,
+    "lo": 1.947,
+    "hi": 2.2082
+   },
+   "recall_aa": {
+    "value": 0.9008,
+    "lo": 0.8728,
+    "hi": 0.9245
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.6309,
+     "lo": -0.7117,
+     "hi": -0.5459
+    },
+    "recall_aa": {
+     "value": -0.0343,
+     "lo": -0.0483,
+     "hi": -0.0198
+    }
+   },
+   "epochs": {
+    "actino": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.00999,
+     "final_recall_aa": 0.898187
+    },
+    "bacillota": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.208717,
+     "final_recall_aa": 0.912195
+    },
+    "bacter": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.318516,
+     "final_recall_aa": 0.942177
+    },
+    "cyano": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 3.262401,
+     "final_recall_aa": 1.0
+    },
+    "pseudo": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.000751,
+     "final_recall_aa": 0.882812
+    }
+   },
+   "params_per_model": {
+    "actino": 4100,
+    "bacillota": 2640,
+    "bacter": 2580,
+    "cyano": 2780,
+    "pseudo": 3260
+   },
+   "minutes": 4.99
   }
  },
  "by_frame": {
@@ -244,6 +312,10 @@
    "pssm": {
     "ig_aa": -0.0974,
     "recall_aa": 0.5091
+   },
+   "context_free": {
+    "ig_aa": 2.01,
+    "recall_aa": 0.8982
    }
   },
   "bacillota": {
@@ -260,6 +332,10 @@
    "pssm": {
     "ig_aa": -0.9388,
     "recall_aa": 0.4829
+   },
+   "context_free": {
+    "ig_aa": 2.2087,
+    "recall_aa": 0.9122
    }
   },
   "bacter": {
@@ -276,6 +352,10 @@
    "pssm": {
     "ig_aa": 0.3614,
     "recall_aa": 0.6463
+   },
+   "context_free": {
+    "ig_aa": 2.3185,
+    "recall_aa": 0.9422
    }
   },
   "cyano": {
@@ -292,6 +372,10 @@
    "pssm": {
     "ig_aa": 1.7252,
     "recall_aa": 0.9167
+   },
+   "context_free": {
+    "ig_aa": 3.2624,
+    "recall_aa": 1.0
    }
   },
   "pseudo": {
@@ -308,6 +392,10 @@
    "pssm": {
     "ig_aa": -0.2953,
     "recall_aa": 0.5391
+   },
+   "context_free": {
+    "ig_aa": 2.0008,
+    "recall_aa": 0.8828
    }
   }
  },

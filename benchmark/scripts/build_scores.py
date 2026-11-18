@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Join independent checkpoint scores and antiGen runs on identical held-out AA-space rows.
+"""Join independent checkpoint scores and the arms' runs on identical held-out AA-space rows.
 
 Inputs are the pinned corpus, the examples index, primary scores produced by score_primary.py,
-and one raw antiGen rows.json per arm/frame. No ablation score file is read. The output is
-staged in benchmark/data/<analysis>/scores.json and can be promoted after review.
+and one raw rows.json per arm/frame (antiGen's, and the laptop's context-free baseline from
+score_context_free.py). No ablation score file is read. The output is staged in
+benchmark/data/<analysis>/scores.json and can be promoted after review. ``--add-arm`` instead adds
+one arm to committed scores, on their rows, without the primary's scores or antiGen's runs.
 """
 from __future__ import annotations
 
@@ -20,6 +22,8 @@ import yaml
 
 RECALL_Q = 0.1                       # "top-10% recall" = antiGen's hit@10 (build_ablation_table.py)
 ANCHOR_TOL = 1e-4                    # the manifest's anchors are the committed table's 4-decimal values
+ARM_COLUMNS = ("what the arm produced: the observed cell's probability over the 19L pool, and how many cells "
+               "score above it / tie with it")
 
 
 def _f(x, nd=6):
@@ -80,6 +84,112 @@ def validate_block(block: dict, expected_recs: set, index: dict, name: str) -> N
         if (not isinstance(above, int) or not isinstance(ties, int)
                 or above < 0 or ties < 1 or above + ties > grid):
             raise SystemExit(f"{name}: rec={rec} invalid rank counts")
+
+
+def load_arm(arm: dict, man: dict, runs: pathlib.Path, recs: list, by_rec: dict, grid: list,
+             index_sha: str) -> tuple[dict, dict]:
+    """One manifest arm's raw per-frame runs, validated and pooled onto the rows: {scores-arm id: block} and
+    {scores-arm id: per-frame epochs}. One scores-arm per epoch budget. A run that declares `report_epochs` saves
+    a per-row block for each budget, each holding the best epoch at or below it, so one training pass yields
+    antiGen's published 32 and any longer budget together. The manifest's own `epochs` is the headline budget
+    and keeps the bare arm id; the others get an `_e<budget>` suffix."""
+    frames = sorted(man["frames"])
+    arms, epochs = {}, {}
+    aid = arm["id"]
+    blobs, ep = {}, {}
+    for fr in frames:
+        path = runs / aid / fr / "rows.json"
+        if not path.exists():
+            raise SystemExit(f"missing {path} — run benchmark/scripts/run_benchmark.sh <analysis>")
+        blob = json.loads(path.read_text())
+        if arm["model_type"] == "context_free":
+            # fitted on the laptop from the primary's own pins: its mutation head, corpus and row index
+            if (blob.get("model_type") != "context_free"
+                    or blob.get("checkpoint_sha256") != man["primary"]["sha256"]
+                    or blob.get("corpus_sha256") != man["corpus"]["decompressed_sha256"]
+                    or blob.get("index_sha256") != index_sha):
+                raise SystemExit(f"{path}: context-free run's checkpoint, corpus or index differs from the manifest")
+            expected_epochs, expected_budgets = 0, {"0"}
+            if blob["arm"] != aid or blob["frame"] != fr or blob["width"] != man["frames"][fr]["width"]:
+                raise SystemExit(f"{path}: arm/frame/width differs from manifest")
+        else:
+            if blob["antigen_ref"] != man["antigen_ref"]:
+                raise SystemExit(f"{path}: antigen_ref {blob['antigen_ref'][:7]} != manifest "
+                                 f"{man['antigen_ref'][:7]}")
+            flags = arm.get("flags") or {}
+            if "index_sha256" in blob and blob["index_sha256"] != index_sha:
+                raise SystemExit(f"{path}: antiGen index hash differs from primary")
+            if "flags" in blob and blob["flags"] != flags:
+                raise SystemExit(f"{path}: antiGen training flags differ from manifest")
+            expected_epochs = 0 if arm.get("train") is False else int(flags["epochs"])
+            expected_budgets = {str(b) for b in flags.get("report_epochs", [])} | {str(expected_epochs)}
+            if (blob["arm"] != aid or blob.get("frame", blob.get("phylum")) != fr
+                    or blob["width"] != man["frames"][fr]["width"]
+                    or blob["seed"] != int(flags.get("seed", 42))):
+                raise SystemExit(f"{path}: arm/frame/width/seed differs from manifest")
+        if blob["epochs"] != expected_epochs or blob["final"]["epoch"] != expected_epochs:
+            raise SystemExit(f"{path}: epoch budget differs from manifest (possibly smoke output)")
+        # `budgets` was added with report_epochs; older runs carry only the headline `selected` block.
+        if "budgets" not in blob:
+            blob["budgets"] = {str(blob["epochs"]): blob["selected"]}
+        if set(blob["budgets"]) != expected_budgets:
+            raise SystemExit(f"{path}: report budgets differ from manifest")
+        frame_recs = {r for r in recs if by_rec[r]["frame"] == fr}
+        for budget, block in list(blob["budgets"].items()) + [(str(expected_epochs), blob["final"])]:
+            if not 0 <= block["epoch"] <= int(budget):
+                raise SystemExit(f"{path}: selected epoch exceeds budget")
+            validate_block(block, frame_recs, by_rec, str(path))
+        blobs[fr] = blob
+        fin = blob["final"]
+        ep[fr] = {"final": fin["epoch"], "epochs": blob["epochs"], "params": blob["params"],
+                  "minutes": blob["minutes"], "device": blob["device"], "torch": blob.get("torch"),
+                  "selected": {b: blk["epoch"] for b, blk in blob["budgets"].items()},
+                  "final_ig_aa": _f(float(np.mean(ig_aa(fin["p_obs"], fin["grid"])))),
+                  "final_recall_aa": _f(float(np.mean(
+                      rq_aa(fin["n_above"], fin["n_eq"], fin["grid"]) <= RECALL_Q)))}
+    budget_sets = {tuple(sorted(b["budgets"], key=int)) for b in blobs.values()}
+    if len(budget_sets) != 1:
+        raise SystemExit(f"arm {aid}: frames disagree on epoch budgets {budget_sets}")
+    budgets = list(budget_sets.pop())
+    headline = str(blobs[frames[0]]["epochs"])
+    if headline not in budgets:
+        raise SystemExit(f"arm {aid}: headline budget {headline} not among {budgets}")
+
+    for b in budgets:
+        sid = aid if b == headline else f"{aid}_e{b}"
+        label = arm["label"] if b == headline else f"antiGen transformer ({b}-epoch budget)"
+        pool: dict[int, dict] = {}
+        for fr in frames:
+            blk = blobs[fr]["budgets"][b]
+            for i, rec in enumerate(blk["rec"]):
+                if rec in pool:
+                    raise SystemExit(f"arm {sid}: rec={rec} scored by more than one frame")
+                pool[rec] = {"p_obs": blk["p_obs"][i], "n_above": blk["n_above"][i],
+                             "n_eq": blk["n_eq"][i], "grid": blk["grid"][i]}
+        missing = [r for r in recs if r not in pool]
+        if missing:
+            raise SystemExit(f"arm {sid}: {len(missing)} rows unscored, e.g. {missing[:3]}")
+        if len(pool) != len(recs):
+            raise SystemExit(f"arm {sid}: scored {len(pool)} rows != {len(recs)}")
+        for rec, g in zip(recs, grid):
+            if pool[rec]["grid"] != g:
+                raise SystemExit(f"arm {sid} rec={rec}: pool {pool[rec]['grid']} != {g}")
+        p_obs = [pool[r]["p_obs"] for r in recs]
+        n_above = [pool[r]["n_above"] for r in recs]
+        n_eq = [pool[r]["n_eq"] for r in recs]
+        ig = ig_aa(p_obs, grid)
+        rq = rq_aa(n_above, n_eq, grid)
+        arms[sid] = {"label": label, "model_type": arm["model_type"], "budget": int(b),
+                     "headline": b == headline,
+                     "p_obs": [float(f"{v:.9g}") for v in p_obs],
+                     "n_above": [int(v) for v in n_above], "n_eq": [int(v) for v in n_eq],
+                     "ig_aa": [_f(v) for v in ig], "rq_aa": [_f(v) for v in rq]}
+        epochs[sid] = {fr: dict(ep[fr], selected=ep[fr]["selected"][b]) for fr in frames}
+        print(f"  {sid:14s} ig_aa {ig.mean():7.4f}  recall_aa "
+              f"{float((rq <= RECALL_Q).mean()):.4f}  "
+              f"({', '.join(f'{fr}:e' + str(ep[fr]['selected'][b]) for fr in frames)})", flush=True)
+
+    return arms, epochs
 
 
 def run(args) -> None:
@@ -156,96 +266,12 @@ def run(args) -> None:
           f"({min(grid):,}–{max(grid):,} cells)", flush=True)
 
     # --- the arms ---
-    # One scores-arm per (manifest arm, epoch budget). A run that declares `report_epochs` saves a per-row
-    # block for each budget, each holding the best epoch at or below it, so one training pass yields
-    # antiGen's published 32 and any longer budget together. The manifest's own `epochs` is the headline
-    # budget and keeps the bare arm id; the others get an `_e<budget>` suffix.
-    runs = pathlib.Path(args.runs)
-    frames = sorted(man["frames"])
     arms, epochs = {}, {}
     for arm in man["arms"]:
-        aid = arm["id"]
-        blobs, ep = {}, {}
-        for fr in frames:
-            path = runs / aid / fr / "rows.json"
-            if not path.exists():
-                raise SystemExit(f"missing {path} — run benchmark/scripts/run_benchmark.sh <analysis>")
-            blob = json.loads(path.read_text())
-            if blob["antigen_ref"] != man["antigen_ref"]:
-                raise SystemExit(f"{path}: antigen_ref {blob['antigen_ref'][:7]} != manifest "
-                                 f"{man['antigen_ref'][:7]}")
-            flags = arm.get("flags") or {}
-            if "index_sha256" in blob and blob["index_sha256"] != source["index_sha256"]:
-                raise SystemExit(f"{path}: antiGen index hash differs from primary")
-            if "flags" in blob and blob["flags"] != flags:
-                raise SystemExit(f"{path}: antiGen training flags differ from manifest")
-            expected_epochs = 0 if arm.get("train") is False else int(flags["epochs"])
-            expected_budgets = {str(b) for b in flags.get("report_epochs", [])} | {str(expected_epochs)}
-            if (blob["arm"] != aid or blob.get("frame", blob.get("phylum")) != fr
-                    or blob["width"] != man["frames"][fr]["width"]
-                    or blob["seed"] != int(flags.get("seed", 42))):
-                raise SystemExit(f"{path}: arm/frame/width/seed differs from manifest")
-            if blob["epochs"] != expected_epochs or blob["final"]["epoch"] != expected_epochs:
-                raise SystemExit(f"{path}: epoch budget differs from manifest (possibly smoke output)")
-            # `budgets` was added with report_epochs; older runs carry only the headline `selected` block.
-            if "budgets" not in blob:
-                blob["budgets"] = {str(blob["epochs"]): blob["selected"]}
-            if set(blob["budgets"]) != expected_budgets:
-                raise SystemExit(f"{path}: report budgets differ from manifest")
-            frame_recs = {r for r in recs if by_rec[r]["frame"] == fr}
-            for budget, block in list(blob["budgets"].items()) + [(str(expected_epochs), blob["final"])]:
-                if not 0 <= block["epoch"] <= int(budget):
-                    raise SystemExit(f"{path}: selected epoch exceeds budget")
-                validate_block(block, frame_recs, by_rec, str(path))
-            blobs[fr] = blob
-            fin = blob["final"]
-            ep[fr] = {"final": fin["epoch"], "epochs": blob["epochs"], "params": blob["params"],
-                      "minutes": blob["minutes"], "device": blob["device"], "torch": blob.get("torch"),
-                      "selected": {b: blk["epoch"] for b, blk in blob["budgets"].items()},
-                      "final_ig_aa": _f(float(np.mean(ig_aa(fin["p_obs"], fin["grid"])))),
-                      "final_recall_aa": _f(float(np.mean(
-                          rq_aa(fin["n_above"], fin["n_eq"], fin["grid"]) <= RECALL_Q)))}
-        budget_sets = {tuple(sorted(b["budgets"], key=int)) for b in blobs.values()}
-        if len(budget_sets) != 1:
-            raise SystemExit(f"arm {aid}: frames disagree on epoch budgets {budget_sets}")
-        budgets = list(budget_sets.pop())
-        headline = str(blobs[frames[0]]["epochs"])
-        if headline not in budgets:
-            raise SystemExit(f"arm {aid}: headline budget {headline} not among {budgets}")
-
-        for b in budgets:
-            sid = aid if b == headline else f"{aid}_e{b}"
-            label = arm["label"] if b == headline else f"antiGen transformer ({b}-epoch budget)"
-            pool: dict[int, dict] = {}
-            for fr in frames:
-                blk = blobs[fr]["budgets"][b]
-                for i, rec in enumerate(blk["rec"]):
-                    if rec in pool:
-                        raise SystemExit(f"arm {sid}: rec={rec} scored by more than one frame")
-                    pool[rec] = {"p_obs": blk["p_obs"][i], "n_above": blk["n_above"][i],
-                                 "n_eq": blk["n_eq"][i], "grid": blk["grid"][i]}
-            missing = [r for r in recs if r not in pool]
-            if missing:
-                raise SystemExit(f"arm {sid}: {len(missing)} rows unscored, e.g. {missing[:3]}")
-            if len(pool) != len(recs):
-                raise SystemExit(f"arm {sid}: scored {len(pool)} rows != {len(recs)}")
-            for rec, g in zip(recs, grid):
-                if pool[rec]["grid"] != g:
-                    raise SystemExit(f"arm {sid} rec={rec}: pool {pool[rec]['grid']} != {g}")
-            p_obs = [pool[r]["p_obs"] for r in recs]
-            n_above = [pool[r]["n_above"] for r in recs]
-            n_eq = [pool[r]["n_eq"] for r in recs]
-            ig = ig_aa(p_obs, grid)
-            rq = rq_aa(n_above, n_eq, grid)
-            arms[sid] = {"label": label, "model_type": arm["model_type"], "budget": int(b),
-                         "headline": b == headline,
-                         "p_obs": [float(f"{v:.9g}") for v in p_obs],
-                         "n_above": [int(v) for v in n_above], "n_eq": [int(v) for v in n_eq],
-                         "ig_aa": [_f(v) for v in ig], "rq_aa": [_f(v) for v in rq]}
-            epochs[sid] = {fr: dict(ep[fr], selected=ep[fr]["selected"][b]) for fr in frames}
-            print(f"  {sid:14s} ig_aa {ig.mean():7.4f}  recall_aa "
-                  f"{float((rq <= RECALL_Q).mean()):.4f}  "
-                  f"({', '.join(f'{fr}:e' + str(ep[fr]['selected'][b]) for fr in frames)})", flush=True)
+        a, e = load_arm(arm, man, pathlib.Path(args.runs), recs, by_rec, grid, source["index_sha256"])
+        arms.update(a)
+        epochs.update(e)
+    frames = sorted(man["frames"])
 
     # --- reindex the clades the nonsyn pool actually has, so the bootstrap draws only those ---
     uniq = sorted(set(clade_ids))
@@ -268,8 +294,7 @@ def run(args) -> None:
                 "clade": "index into `clades` — the held-out clade the record's branch falls in",
                 "frame": "which frame's antiGen model scored the row (one model per alignment)",
                 "grid": "19L, the amino-acid candidate pool size of the row's parent protein",
-                "arms.*.p_obs/n_above/n_eq": "what antiGen produced: the observed cell's probability over "
-                                             "the 19L pool, and how many cells score above it / tie with it",
+                "arms.*.p_obs/n_above/n_eq": ARM_COLUMNS,
                 "arms.*.ig_aa": "log(p_obs * 19L), nats above uniform on the grid (derived)",
                 "arms.*.rq_aa": "(n_above + (n_eq+1)/2) / 19L, the midrank quantile (derived)",
                 "primary.ig_aa/rq_aa": "our primary model independently evaluated from its pinned checkpoint",
@@ -295,17 +320,64 @@ def run(args) -> None:
           f"+ primary and the genetic-code column", flush=True)
 
 
+def add_arm(args) -> None:
+    """Join one more manifest arm onto committed scores, on their rows, leaving every other column untouched.
+
+    For an arm scored after the full join (the laptop's context-free baseline): it needs that arm's raw runs and
+    the examples index the committed scores were joined on, not the primary's scores or antiGen's runs."""
+    man = yaml.safe_load(pathlib.Path(args.manifest).read_text())
+    scores = json.loads(pathlib.Path(args.scores).read_text())
+    index_bytes = pathlib.Path(args.index).read_bytes()
+    index = json.loads(index_bytes)
+    meta, source = scores["_meta"], scores["_meta"]["primary_source"]
+    index_sha = hashlib.sha256(index_bytes).hexdigest()
+    if index_sha != source["index_sha256"]:
+        raise SystemExit("examples index differs from the one the committed scores were joined on")
+    if (meta["corpus"]["decompressed_sha256"] != man["corpus"]["decompressed_sha256"]
+            or source["checkpoint_sha256"] != man["primary"]["sha256"]):
+        raise SystemExit("committed scores' corpus or primary checkpoint differs from the manifest")
+    recs, grid = scores["rec"], scores["grid"]
+    by_rec = {r["rec"]: r for r in index["rows"]}
+    if (sorted(by_rec) != sorted(recs) or [by_rec[r]["grid"] for r in recs] != grid
+            or [by_rec[r]["frame"] for r in recs] != scores["frame"]
+            or [by_rec[r]["clade"] for r in recs] != [scores["clades"][c] for c in scores["clade"]]):
+        raise SystemExit("examples index rows differ from the committed scores' rows, pools, frames or clades")
+    arm = next((a for a in man["arms"] if a["id"] == args.add_arm), None)
+    if arm is None:
+        raise SystemExit(f"no arm {args.add_arm!r} in {args.manifest}")
+    new_arms, new_epochs = load_arm(arm, man, pathlib.Path(args.runs), recs, by_rec, grid, index_sha)
+    scores["arms"].update(new_arms)
+    meta["epochs"].update(new_epochs)
+    meta["columns"]["arms.*.p_obs/n_above/n_eq"] = ARM_COLUMNS
+    dest = pathlib.Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("w") as fh:
+        json.dump(scores, fh, indent=1, allow_nan=False, sort_keys=False)
+        fh.write("\n")
+    print(f"wrote {dest}: added {', '.join(new_arms)} on {len(recs):,} rows", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", required=True, help="benchmark/source-data/<analysis>/benchmark.yaml")
     ap.add_argument("--runs", required=True, help="benchmark/data/<analysis>/runs (<arm>/<frame>/rows.json)")
     ap.add_argument("--index", required=True,
                     help="benchmark/data/<analysis>/examples/rows.json from build_examples")
-    ap.add_argument("--primary", required=True, help="independent checkpoint scores from score_primary.py")
-    ap.add_argument("--corpus", required=True, help="the pinned pooled corpus, .jsonl.zst")
+    ap.add_argument("--primary", help="independent checkpoint scores from score_primary.py (full join)")
+    ap.add_argument("--corpus", help="the pinned pooled corpus, .jsonl.zst (full join)")
+    ap.add_argument("--add-arm", help="instead of the full join, add this manifest arm to --scores")
+    ap.add_argument("--scores", help="committed scores.json that --add-arm extends")
     ap.add_argument("--out", required=True,
                     help="benchmark/data/<analysis>/scores.json (promote by hand)")
-    run(ap.parse_args())
+    args = ap.parse_args()
+    if args.add_arm:
+        if not args.scores:
+            ap.error("--add-arm needs --scores")
+        add_arm(args)
+    else:
+        if not (args.primary and args.corpus):
+            ap.error("the full join needs --primary and --corpus")
+        run(args)
 
 
 if __name__ == "__main__":

@@ -157,7 +157,8 @@ rule benchmark_train_antigen:
         gpu=1,
     wildcard_constraints:
         analysis="s9|rubisco",
-        arm="|".join(sorted({arm["id"] for manifest in BENCHMARK_MANIFESTS.values() for arm in manifest["arms"]})),
+        arm="|".join(sorted({arm["id"] for manifest in BENCHMARK_MANIFESTS.values() for arm in manifest["arms"]
+                             if arm["model_type"] != "context_free"})),
         frame="|".join(sorted({frame for manifest in BENCHMARK_MANIFESTS.values() for frame in manifest["frames"]})),
     log:
         "logs/benchmark/{analysis}/{arm}_{frame}.txt",
@@ -175,6 +176,44 @@ rule benchmark_train_antigen:
             {params.python:q} -u {input.script:q} --manifest {input.manifest:q} \
             --arm {wildcards.arm:q} --frame {wildcards.frame:q} \
             --examples-dir {input.examples:q} --device {params.device:q} \
+            --out-dir "$stage" 2>&1 | tee {log:q}
+        mv "$stage/curve.jsonl" {output.curve:q}
+        mv "$stage/rows.json" {output.rows:q}
+        """
+
+
+rule benchmark_context_free:
+    """The context-free mutation-selection baseline on one frame: committed per-site profiles, or profiles fit here
+    the same way (laptop; the primary checkpoint's DNA-only mutation head runs on MPS, CUDA or CPU)."""
+    input:
+        script="benchmark/scripts/score_context_free.py",
+        model="rubisco/scripts/context_gain.py",
+        candidates="scripts/vendor/candidates.py",
+        manifest=lambda wildcards: benchmark_manifest(wildcards.analysis),
+        examples="benchmark/data/{analysis}/examples",
+        beta=lambda wildcards: [arm["beta"] for arm in BENCHMARK_MANIFESTS[wildcards.analysis]["arms"]
+                                if arm["model_type"] == "context_free" and "beta" in arm],
+    output:
+        rows="benchmark/data/{analysis}/runs/context_free/{frame}/rows.json",
+        curve="benchmark/data/{analysis}/runs/context_free/{frame}/curve.jsonl",
+    params:
+        python=BENCHMARK_PYTHON,
+        corpus=lambda wildcards: benchmark_artifact(wildcards.analysis, "corpus"),
+        checkpoint=lambda wildcards: benchmark_artifact(wildcards.analysis, "checkpoint"),
+        out_dir=lambda wildcards: f"{BENCHMARK_WORK}/{wildcards.analysis}/runs/context_free/{wildcards.frame}",
+    wildcard_constraints:
+        analysis="s9|rubisco",
+        frame="|".join(sorted({frame for manifest in BENCHMARK_MANIFESTS.values() for frame in manifest["frames"]})),
+    log:
+        "logs/benchmark/{analysis}/context_free_{frame}.txt",
+    shell:
+        r"""
+        set -euo pipefail
+        mkdir -p {params.out_dir:q} "$(dirname {log:q})"
+        stage=$(mktemp -d {params.out_dir:q}/.stage.XXXXXX)
+        trap 'rm -rf "$stage"' EXIT
+        {params.python:q} -u {input.script:q} run --manifest {input.manifest:q} --frame {wildcards.frame:q} \
+            --index {input.examples:q}/rows.json --corpus {params.corpus:q} --checkpoint {params.checkpoint:q} \
             --out-dir "$stage" 2>&1 | tee {log:q}
         mv "$stage/curve.jsonl" {output.curve:q}
         mv "$stage/rows.json" {output.rows:q}

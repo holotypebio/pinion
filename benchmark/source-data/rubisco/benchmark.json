@@ -211,6 +211,46 @@
     "rbcL": 0
    },
    "minutes": 0.02
+  },
+  "context_free": {
+   "label": "Context-free mutation-selection model (one fitness profile per site)",
+   "model_type": "context_free",
+   "epoch_budget": 0,
+   "headline": true,
+   "ig_aa": {
+    "value": 2.9075,
+    "lo": 2.7752,
+    "hi": 3.0284
+   },
+   "recall_aa": {
+    "value": 0.919,
+    "lo": 0.9009,
+    "hi": 0.9358
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.6829,
+     "lo": -0.7468,
+     "hi": -0.6196
+    },
+    "recall_aa": {
+     "value": -0.0039,
+     "lo": -0.0107,
+     "hi": 0.0024
+    }
+   },
+   "epochs": {
+    "rbcL": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.907457,
+     "final_recall_aa": 0.919047
+    }
+   },
+   "params_per_model": {
+    "rbcL": 9840
+   },
+   "minutes": 0.38
   }
  },
  "by_frame": {
@@ -232,6 +272,10 @@
    "pssm": {
     "ig_aa": 1.0613,
     "recall_aa": 0.8392
+   },
+   "context_free": {
+    "ig_aa": 2.9075,
+    "recall_aa": 0.919
    }
   }
  },

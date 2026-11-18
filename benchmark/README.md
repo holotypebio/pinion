@@ -1,7 +1,7 @@
-# Benchmark: antiGen and the primary substitution models
+# Benchmark: antiGen, a context-free baseline and the primary substitution models
 
-Compare [antiGen](https://github.com/evo-design/antiGen) with the primary S9 and rbcL models on the same
-held-out amino-acid substitutions. This analysis owns the benchmark workflow, scripts, manifests and
+Compare [antiGen](https://github.com/evo-design/antiGen) and a context-free mutation–selection baseline with the
+primary S9 and rbcL models on the same held-out amino-acid substitutions. This analysis owns the benchmark workflow, scripts, manifests and
 results for both proteins. It uses the pinned corpora, trees and primary checkpoints maintained by
 [`s9/`](../s9/README.md) and [`rubisco/`](../rubisco/README.md).
 
@@ -13,8 +13,9 @@ scripts/
   build_examples.py          # pinned corpus + trees -> aligned antiGen examples and held-out row index
   score_primary.py           # pinned primary checkpoint -> independent amino-acid-space scores
   train_antigen.py            # antiGen's models and loss, with per-epoch evaluation and checkpoint selection
+  score_context_free.py       # the context-free baseline: per-site profiles -> the same rows (laptop)
   run_benchmark.sh            # primary scoring + antiGen + joined scores on a GPU host
-  build_scores.py             # validate and join every model on identical held-out rows
+  build_scores.py             # validate and join every model on identical held-out rows (or add one arm)
   build_table.py              # committed scores -> means, paired differences and clade bootstrap intervals
 source-data/{s9,rubisco}/     # VERSIONED
   benchmark.yaml             # inputs, pins, models, training budgets, anchors and bootstrap settings
@@ -80,6 +81,28 @@ expects dates and a temporal split. The generated examples are read by upstream'
 | S9 | actino 205, bacillota 132, bacter 129, cyano 139, pseudo 163 columns | 2,329 | 435 |
 | rbcL | one 492-column alignment | 4,657 | 257 |
 
+The `context_free` arm is the classical mutation–selection model with no epistasis, the non-transformer
+baseline the other two arms lack.
+- **The model.** Each alignment column i has one amino-acid fitness profile β_i(v), shared across the tree, so a
+  change r → v there has γ = β_i(v) − β_i(r) in any background. A parent's single-nucleotide candidates are
+  weighted μ(m)·φ(γ(m)), with μ the primary checkpoint's mutation head and φ Kimura's fixation law, exactly as in
+  the primary. Its probabilities are projected onto the 19·L grid the way the primary's are.
+- **The mutation supply is the primary's.** μ comes from the primary's DNA-only mutation head (a small transformer
+  over the nucleotide sequence, with no protein language model). Only selection is context-free, so the arm
+  measures what context-dependent selection adds.
+- **rbcL** uses the committed profiles of the context-dependence analysis
+  (`rubisco/source-data/context/context_gain.json`), the paper's context-free baseline. The scorer first
+  reproduces that analysis's held-out nucleotide-space numbers (1.7172 nats, 78.8% of fixations in the top 10%).
+- **S9** is fit here per frame, with the same code (`rubisco/scripts/context_gain.py`):
+  - the L2 penalty is chosen from 10⁻⁴ to 1 by validation likelihood on whole held-out GTDB families, about 15%
+    of the training substitutions (a node's family is the majority family of its descendant tips, from the
+    pinned GTDB r226 taxonomy);
+  - the profiles are then refit on all training substitutions;
+  - λ = 0.01 in all five frames, as in rbcL;
+  - the fit runs on one CPU thread, since multithreaded float32 sums vary from run to run.
+- Like antiGen it is one model per frame. It has 20 parameters per column and runs on a laptop in about
+  5 minutes for S9 and under a minute for rbcL.
+
 S9 requires five antiGen models because its phylum alignments have different coordinate frames; the
 primary is one model trained across all five phyla. rbcL uses one model on each side. The tables retain
 per-frame summaries so S9's uneven sample sizes remain visible: cyano contributes only 12 held-out rows.
@@ -105,6 +128,7 @@ primary use the same rows and bootstrap draws, so they are paired.
 | genetic code alone | 1.2095 | — |
 | antiGen PSSM | −0.2543 [−0.540, −0.002] | 0.5354 [0.505, 0.566] |
 | antiGen, published architecture, **64-epoch budget** | 2.2145 [2.044, 2.376] | 0.8656 [0.829, 0.896] |
+| context-free mutation–selection | 2.0868 [1.947, 2.208] | 0.9008 [0.873, 0.925] |
 | primary | 2.7177 [2.549, 2.877] | 0.9352 [0.908, 0.957] |
 
 The paired antiGen-minus-primary difference is −0.5032 nats [−0.566, −0.438] and −6.96 recall percentage
@@ -112,6 +136,17 @@ points [−8.68, −5.26]. The selected antiGen epochs range from 59 to 63. Thus
 the published 32-epoch budget**. Restricting the committed curves to 32 epochs gives 2.1267 nats and
 0.8489 recall; the original S9 run did not retain per-fixation scores at that budget, so it has no paired
 interval in this seam.
+
+The context-free arm trails the primary by −0.6309 nats [−0.712, −0.546] and −3.43 recall points
+[−4.83, −1.98]. By frame, it scores:
+
+| frame | rows | AA-space IG (nats) | hit@10 |
+|---|--:|--:|--:|
+| actino | 717 | 2.0100 | 0.8982 |
+| bacillota | 410 | 2.2087 | 0.9122 |
+| bacter | 294 | 2.3185 | 0.9422 |
+| cyano | 12 | 3.2624 | 1.0000 |
+| pseudo | 896 | 2.0008 | 0.8828 |
 
 ### rbcL
 
@@ -122,6 +157,7 @@ interval in this seam.
 | antiGen PSSM | 1.0613 [0.704, 1.381] | 0.8392 [0.809, 0.866] |
 | antiGen, published 32-epoch budget | 3.2771 [3.072, 3.461] | 0.9090 [0.883, 0.930] |
 | antiGen, 64-epoch budget | 3.3783 [3.174, 3.563] | 0.9117 [0.888, 0.932] |
+| context-free mutation–selection | 2.9075 [2.775, 3.028] | 0.9190 [0.901, 0.936] |
 | primary | 3.5903 [3.406, 3.758] | 0.9229 [0.906, 0.938] |
 
 rbcL retains per-fixation outputs at both budgets (`report_epochs: [32, 64]`). The paired difference at
@@ -129,6 +165,19 @@ rbcL retains per-fixation outputs at both budgets (`report_epochs: [32, 64]`). T
 it is −0.3132 nats [−0.363, −0.267] and −1.40 points [−2.54, −0.53]. The selected epoch is the budget
 boundary, 64, and information gain increased by 0.101 nats from epochs 32 to 64. A longer run could narrow
 the gap; this experiment does not establish convergence.
+
+The context-free arm trails the primary by −0.6829 nats [−0.747, −0.620], the context-dependence analysis's
+gain from context (0.68 nats in nucleotide space) carried onto the amino-acid grid. Its recall gap, −0.39 points
+[−1.07, +0.24], is within noise.
+
+### What the context-free arm shows
+
+- **Recall.** On top-10% recall, one fitness profile per site comes close to the primary and beats antiGen on both
+  proteins: 90.1% against 93.5% and 86.6% on S9, and 91.9% against 92.3% and 91.2% on rbcL.
+- **Information gain.** It trails the primary by 0.63 nats on S9 and 0.68 on rbcL, and antiGen by 0.13 and 0.47.
+- **Reading.** Most realized substitutions land in the top 10% of a model that knows only which residues each site
+  tolerates. What context buys is concentrating probability on the substitution that actually occurs, which recall
+  can't see and information gain can.
 
 The intervals measure sampling over the held-out clades for these fitted models. There are no repeated
 training seeds, and checkpoint selection used the same held-out split that is reported here. The
@@ -212,6 +261,33 @@ snakemake --snakefile benchmark/benchmark.smk benchmark_primary --cores 1 --reso
 
 ```
 
+### The context-free arm (laptop)
+
+The context-free arm needs no GPU. It reads the corpora, trees and primary checkpoints at their manifest paths
+(the checkpoint only for its mutation head), and for S9 the GTDB r226 taxonomy at
+`s9/data/gtdb/bac120_taxonomy_r226.tsv.gz`, which is checked against the manifest's sha256. Each frame's run
+writes the same raw `rows.json` as antiGen's runs, so a full join (`benchmark_full`) includes it. To add it to the
+committed scores without antiGen's runs or the primary's scores, use the join's `--add-arm` mode. It requires the
+examples index to be byte-identical to the one the committed scores were joined on.
+
+```bash
+snakemake --snakefile benchmark/benchmark.smk --cores 1 \
+  benchmark/data/s9/runs/context_free/{actino,bacillota,bacter,cyano,pseudo}/rows.json \
+  benchmark/data/rubisco/runs/context_free/rbcL/rows.json
+for protein in s9 rubisco; do
+  python benchmark/scripts/build_scores.py --manifest benchmark/source-data/$protein/benchmark.yaml \
+    --runs benchmark/data/$protein/runs --index benchmark/data/$protein/examples/rows.json \
+    --add-arm context_free --scores benchmark/source-data/$protein/scores.json \
+    --out benchmark/data/$protein/scores.json
+  cp benchmark/data/$protein/scores.json benchmark/source-data/$protein/scores.json
+done
+snakemake --snakefile benchmark/benchmark.smk --cores 1 benchmark_tables
+```
+
+`python benchmark/scripts/score_context_free.py self-test` checks the amino-acid projection against a brute-force
+sum over a toy parent's candidates, the rank counts against manifold's midrank, the exclusion of residues without
+a column, and the family majority over a toy tree.
+
 ### Promote the results
 
 Copy `benchmark/data/` back from the GPU host if it ran in a separate checkout. Inspect the fresh
@@ -231,7 +307,8 @@ snakemake --cores 1 benchmark
 ```
 
 Commit the promoted scores, curves, rebuilt tables and any deliberate manifest changes together. The
-antiGen weights are not part of the published seam; its per-fixation outputs and training curves are.
+antiGen weights are not part of the published seam; its per-fixation outputs and training curves are. The
+context-free arm's one-line curves are not promoted, since it has no training curve.
 
 ## Validation of this reorganization
 
@@ -241,6 +318,12 @@ config hashes in the manifests, using manifold `b7d54500306e5b2eaab5a621fcfd30a1
 intervals above. Their provenance is recorded in `scores.json` and `benchmark.json` under
 `_meta.primary_source`. The existing antiGen predictions and curves were retained, so the comparison
 isolates this reorganization and independent primary scoring from antiGen retraining.
+
+On 2026-11-18 the context-free arm was added on the laptop (see
+[the lab note](../notes/2026-11-18-context-free-benchmark.md)). The examples index rebuilt there is byte-identical
+to the one the committed scores were joined on. `build_scores.py --add-arm` added the arm and changed no other
+column, and the existing arms' table entries are unchanged. The full dry run now has 27 jobs: the six
+context-free runs join the original 21.
 
 The standalone Snakemake table build and the complete 21-job dry run passed on conatus. A two-epoch
 antiGen smoke run exercised the relocated trainer and source checks. The regression tests cover row
