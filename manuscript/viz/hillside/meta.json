@@ -1,0 +1,9 @@
+{
+  "datasets": [
+    {
+      "id": "actino",
+      "label": "Ribosomal protein S9: the hillside (Actinomycetota)"
+    }
+  ],
+  "default": "actino"
+}

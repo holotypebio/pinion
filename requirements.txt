@@ -26,3 +26,6 @@ safetensors
 fonttools
 brotli
 scipy
+# For the S9 hillside's README plot (s9/scripts/hillside.py plot): matplotlib draws the drift-selection PNG. The
+# hillside run itself needs numpy, scipy and biopython (Bio.PDB reads the 8FR8 structure).
+matplotlib

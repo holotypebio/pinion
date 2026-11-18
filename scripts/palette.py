@@ -30,9 +30,15 @@ CATEGORICAL_8 = [BLUE, BLUE_GRAY, GREEN, OLIVE, YELLOW, BROWN, RED, PURPLE]
 # Categorical n=10 (the palette's default count): n=8 plus a second blue-grey and a second brown.
 CATEGORICAL_10 = [BLUE, "#7298b5", "#99c7c9", GREEN, OLIVE, YELLOW, "#b99345", "#986544", RED, PURPLE]
 
+# Possibilities opened and closed: two hues from the palette path that carry no other role or categorical meaning
+# (teal at h 180 and mauve at h 353; categorical(seed, 1024) entries 224 and 960). Used for the mutations a fixation
+# opens and closes in the S9 hillside figure.
+OPENED = "#83c2b5"
+CLOSED = "#975a74"
+
 # Darker companions for thin strokes and small marks, for the fills below 3:1 contrast on paper.
 STROKE = {BLUE_GRAY: "#6d919f", GREEN: "#3f9c75", OLIVE: "#8f9152", YELLOW: "#af8b00",
-          "#7298b5": "#6c92ae", "#99c7c9": "#689497", "#b99345": "#ad8638"}
+          "#7298b5": "#6c92ae", "#99c7c9": "#689497", "#b99345": "#ad8638", OPENED: "#5e9c90"}
 
 
 def stroke_of(c):
@@ -63,6 +69,8 @@ ROLE = {
     "ligand": PURPLE,         # lattice ligand
     "allSubs": BROWN,         # all substitutions, synonymous included
     "highlight": RED,         # known / called-out (the realized substitution in schematics; the C4 pathway, its origins)
+    "opened": OPENED,         # possibilities a fixation opens (mutations newly allowed)
+    "closed": CLOSED,         # possibilities a fixation closes (mutations no longer allowed)
 }
 
 # Clades sample the n=10 categorical set in tree order, root -> crown, skipping its blue and red, so no clade shares
@@ -107,6 +115,8 @@ def _parse_js(text):
             return out["GRAY"][tok[5:]]
         return out[tok]
 
+    # comments first: a ';' inside a comment would otherwise end the constant early (ROLE's comments have one)
+    text = re.sub(r"//[^\n]*", "", text)
     for name, body in re.findall(r"export const (\w+) = ([^;]+);", text, flags=re.S):
         body = body.strip()
         if body.startswith('"'):

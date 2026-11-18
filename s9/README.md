@@ -14,12 +14,16 @@ configs/
 scripts/
   run_sweep.sh            # sequential, resumable GPU dispatcher for the recipe sweep (reads sweep.yaml)
   pull_sweep_curves.sh    # stage all six complete card curves from the host under data/ (laptop)
+  hillside.py             # the hillside: altitude below the peak, fixations, coupling (run); README plot; self-test
 source-data/              # VERSIONED
-  corpus.pin.yaml         # 5 per-phylum sources (corpus + tree + analysis), the narrow MLM sha, broad rehearsal
+  corpus.pin.yaml         # 5 per-phylum sources (corpus + tree + analysis), the narrow MLM sha, broad rehearsal,
+                          #   the GTDB r226 taxonomy and the 8FR8 ribosome structure
   model.pin.yaml          # trained weights on S3, keyed by protein: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
   sweep/                  # committed recipe-sweep seam: sweep.yaml + curves/<arm>.jsonl
   ablation/               # ablation.yaml + scores.json + curves/; ablation.json is built from scores.json
+  hillside/               # committed hillside seam: hillside.json
+figures/                  # README plots built from the seams: hillside-drift-selection.png
 data/                     # GITIGNORED: the model stage's corpora, trees, runs, weights, bundle; staged curves
 ```
 
@@ -77,7 +81,8 @@ Specific to S9:
 - **Narrow MLM:** 42,028 unique amino-acid sequences from all train nodes of the five trees, checked against
   `mlm_narrow` in the corpus pin (the same sha as `sweep.yaml`).
 - **Scored tree:** `actino` only (`scored: [actino]`), as in the committed `branch_fitness.json`. `s9_gpu` also
-  writes the per-node dump `s9/data/bundle/logp.actino.npz`, which no S9 analysis reads yet.
+  writes the per-node dump `s9/data/bundle/logp.actino.npz`, which the [hillside](#hillside-actino)
+  reads.
 - **Memory:** the recipe peaks at ~31 GB at batch 16 on one 80 GB GPU. The broad atlas rehearsal is needed
   only for the sweep (step 6).
 
@@ -229,7 +234,8 @@ git status --short s9/source-data manuscript/viz/fitness-effects manuscript/viz/
 ```
 
 `snakemake s9` builds `manuscript/viz/fitness-effects/data/s9.json`, `manuscript/viz/card-curve/data/s9-sweep.json` (with its metadata),
-and `s9/source-data/ablation/ablation.json` from the committed seams. `s9_auspice_fitness` builds
+`s9/source-data/ablation/ablation.json`, `manuscript/viz/hillside/data/actino.json` and the hillside's README plot
+from the committed seams. `s9_auspice_fitness` builds
 `s9/data/auspice/actino.fitness.auspice.json` for [auspice.us](https://auspice.us); this large tree stays gitignored.
 Review and commit the promoted seams with the rebuilt figure data, plus `model.pin.yaml` and the updated
 `ablation.yaml` after a retrain. Primary-only runs retain the previously committed sweep and ablation seams.
@@ -385,3 +391,239 @@ that carry rows, so it is over 640 and 435 units respectively.
 
 > **Weights are not published for the ablation arms.** As with the sweep, the per-fixation scores are the
 > seam: `scores.json` plus the card curves, not four 2.3 GB checkpoints.
+
+## Hillside (actino)
+
+The main-text S9 figure (`#fig:s9-hillside`). It reads nearly neutral evolution as a walk along a contour of the
+fitness landscape. Each tip sits about 25 γ below the best residue at every site: plenty of uphill is available, but
+drift holds the altitude down. The design is [the hillside spec](../notes/2026-11-08-s9-hillside-spec.md). How it
+came about is in [its lab note](../notes/2026-11-08-s9-hillside.md): three earlier designs of a neutral-network
+analysis, and the explorations behind this one. Everything runs on the laptop from the per-node dump.
+
+### What it computes
+
+- **γ and allowed.** At node n carrying residue r at alignment column i, γ_n(i, v) = κ·(log p_n(v | i) − log p_n(r | i))
+  for every alternative v, from the per-node dump (κ = 0.830). A mutation is **allowed** when γ > −1, the drift
+  barrier.
+- **Sites and nodes.**
+  - The sites are the 128 of 205 alignment columns occupied in at least 99% of scored nodes.
+  - In the 150-residue *M. smegmatis* protein they are residues 22–150, except 113, whose column is occupied in 95% of
+    nodes.
+  - Nodes are eligible when they carry residues at 95% or more of them: 22,696 nodes, 13,065 of them tips.
+- **Peak and altitude.**
+  - A site's deficit is g_n(i) = max_v γ_n(i, v) ≥ 0, zero when the site carries its best residue, and the site is
+    **off peak** when it is positive.
+  - The **peak** is the best residue at every site. This is the additive approximation, which S9 supports (from
+    the explorations in the lab note): the landscape is 99.6% additive within clade slices, its specific couplings
+    cancel in sign, and it shows no diminishing returns.
+  - A node's **altitude** is the sum of its deficits, in γ below the peak.
+- **Drift–selection expectation** (Sella and Hirsh).
+  - Kimura's fixation probability gives φ(γ)/φ(−γ) = e^γ, so at stationarity a site carries residue v with
+    probability ∝ π(v)·e^γ(v).
+  - π is the neutral residue frequency of a codon model at the GC content of the tips' S9 sequences (0.681).
+  - Summed over sites, this gives each node an expected altitude, its variance and an expected number of sites off
+    peak.
+- **Fixations.**
+  - Every eligible single-substitution branch is a fixation: one column changes, r → s, with no gap change (3,129).
+  - Its **effect** is γ_p(j, s), its fitness effect in the parent's background.
+  - The confident subset (1,667) adds the Rubisco rule: 80% of descendant tips carry s, 80% of sister tips carry r,
+    and support is at least 0.8.
+  - All eligible fixations are primary, and the confident set is reported for robustness.
+- **Closed, opened and shift.** At the sites a fixation leaves unchanged, a mutation **closes** when it was allowed
+  in the parent and is not in the child, and **opens** the reverse. A site's **shift** is the RMS of its change in γ
+  over the 19 alternatives.
+- **3D distance.**
+  - It is the minimum heavy-atom distance within S9 (chain k) of the *M. smegmatis* 70S ribosome, RCSB 8FR8
+    (2.76 Å).
+  - It is mapped to columns through the MC2 155 tip, whose protein contains the 126 resolved residues exactly (125 at
+    the sites).
+- **Coupling.**
+  - For each site with at least 3 fixations, the mean shift they cause at each other site, over pairs with at least
+    3 fixations behind them.
+  - It is symmetrized and average-product corrected (APC), as in contact prediction. The correction removes sites
+    that respond to everything and fixations that shake everything.
+- **Uncertainty.** 95% intervals come from resampling GTDB r226 families: a tip's own family, or a fixation's
+  majority family of descendants.
+
+### The figure, beyond the caption
+
+Panel by panel, what the caption leaves out.
+
+- **A, the contour.**
+  - The running quantiles (10, 25, 50, 75 and 90%) are taken over a window of 301 tips at every 25th tip, in tree
+    order.
+  - The median tip sits 25.1 γ below its peak (IQR 18.4–32.8).
+  - Drift–selection balance on each tip's own landscape predicts 25.2 ± 8.3. The neutral prior hardly matters: a
+    uniform prior gives 23.8, and codon degeneracy alone gives 22.8.
+  - Only observed tips are drawn, because altitude drifts with distance from the data (see the caveats below).
+- **B, the off-peak sites.**
+  - The median tip has 115 sites at peak and 13 off (IQR 11–17; 13.0 expected). Each off-peak site is off by
+    1.86 γ on average (median 1.48).
+  - By deficit:
+    - about 5.1 off-peak sites are off by under 1 γ (2.5 γ in all);
+    - 3.9 by 1–2 γ (5.7 γ);
+    - 3.6 by 2–4 γ (10.1 γ);
+    - 1.5 by more than 4 γ (8.0 γ).
+  - The off-peak sites hold 46 of the median 52 allowed mutations. These are all 30 uphill mutations plus 16.0
+    sideways ones (−1 < γ ≤ 0). The 115 sites at peak offer 7.9 between them.
+- **C, count times gap.**
+  - Across tips, the number of sites off peak and their mean gap are uncorrelated (Spearman −0.03).
+  - Among the 24 GTDB families with 30 or more tips:
+    - the count runs from 9.9 to 25.7 sites and the mean gap from 0.92 to 2.41 γ;
+    - the two vary about equally (coefficients of variation 0.23 and 0.24).
+  - The labeled families are the two largest, Mycobacteriaceae (2,053 tips, 19.8 γ) and Streptomycetaceae (1,584,
+    25.6 γ), and the two extremes:
+    - Coriobacteriaceae sits nearest the peak, by gap: 13.7 sites at 0.92 γ, 12.6 γ in all;
+    - Propionibacteriaceae sits farthest, by count: 25.7 sites at 2.13 γ, 54.7 γ.
+  - The drift–selection expectation (13.0 sites at 1.94 γ) falls on the median tip (13 sites at 1.93 γ).
+- **D, turnover.**
+  - Per fixation, 0.92 [0.70, 1.13] mutations close and 0.95 [0.78, 1.14] open, out of 49.9 allowed (median 47).
+    27% of fixations change none.
+  - The share of fixations closing 0, 1, 2 and 3 mutations is 51%, 26%, 12% and 6.5%. For opening it is 50%, 26%,
+    12% and 6.4%.
+  - Both counts follow a geometric distribution at their pooled mean (0.93): χ² 11.2 on 5 df over 6,258 counts.
+  - A Poisson at the same mean gives χ² 2,579. It has too few zeros and too thin a tail (variance/mean 1.92).
+- **E, where it lands.** These are the 1,806 fixations at sites resolved in 8FR8, counted at their unchanged sites.
+
+  | 3D distance from the fixed site | Sites per fixation | Closed per site | Opened per site | Random site |
+  |:--|--:|--:|--:|--:|
+  | Contact (< 5 Å) | 9.0 | 0.042 [0.031, 0.053] | 0.053 [0.043, 0.063] | 0.008 / 0.006 |
+  | 5–10 Å | 18.2 | 0.012 [0.009, 0.016] | 0.013 [0.010, 0.015] | 0.009 / 0.009 |
+  | 10 Å or more | 96.8 | 0.0047 [0.0039, 0.0058] | 0.0046 [0.0038, 0.0056] | 0.009 / 0.010 |
+
+  - On these fixations, 1.08 [0.86, 1.34] mutations close and 1.17 [0.94, 1.40] open in all.
+  - A contact flips (closes or opens a mutation) 6.6 times as often as a site placed by a random other site. Sites 10 Å or more away flip half as
+    often.
+- **F, the coupling map.**
+  - 70 sites carry 3 or more fixations, which covers 6,475 of the 8,128 site pairs.
+  - The precision is measured over the 5,650 pairs 6 or more residues apart, 2.8% of which are contacts:
+    - 80% of the top 10 and top 25 couplings are contacts, 68% of the top 50 and 52% of the top 100;
+    - on confident fixations, 90%, 88%, 66% and 51%.
+  - Before the correction, the mean shift between two sites is 0.36 at contacts, 0.15 at 5–10 Å and 0.07 beyond.
+  - Of the five top-25 pairs that aren't contacts:
+    - two sit just over the cutoff (46–82 at 5.3 Å, 74–117 at 5.5 Å);
+    - one lies within the C-terminal tail (136–142);
+    - two link residue 61 with the tail (134 and 140, 26 and 20 Å apart). The tail reaches toward the P-site tRNA
+      in the ribosome, so these may run through partners that distances within S9 miss.
+
+### In the seam, not drawn
+
+- **Drift holds a site off peak when being off costs little** (`balance`). This compares, by the gap between a
+  site's best and second-best residue, the share of tips off peak against the drift–selection expectation:
+
+  | Gap (γ, median) | Off peak, observed | Expected |
+  |--:|--:|--:|
+  | 0.12 | 64% [61%, 66%] | 61% |
+  | 0.37 | 58% [56%, 60%] | 56% |
+  | 0.75 | 48% [46%, 50%] | 46% |
+  | 1.24 | 38% [35%, 40%] | 35% |
+  | 1.75 | 29% [27%, 30%] | 26% |
+  | 2.51 | 15% [14%, 16%] | 14% |
+  | 3.52 | 4.4% [3.6%, 5.6%] | 5.5% |
+  | 5.09 | 1.8% [1.2%, 2.5%] | 1.5% |
+  | 6.95 | 0.7% [0.2%, 1.3%] | 0.3% |
+  | 9.42 | 0% | 0.05% |
+
+- **The walk is a turnover of which sites are off peak** (`steps`). This covers the 1,866 fixations at the sites;
+  the 1,263 at other columns have no defined site state.
+  - 65% [61%, 68%] happen at the sites that were off peak in the parent. Those are 10.8% of sites, so the per-site
+    rate is 15 times that of sites at their peak.
+  - From a site at its peak, every step goes down (mean −2.65). By the two-ended effect, 10% go up.
+  - From an off-peak site:
+    - 78% [73%, 82%] go up (61% two-ended);
+    - 55% [49%, 61%] go straight to the best residue;
+    - the mean effect is +1.40.
+- **Robustness** (`robustness`). On confident fixations:
+  - 62% [57%, 65%] are at off-peak sites, and 77% of those go up;
+  - contacts close 0.039 and open 0.053 mutations per site;
+  - 88% of the top 25 couplings are contacts.
+- **Caveats** (`caveats`).
+  - **Altitude is model-relative.**
+    - Tips sit lower the more isolated they are: 24.4 γ with under one substitution at the sites on their own
+      branch, and 35.0 with eight or more.
+    - Ancestors sit lower the further they are above their tips (24.4 to 34.7), so traces along lineages climb
+      artificially toward the present.
+    - The contour therefore uses observed tips only.
+  - **Clades differ.**
+    - Among 57 genera with 30 or more tips, the median altitude runs from 9.4 (Specibacter) and 11.0–11.8 (three
+      GTDB Arthrobacter genera) to 52.9 (Cutibacterium) and 55.7 (Arachnia).
+    - The order doesn't follow effective population size: Mycobacteriaceae, with its small-population pathogens,
+      sits nearer the peak (19.8 γ) than most families.
+    - The likely reason is that the peak reflects the phylum, since the model sees S9 alone.
+  - **Calibration.** The drift–selection fit is partly the model's own calibration, since e^γ ∝ p^κ.
+  - **Additivity.** The peak and the expectation are additive, so specific couplings are ignored there.
+
+### Why tips sit about 25 γ below their peak
+
+Sella and Hirsh weight each genotype by its fitness: under drift–selection balance a genotype at altitude D has
+probability ∝ e^−D (times the neutral prior), with γ already scaled by the population size. The peak is therefore the
+single most probable genotype. Yet no tip sits there, because the peak is one genotype, and the number of genotypes at
+an altitude grows fast with D. The probability of an altitude is that count times each genotype's weight:
+P(D) ∝ Ω(D)·e^−D, entropy against fitness.
+
+The `drift_selection` section of the seam works this through. It takes the tip whose own expected altitude is the
+median (25.2 γ; `actinomycetota_GCF_000341815.1`) and computes its exact distribution of altitude by convolving the
+128 per-site distributions on a 0.02 γ grid. The plot below shows it:
+
+![Three panels against γ below the peak. Top: on a log scale, the number of genotypes at each altitude rises and each one's fitness weight falls. Middle: their slopes, the genotype count's falling from about 3 through 1 at 23.5 γ while the weight's stays at 1. Bottom: on a linear scale, the resulting distribution of altitude for this tip, the same for every tip's own landscape, and the observed tips.](figures/hillside-drift-selection.png)
+
+- **The two lines (top).**
+  - At the mode there are 10^15 times as many genotypes as in the peak's 1 γ bin, each 10^−10 times as probable.
+  - So an altitude near the mode is 10^5 times as likely as one within 1 γ of the peak.
+  - The product isn't drawn on this axis: across tens of orders of magnitude, a peak a few-fold wide looks flat.
+    The bottom panel shows it on a linear scale.
+- **The balance is a question of slopes (middle).**
+  - Going one γ further down multiplies the genotypes by e^slope, while each genotype's weight falls by e^−1.
+  - The slope of ln Ω is 3.2 next to the peak and 1.37 at 10 γ. It crosses 1 at 23.5 γ, the mode, and is 0.81 by
+    40 γ.
+  - Where it is above 1, probability piles up with distance (drift wins); below 1 it thins out (selection wins).
+  - How fast the slope falls through 1 sets the spread: the curvature is −0.016 per γ², which gives an SD of
+    1/√0.016 = 7.8 γ (exactly 7.9).
+- **The result (bottom).**
+  - For this tip, sitting exactly at the peak has probability 3 × 10^−9 (median over tips 2 × 10^−9). Its
+    stationary distribution has an entropy of 37 nats, about 10^16 typical genotypes.
+  - Over all 13,065 tips, 0.45 would be expected at their own peak. None is, and the fewest sites off peak in any
+    tip is 5.
+- **The same idea elsewhere.**
+  - It is the drift load of Fisher's geometric model: at drift–selection balance in n dimensions the load follows a
+    Gamma(n/2) distribution, whose mode leaves the optimum once n ≥ 3.
+  - In raw fitness units the weight falls at a rate set by the population size, so larger populations sit nearer
+    their peak.
+  - It also explains why a family's consensus sequence, near the best residue at every site, is often more stable
+    than any natural member (Steipe et al. 1994; Lehmann et al. 2000; Sternke et al. 2019): natural sequences sit at
+    the balance point below the peak (Taverna and Goldstein 2002; Berg, Willmann and Lässig 2004 for the same
+    fitness–entropy balance in binding sites).
+  - Ancestral reconstruction's bias toward stable proteins (Williams et al. 2006) is a cousin of the same effect.
+- **Limits: the agreement is between distributions, not tips.**
+  - Tip by tip, a tip's own expectation predicts its altitude only weakly: Spearman 0.25, against 0.75 if each tip
+    were one draw from its own stationary distribution (sites off peak: 0.77 against 0.88).
+  - The observed tips also lack the low tail. 0.03% sit within 6 γ of their peak against 3.1% expected (5 draws per
+    tip), and 4.0% within 10 γ against 9.2%. Above 50 γ, it is 3.0% against 4.9%.
+  - Both fit the caveats above: the peak is phylum-wide and model-relative, and clades sit at their own distances
+    from it.
+  - The balance explains where tips sit as a population, not which tip sits where.
+
+### Reproduce
+
+The one GPU input is the per-node dump of the actino tree, made by the model stage (`model_dump_logp`, in `s9_gpu`;
+an A100 40 GB took 3 minutes). With it in `s9/data/bundle/logp.actino.npz`, on the laptop:
+
+```bash
+snakemake --cores 1 s9/data/hillside/hillside.json   # ~15 s; fetches the GTDB taxonomy and 8FR8 first
+cp s9/data/hillside/hillside.json s9/source-data/hillside/
+snakemake --cores 1 s9_hillside_fig s9_hillside_plot
+```
+
+`python s9/scripts/hillside.py self-test` checks the estimators:
+- a toy node's deficits and off-peak count;
+- the two-residue stationary expectation against its closed form, and a prior that favors the costly residue;
+- the codon priors;
+- the altitude convolution against enumeration over two sites;
+- a fixation on an additive landscape (nothing shifts, closes or opens) and on a planted coupling (only its partner
+  site shifts, and exactly the planted mutations close and open);
+- average-product correction ranking a planted coupling first;
+- the structure mapping (it round-trips, and fails on an absent sequence);
+- the distance classes and the family bootstrap.
+
+The figure is the `hillside` component (`manuscript/viz/hillside/`), two rows of three panels in the row groups
+`contour` (A–C) and `walk` (D–F). The README plot needs matplotlib (in `requirements.txt`).
