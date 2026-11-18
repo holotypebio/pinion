@@ -157,7 +157,7 @@ Tested against held-out clades across the Rubisco phylogeny, we find that the co
 We observe most available mutations to be deleterious with a median $\gamma$ of –5.43 ([@fig:rubisco-fitness-effects]C).
 However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma > 10$.
 
-Because synonymous mutations are defined to have $\gamma = 0$ and $\phi = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
+Because synonymous mutations are defined to not change fitness and thus have $\gamma = 0$ and $\phi = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
 Thus, for mutations at a given $\gamma$, the model predicts a dN/dS ratio of $\phi(\gamma)$ [@kryazhimskiy2008population].
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
 We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
@@ -252,9 +252,9 @@ Across C4 origins, fitness effects at site 281 shift by about 4 units of $\gamma
 
 ## Model performance comparison
 
-We compare model performance of the primary Pinion model with COMPARATOR in [@tbl:model-comparison].
+We compare model performance of the primary Pinion model from above sections [3.2](/#purifying-selection-in-ribosomal-protein-s9) and [3.3](/#context-dependent-adaptive-evolution-in-rubisco) with COMPARATOR in [@tbl:model-comparison].
 The COMPARATOR transformer model directly predicts logits of next amino acid substitutions based on parent sequence rather than operating through fitness comparisons.
-Because COMPARATOR operates purely with amino acids we converge our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
+Because COMPARATOR operates purely with amino acids we convert our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
 We score AA-space information gain for realized amino acid substitutions and how often the realized amino acid substitution falls in the model's top 10% of candidates.
 We compare to COMPARATOR trained at the published 32 epochs as well as 64 epochs as we saw continued improvement in performance on held-out clades with longer training.
 We observe improved performance of Pinion over COMPARATOR for S9 (+0.51 nats of info gain) and for Rubisco (+0.21 nats of info gain).
@@ -262,7 +262,7 @@ We also compare directly to PROTEIN with a large phylogeny of ~2.2 million taxa 
 
 :::table{#tbl:model-comparison .small}
 **Next-substitution prediction in amino-acid space.**
-Each realized substitution is scored against all $19n$ single amino-acid changes available from its parent amino acid sequence $a$.
+Each realized substitution is scored against all $19n$ single amino-acid changes available from its parent amino acid sequence $a$ evaluated on held-out clades.
 Information gain is measured relative to the uniform null and recall@10% is the fraction of substitutions ranked within the top 10% of candidates.
 Parentheses give 95% confidence intervals.
 
@@ -291,7 +291,7 @@ We find that moving to pure substitution objective in the primary Pinion model r
 Another difference in model formulation is that Pinion is formulated in DNA-space, which constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
 We find that an ablated model trained in amino acid space degrades performance with drops in AA-space info gain of −0.21 nats for S9 and −0.07 nats for Rubisco, but improved performance of +0.08 nats for PROTEIN.
 
-Thus there seems to be a spectrum in degree of adaptation, non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
+Thus there seems to be a spectrum in degree of adaptation and non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
 Beyond performance comparisons, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas COMPARATOR predicts next substitutions without allowing interrogation of fitness effects.
 
 # Discussion
