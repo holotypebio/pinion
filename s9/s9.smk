@@ -68,6 +68,8 @@ rule all_s9:
         S9_FIG,
         S9_CARD_CURVE_FIG,
         S9_ABLATION_TABLE,
+        "manuscript/viz/hillside/data/actino.json",             # S9_HILL_FIG (defined with its rule, below)
+        "s9/figures/hillside-drift-selection.png",              # S9_HILL_PLOT (the README plot)
 
 
 rule s9_fitness_effects_data:
@@ -187,4 +189,120 @@ rule s9_fetch_rehearsal:
           aws s3 cp {params.flag} {params.url} {output}
           python scripts/verify_pin.py {params.pin} rehearsal {output}
         ) 2>&1 | tee {log}
+        """
+
+
+# ---- Hillside (actino) ----------------------------------------------------------------------
+# notes/2026-11-08-s9-hillside-spec.md. Nearly neutral evolution as a walk along a contour: each tip's altitude below
+# its own peak (the best residue at every confident site), the off-peak sites, what a fixation closes and opens at the
+# sites it leaves unchanged and where (3D distance within S9 in 8FR8), and the coupling map from fixations against the
+# 8FR8 contacts. Laptop only: the one GPU input is the model stage's per-node dump of the actino tree (model_dump_logp,
+# scored: [actino]). The seam is promoted BY HAND to s9/source-data/hillside/ (no producing rule, like the sweep
+# curves); the figure data and the README plot are built from it.
+S9_HILL_DATA = "s9/data/hillside"
+S9_HILL_SEAM = "s9/source-data/hillside"
+S9_HILL_TREE = "s9/data/auspice/actino.auspice.json"
+S9_HILL_DUMP = "s9/data/bundle/logp.actino.npz"
+S9_GTDB_TAXONOMY = "s9/data/gtdb/bac120_taxonomy_r226.tsv.gz"
+S9_STRUCTURE = "s9/data/structure/8FR8.cif"
+S9_STRUCTURE_TIP = "GCF_000015005"                       # M. smegmatis MC2 155: its protein contains 8FR8's S9
+S9_HILL_FIG = "manuscript/viz/hillside/data/actino.json"
+S9_HILL_PLOT = "s9/figures/hillside-drift-selection.png"
+
+
+rule s9_fetch_gtdb_taxonomy:
+    """Fetch the GTDB r226 bacterial taxonomy and verify it against the pin (gtdb_taxonomy)."""
+    output:
+        S9_GTDB_TAXONOMY,
+    params:
+        url=_S9_PIN["assets"]["gtdb_taxonomy"]["url"],
+        pin="s9/source-data/corpus.pin.yaml",
+    log:
+        "logs/s9/fetch_gtdb_taxonomy.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/gtdb
+        (
+          curl -sSfL --retry 3 -o {output} {params.url}
+          python scripts/verify_pin.py {params.pin} gtdb_taxonomy {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule s9_fetch_structure:
+    """Fetch the M. smegmatis 70S ribosome (RCSB 8FR8) and verify it against the pin (structure_8fr8)."""
+    output:
+        S9_STRUCTURE,
+    params:
+        url=_S9_PIN["assets"]["structure_8fr8"]["url"],
+        pin="s9/source-data/corpus.pin.yaml",
+    log:
+        "logs/s9/fetch_structure.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9 s9/data/structure
+        (
+          curl -sSfL --retry 3 -o {output} {params.url}
+          python scripts/verify_pin.py {params.pin} structure_8fr8 {output}
+        ) 2>&1 | tee {log}
+        """
+
+
+rule s9_hillside_run:
+    """The hillside analyses (laptop, about a minute) from the per-node dump of the actino tree. Promote
+    data/hillside/hillside.json to the seam by hand."""
+    input:
+        script="s9/scripts/hillside.py",
+        dump=S9_HILL_DUMP,
+        auspice=S9_HILL_TREE,
+        taxonomy=S9_GTDB_TAXONOMY,
+        structure=S9_STRUCTURE,
+    output:
+        f"{S9_HILL_DATA}/hillside.json",
+    log:
+        "logs/s9/hillside_run.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python {input.script} run --dump {input.dump} --auspice {input.auspice} --taxonomy {input.taxonomy} \
+            --structure {input.structure} --structure-tip {S9_STRUCTURE_TIP} --out {output} 2>&1 | tee {log}
+        """
+
+
+rule s9_hillside_fig:
+    """The hillside figure data from the promoted seam (laptop, no GPU)."""
+    input:
+        script="scripts/build_hillside_figure.py",
+        seam=f"{S9_HILL_SEAM}/hillside.json",
+    output:
+        S9_HILL_FIG,
+    log:
+        "logs/s9/hillside_fig.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python {input.script} --seam {input.seam} --dataset actino \
+            --label "Ribosomal protein S9: the hillside (Actinomycetota)" \
+            --out-dir manuscript/viz/hillside/data 2>&1 | tee {log}
+        """
+
+
+rule s9_hillside_plot:
+    """The README's drift-selection plot (why tips sit about 25 gamma below their peak) from the promoted seam."""
+    input:
+        script="s9/scripts/hillside.py",
+        seam=f"{S9_HILL_SEAM}/hillside.json",
+    output:
+        S9_HILL_PLOT,
+    log:
+        "logs/s9/hillside_plot.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/s9
+        python {input.script} plot --seam {input.seam} --out {output} 2>&1 | tee {log}
         """
