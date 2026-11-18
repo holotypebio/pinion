@@ -150,6 +150,20 @@ Vertical dotted lines indicate nearly neutral threshold.
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
+:::figure{#fig:s9-hillside component=hillside dataset=actino}
+**Molecular evolution of S9 is a nearly neutral walk along a stable contour below its fitness peak.**
+A genotype's peak is the best residue at every site in its fitness landscape and its altitude is the summed fitness gap to that peak in $\gamma$.
+(A) Fitness relative to the peak for 13,065 tips in tree order (blue) against the drift–selection expectation (gray).
+(B) Share of tips off peak at each site, with residues numbered as in *Mycobacterium smegmatis*, shaded by the mean gap when off.
+(C) Total fitness gap from peak split into the number of sites off peak and their mean gap, for all tips (gray density) and GTDB families with at least 30 tips (blue, sized by tips).
+Dashed curves mark equal altitude, the ring the median tip and the cross the drift–selection expectation.
+(D) Share of 3129 single-substitution fixations that close (mauve) or open (teal) a given number of allowed mutations at other sites, where allowed mutations are those with $\gamma > -1$.
+This is compared to a geometric distribution (dashed gray).
+(E) Mutations closed (mauve) and opened (teal) per unchanged site and fixation by 3D distance from the fixed site in 8FR8, against sites placed by a random other site (gray).
+(F) Coupling between sites estimated from fixations (upper triangle) against 8FR8 contacts within 5 Å (lower), numbered as in B.
+Circles mark the 25 strongest couplings at least six residues apart, black when the pair is in contact.
+:::
+
 ## Context-dependent adaptive evolution in Rubisco
 
 We repeat the primary Pinion analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
