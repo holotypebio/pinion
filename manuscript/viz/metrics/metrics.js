@@ -15,8 +15,8 @@
 // counts) use a numeric scale over each record's `x`, ticked at the sampled values.
 // A dense x (`data.x.dense`: the climb figure's 100 steps) draws each series as a line with a ±sd band
 // instead of a dot and an error bar per x. A metric may set `scale: "log"` (a log y-axis) and `rule: y` (a
-// dotted reference line, kept in view). The second toggle (`subsets`) is generic: the climb figure uses it
-// for the statistic (mean / median).
+// dotted reference line, kept in view). A figure with no `subsets` (the climb figure) has no second toggle, and
+// its records carry no `subset`.
 //
 // data = {
 //   figure, title, subtitle,

@@ -14,7 +14,11 @@ Per arm and step t (the t-th substitution, pooled over ligands and families), fo
 - ``gamma``: the γ of the step's nonsynonymous substitutions (truth: φ-equivalent; model: κ·ℓ);
 - ``omega``: ω(x) over the step's keyframes (truth; model);
 - ``ig``: the information gain of the step's nonsynonymous substitutions within the nonsynonymous pool (oracle;
-  model).
+  model);
+- ``spearman``: the rank correlation of the model's γ with the true Δg over each keyframe's nonsynonymous
+  candidates (every one, as the lattice figures' fitness Spearman), then the mean or median over the step's
+  keyframes. It ignores scale, so neither Ne nor a saturating γ moves it, and it measures when the model knows
+  which mutations are better. The truth is 1 by definition and is recorded as null.
 γ and information gain are expectations over each keyframe's exact next-substitution distribution P (the law the
 lineages were simulated under) rather than over the one substitution each lineage took. A keyframe x weighs
 w(x) = P(the next substitution is nonsynonymous | x), and contributes the P-weighted values of its nonsynonymous
@@ -36,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -131,6 +136,38 @@ def truth(ev: dict) -> dict:
     }
 
 
+def row_ranks(x: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Per row, the 1-based ranks of ``x`` over the entries in ``mask``, ties averaged; NaN outside ``mask``."""
+    v = np.where(mask, x, np.inf)                              # masked entries sort last and are dropped below
+    o = np.argsort(v, axis=1, kind="stable")
+    s = np.take_along_axis(v, o, 1)
+    m = s.shape[1]
+    idx = np.broadcast_to(np.arange(m), s.shape)
+    first = np.ones(s.shape, bool)
+    first[:, 1:] = s[:, 1:] != s[:, :-1]
+    last = np.ones(s.shape, bool)
+    last[:, :-1] = first[:, 1:]
+    start = np.maximum.accumulate(np.where(first, idx, 0), axis=1)
+    end = np.minimum.accumulate(np.where(last, idx, m - 1)[:, ::-1], axis=1)[:, ::-1]
+    r = np.empty(s.shape)
+    np.put_along_axis(r, o, (start + end) / 2.0 + 1.0, 1)
+    return np.where(mask, r, np.nan)
+
+
+def row_spearman(a: np.ndarray, b: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Per row, the Spearman correlation of ``a`` and ``b`` over the entries in ``mask`` (average ranks for ties);
+    NaN for a row with fewer than 3 entries or no spread."""
+    ra, rb = row_ranks(a, mask), row_ranks(b, mask)
+    with warnings.catch_warnings():                            # an all-NaN row is NaN, as returned below
+        warnings.simplefilter("ignore", RuntimeWarning)
+        ra, rb = ra - np.nanmean(ra, 1, keepdims=True), rb - np.nanmean(rb, 1, keepdims=True)
+    num = np.nansum(ra * rb, 1)
+    den = np.sqrt(np.nansum(ra * ra, 1) * np.nansum(rb * rb, 1))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rho = num / den
+    return np.where((mask.sum(1) >= 3) & (den > 0), rho, np.nan)
+
+
 def expected(p: np.ndarray, v: np.ndarray, on: np.ndarray, stat: str) -> float:
     """The statistic of the next nonsynonymous substitution over keyframes (rows of ``p``, ``v``), weighted by P."""
     if stat == "mean":
@@ -148,6 +185,9 @@ def main():
     ev = dict(np.load(args.eval))
     t = truth(ev)
     seeds = [dict(np.load(p)) for p in args.scores]
+    dg = ev["dg"].astype(float)
+    ns = (ev["roles"] == NONSYN) & np.isfinite(dg)
+    rho = [row_spearman(dg, s["g_cand"].astype(float), ns & np.isfinite(s["g_cand"])) for s in seeds]
     panels = {"gamma": ("g_true", "g_cand", True), "omega": ("omega_true", "omega_model", False),
               "ig": ("ig_ns_oracle", "ig_cand", True)}
     out = {"meta": json.loads(str(ev["meta"])), "n_seeds": len(seeds), "arms": {}}
@@ -181,6 +221,11 @@ def main():
                         per_seed = [float(f(s[mk][k])) for s in seeds]
                     row[f"{panel}_{stat}"] = {"truth": _r(tv), "model": _r(np.mean(per_seed)),
                                               "model_sd": _r(np.std(per_seed))}
+            for stat in STATS:
+                f = np.nanmean if stat == "mean" else np.nanmedian
+                per_seed = [float(f(r[k])) for r in rho]
+                row[f"spearman_{stat}"] = {"truth": None, "model": _r(np.mean(per_seed)),
+                                           "model_sd": _r(np.std(per_seed))}
             rows.append(row)
         out["arms"][arm] = rows
     Path(args.out).write_text(json.dumps(out, indent=1, allow_nan=False) + "\n")

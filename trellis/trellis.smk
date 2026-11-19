@@ -599,8 +599,9 @@ if TRELLIS_CLIMB:
 
     rule trellis_climb_summary:
         """Per arm and step: truth vs model (mean and median over lineages, γ and information gain over each
-        lineage's next substitution; the model's mean ± sd over seeds) and the step's counts
-        (scripts/climb_summary.py). Promoted by hand to source-data/climb-summary.json, the seam."""
+        lineage's next substitution, and the model's per-keyframe Spearman with the truth; the model's mean ± sd over
+        seeds) and the step's counts (scripts/climb_summary.py). Promoted by hand to source-data/climb-summary.json,
+        the seam."""
         input:
             eval=TRELLIS_CLIMB_EVAL,
             scores=[f"trellis/data/climb/scores/{r}.npz" for r in TRELLIS_CLIMB_MODELS],

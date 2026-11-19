@@ -17,11 +17,11 @@ figure to ``manuscript/viz/metrics/data/`` plus the component's ``manuscript/viz
                       arm (held-out clade / trajectory / ligand) is a toggle. Both ligand families are pooled (no
                       family toggle).
   * ``climb``       — the climb summary (``trellis/source-data/climb-summary.json``, rule trellis_climb_summary):
-                      the ``climb.models`` along lineages, oracle vs model per step (dense linear x): γ of the
-                      step's nonsynonymous substitutions, expected dN/dS (log y) and nonsynonymous information gain,
-                      the mean or median over lineages (the second toggle), one arm at a time (held-out clade /
-                      trajectory / ligand). Steps with fewer than ``climb.min_ligands`` contributing ligands are left
-                      out.
+                      the ``climb.models`` along lineages, oracle vs model per step (dense linear x): the median γ
+                      of the step's nonsynonymous substitutions, the mean expected dN/dS (log y) and the mean
+                      Spearman of the model's γ with the truth over a keyframe's nonsynonymous candidates (model
+                      only: the oracle's is 1), one arm at a time (held-out clade / trajectory / ligand). Steps
+                      with fewer than ``climb.min_ligands`` contributing ligands are left out.
 
 Metrics: information gain and top-10% recall (fraction of observed fixations among the model's top 10% of candidates),
 each over ALL fixations and over NONSYNONYMOUS fixations scored within the nonsynonymous candidate pool — the same
@@ -272,21 +272,24 @@ def build_interaction(cards, sweep):
     }
 
 
-# The climb figure: three panels (one per summary panel), the statistic as the second toggle, two series.
+# The climb figure: three panels, each at one statistic, two series. γ is the median: its φ-equivalent right tail
+# (the few lineages still climbing) makes the mean the noisiest line on the plateau. dN/dS is the mean, the
+# expectation the paper reports elsewhere. The Spearman panel shows when the model locks in to which mutations are
+# better, free of γ's scale; it has no oracle line (the oracle's is 1). Information gain stays in the summary.
 CLIMB_METRICS = [
-    {"key": "gamma", "label": "γ of nonsynonymous substitution", "dir": None, "ceiling": False, "subsets": True,
-     "rule": 0},
-    {"key": "omega", "label": "Expected dN/dS", "dir": None, "ceiling": False, "subsets": True, "scale": "log",
-     "rule": 1},
-    {"key": "ig", "label": "Nonsynonymous information gain (nats)", "dir": None, "ceiling": False, "subsets": True},
+    {"key": "gamma", "stat": "median", "label": "Median γ of nonsynonymous substitution", "dir": None,
+     "ceiling": False, "subsets": False, "rule": 0},
+    {"key": "omega", "stat": "mean", "label": "Expected dN/dS", "dir": None, "ceiling": False, "subsets": False,
+     "scale": "log", "rule": 1},
+    {"key": "spearman", "stat": "mean", "label": "Nonsynonymous Spearman", "dir": None, "ceiling": False,
+     "subsets": False, "rule": 0, "oracle": False},
 ]
 CLIMB_ARMS = ["clade", "trajectory", "ligand"]
-CLIMB_STATS = ["mean", "median"]
 
 
 def build_climb(summary, sweep):
-    """The climb figure from the committed climb summary: per arm × step × panel × statistic, the oracle (the
-    summary's truth: one value) and the model (mean ± sd over seeds); a step joins when at least
+    """The climb figure from the committed climb summary: per arm × step × panel (at the panel's statistic), the
+    oracle (the summary's truth: one value) and the model (mean ± sd over seeds); a step joins when at least
     ``climb.min_ligands`` ligands contribute."""
     if not summary:
         return None
@@ -297,31 +300,31 @@ def build_climb(summary, sweep):
             if row["n_ligands"] < min_lig:
                 continue
             for m in CLIMB_METRICS:
-                for stat in CLIMB_STATS:
-                    cell = row.get(f"{m['key']}_{stat}")
-                    if not cell or cell.get("truth") is None or cell.get("model") is None:
-                        continue
-                    base = {"level": f"s{row['step']}", "x": row["step"], "family": "all", "arm": arm,
-                            "metric": m["key"], "subset": stat}
+                cell = row.get(f"{m['key']}_{m['stat']}")
+                oracle = m.get("oracle", True)
+                if not cell or cell.get("model") is None or (oracle and cell.get("truth") is None):
+                    continue
+                base = {"level": f"s{row['step']}", "x": row["step"], "family": "all", "arm": arm,
+                        "metric": m["key"]}
+                if oracle:
                     recs.append(base | {"model": "oracle", "mean": cell["truth"], "sd": 0.0, "n_seeds": 1})
-                    recs.append(base | {"model": "model", "mean": cell["model"], "sd": cell["model_sd"] or 0.0,
-                                        "n_seeds": summary["n_seeds"]})
+                recs.append(base | {"model": "model", "mean": cell["model"], "sd": cell["model_sd"] or 0.0,
+                                    "n_seeds": summary["n_seeds"]})
     if not recs:
         return None
-    recs.sort(key=lambda r: (CLIMB_ARMS.index(r["arm"]), r["metric"], r["subset"], r["model"], r["x"]))
+    recs.sort(key=lambda r: (CLIMB_ARMS.index(r["arm"]), r["metric"], r["model"], r["x"]))
     series = [{"key": "oracle", "model": "oracle", "label": "oracle", "color": ROLE["theory"]},
               {"key": "model", "model": "model", "label": "model", "color": ROLE["primary"]}]
     return {
         "figure": "climb",
         "title": "Climbing to a fitness peak",
-        "subtitle": ("lines = mean (or median) over lineages at each step (γ and information gain: over each "
-                     "lineage's next nonsynonymous substitution, from its exact distribution); model band = ± sd "
-                     "over seeds. Oracle = the folded landscape, true mutation spectrum and fixation law; "
-                     "model = the λ* fine-tunes."),
+        "subtitle": ("lines = median γ (over each lineage's next nonsynonymous substitution, from its exact "
+                     "distribution), mean dN/dS and mean Spearman of the model's γ with the truth over each "
+                     "keyframe's nonsynonymous candidates, at each step; model band = ± sd over seeds. Oracle = the "
+                     "folded landscape, true mutation spectrum and fixation law; model = the λ* fine-tunes."),
         "x": {"kind": "linear", "label": "Substitutions since a random start", "dense": True, "unit": "step"},
         "default_arm": "trajectory",
-        "metrics": CLIMB_METRICS,
-        "subsets": CLIMB_STATS, "default_subset": "mean",
+        "metrics": [{k: v for k, v in m.items() if k not in ("stat", "oracle")} for m in CLIMB_METRICS],
         "families": ["all"], "default_family": "all",
         "arms": CLIMB_ARMS, "series": series, "ceilings": {}, "records": recs,
     }

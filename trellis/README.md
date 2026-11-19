@@ -249,7 +249,10 @@ the λ figure, 3 seeds) are scored on a new eval set (`rule trellis_build_climb`
 - **Per arm and step** (`climb_summary.py`), the mean or median of:
   - γ of the step's nonsynonymous substitutions (expected, as above);
   - ω(x) over the step's keyframes;
-  - the information gain of the step's nonsynonymous substitutions (expected).
+  - the information gain of the step's nonsynonymous substitutions (expected);
+  - the model's Spearman with the truth over each keyframe's nonsynonymous candidates (model γ against true Δg,
+    every candidate, as the lattice figures' fitness Spearman). It ignores scale, so Ne and a saturating γ don't
+    move it: it shows when the model knows which mutations are better. The oracle's is 1, recorded as null.
 
   Model values are the mean ± sd over seeds. The summary also records the keyframes and ligands per step and the
   expected 2·Ne·Δg. It adds two checks on the realized substitutions:
@@ -257,7 +260,15 @@ the λ figure, 3 seeds) are scored on a new eval set (`rule trellis_build_climb`
   - `ig_realized`: the mean information gain of the step's `n_ns` realized nonsynonymous substitutions (oracle and
     model), which the expected lines should match within sampling noise.
 
-  The figure shows one arm at a time and draws a step when at least `min_ligands` ligands contribute.
+  The figure shows one arm at a time and draws a step when at least `min_ligands` ligands contribute. Its three
+  panels are the median γ, the mean ω(x) and the mean Spearman (model only); information gain stays in the summary
+  for the text.
+  - γ's mean carries the right tail of the few lineages still climbing (on held-out trajectories at step 100, mean
+    1.39 against median 0.50), and its plateau jitter is 2.5× the median's.
+  - The Spearman shows the model locking in: on held-out trajectories 0.21 at step 1, 0.48 at step 10, 0.61 at
+    step 20 and 0.66 from step 50 (held-out ligands track it within 0.03; held-out clades reach 0.76). It locks in
+    during the climb, while its γ magnitudes stay compressed.
+  - The summary keeps both statistics for every panel.
 - **Cost:** on 60 CPU cores at ~7.5 core-s per keyframe (the fold cache is resumable), the 112,129 keyframes take
   ~4 h to fold and assemble (3 min with the folds cached). Scoring then takes ~3 min per model on 20 CPU threads.
 
