@@ -150,9 +150,18 @@ Vertical dotted lines indicate nearly neutral threshold.
 (D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
+We use this learned model to interrogate molecular evolution of S9 ([@fig:s9-hillside]).
+We find that S9 evolution in Actinomycetota follows a nearly neutral walk along a consistent fitness contour that lies 25 $\gamma$ below its fitness peak ([@fig:s9-hillside]A).
+This 25 $\gamma$ reduction in fitness is expected from the interplay of selection pulling towards the single optimal genotype and drift spreading across the far more numerous less fit genotypes [@sella2005application].
+The median tip has 115 amino acid sites at peak and 13 off peak, with these off-peak sites on average 1.86 $\gamma$ below optimum ([@fig:s9-hillside]B, C).
+Evolution proceeds by flipping one of the 115 peak sites off or one of the 13 off-peak sites back on at roughly equal rates, so that fixed substitutions are as often beneficial as deleterious ([@fig:s9-fitness-effects]C).
+At any given moment roughly 50 mutations are allowed, where allowed mutations are those with $\gamma > -1$.
+Each fixation opens an average of 0.95 allowed mutations at other sites, but closes 0.92 allowed mutations to keep a dynamic equilibrium.
+These fixation-driven openings and closings are geometrically distributed ([@fig:s9-hillside]D).
+These epistatic shifts tend to be close in 3D distance ([@fig:s9-hillside]E), and 20 of the 25 strongest epistatic couplings are structural contacts, compared to 2.8% of site pairs overall ([@fig:s9-hillside]F).
+
 :::figure{#fig:s9-hillside component=hillside dataset=actino}
-**Molecular evolution of S9 is a nearly neutral walk along a stable contour below its fitness peak.**
-A genotype's peak is the best residue at every site in its fitness landscape and its altitude is the summed fitness gap to that peak in $\gamma$.
+**Molecular evolution of S9 in Actinomycetota.**
 (A) Fitness relative to the peak for 13,065 tips in tree order (blue) against the drift–selection expectation (gray).
 (B) Share of tips off peak at each site, with residues numbered as in *Mycobacterium smegmatis*, shaded by the mean gap when off.
 (C) Total fitness gap from peak split into the number of sites off peak and their mean gap, for all tips (gray density) and GTDB families with at least 30 tips (blue, sized by tips).

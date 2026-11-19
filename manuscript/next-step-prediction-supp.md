@@ -190,7 +190,13 @@ Controls switch between showing combined, simple or complex ligands, and between
 
 ## Scaling with data and model size
 
-TODO
+We repeat model training and evaluation on nested subsets of 50 to 950 training ligands and with smaller (0.85M) and larger (26M parameter) transformer models ([@fig:scaling]).
+The 4.9M parameter model is largely sufficient for the full 10.2M substitution / 950 ligand corpus. 
+At 950 ligands, the 26M model adds 0.02 nats of nonsynonymous information gain on held-out trajectories and ligands, while the 0.85M model falls 0.15 nats short.
+Performance scales log-linearly with corpus size, with each doubling of training ligands adding about 0.1 nats of nonsynonymous information gain on held-out trajectories and ligands.
+Scaling shows little sign of saturating by 950 ligands.
+Held-out clades are the exception, rewarding capacity to retain each training landscape in detail.
+With a fixed number of training steps, the 0.85M model loses ground beyond 200 ligands and the 4.9M model levels off, while the 26M model continues to improve.
 
 :::figure{#fig:scaling component=metrics dataset=scaling}
 **Scaling of model performance with training data and model size at fixed compute.**
@@ -206,18 +212,21 @@ Controls switch between evaluation groups and between showing nonsynonymous or a
 
 ## Modeling adaptive trajectories
 
-TODO
+The lattice protein simulations start from a random initial sequence and then climb towards a high fitness conformation over the course of 100 steps, with most of the climb completed within the first 30 to 50 ([@fig:climb]).
+We compare selective effects, dN/dS and the ranking of mutations between an oracle that knows the true landscape and the trained model.
+Initial substitutions are strongly beneficial and level off to slightly beneficial with median $\gamma$ of 1.3 by  step 70.
+Expected dN/dS starts well above 1, falls below 1 at step 24 as evolution shifts from adaptation to purifying selection, and declines below 0.1 by step 70.
+The model shows the same dynamics, placing the dN/dS crossing at step 15, but its early estimates of $\gamma$ and dN/dS are attenuated toward neutrality.
+Early in the climb the model lacks information about the target ligand and this only emerges organically as evolution refines the sequence towards its target as demonstrated by the rising Spearman correlation.
 
-:::figure{#fig:climb component=metrics dataset=climb arm=trajectory subset=mean}
-**Fitness predictions along lineages climbing to a fitness peak.**
+:::figure{#fig:climb component=metrics dataset=climb arm=trajectory}
+**Selection along lineages climbing to a fitness peak.**
 Each lattice protein lineage starts from a random sequence and evolves to bind to a fixed ligand.
-Each trajectory is 100 single-nucleotide substitutions and the fitness peak is generally reached within 30 to 50 substitutions.
-At each step, we summarize substitutions that occurred, including scaled selection coefficient $\gamma$ of nonsynonymous substitutions (left), expected dN/dS based on distribution of selective effects (middle), and  nonsynonymous information gain of the next substitution (right).
+At each step, we summarize substitutions that occurred, including scaled selection coefficient $\gamma$ of nonsynonymous substitutions (left), expected dN/dS based on distribution of selective effects (middle), and the mean Spearman correlation between the model's $\gamma$ and the true fitness effects across each sequence's nonsynonymous mutations (right).
 Black lines show an oracle that knows the exact folded fitness landscape, the mutation spectrum and the fixation law.
 Blue lines show the $\lambda = 0.4$ co-trained model from above (4.9M parameters, MLM corpus thinned at 94% identity), with bands giving $\pm 1$ s.d. over three training seeds.
 Each step pools 8 lineages per ligand over 50 ligands per evaluation group.
-For $\gamma$ and information gain, we weight the full model distribution by known exact nonsynonymous proportion at each transition to calculate the expected value.
-Controls switch between evaluation groups and between the mean and median over lineages.
+Controls switch between evaluation groups.
 :::
 
 # Supporting Methods
