@@ -1,5 +1,5 @@
 ---
-title: Next-substitution prediction recovers protein fitness and enables evolutionary forecasting
+title: Next-substitution prediction maps protein fitness landscapes
 group: Holotype
 author_order: alphabetical
 authors:
