@@ -281,7 +281,7 @@ Because antiGen operates purely with amino acids we convert our predictions to A
 We score AA-space information gain for realized amino acid substitutions and how often the realized amino acid substitution falls in the model's top 10% of candidates.
 We compare to antiGen trained at the published 32 epochs as well as 64 epochs as we saw continued improvement in performance on held-out clades with longer training.
 We observe improved performance of Pinion over antiGen for S9 (+0.51 nats of info gain) and for Rubisco (+0.21 nats of info gain).
-We also compare directly on PROTEIN with a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Pinion and antiGen, finding equivalent performance in the two models.
+We also compare directly on SARS-CoV-2 spike with a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Pinion and antiGen, finding equivalent performance in the two models.
 
 :::table{#tbl:model-comparison .small}
 **Next-substitution prediction in amino-acid space.**
@@ -303,7 +303,7 @@ Parentheses give 95% confidence intervals.
 |          | Pinion AA-space training        | 3.52 (3.33–3.69) | 91% (90%–93%) |
 |          | antiGen at 32 epochs            | 3.28 (3.07–3.46) | 91% (88%–93%) |
 |          | antiGen at 64 epochs            | 3.38 (3.17–3.56) | 91% (89%–93%) |
-| PROTEIN  | Pinion at 1 epoch               | 2.82 (2.67–2.97) | 93% (92%–94%) |
+| Spike    | Pinion at 1 epoch               | 2.82 (2.67–2.97) | 93% (92%–94%) |
 |          | Pinion pure subst $\lambda = 1$ | 2.79 (2.65–2.93) | 93% (91%–94%) |
 |          | Pinion AA-space training        | 2.90 (2.75–3.05) | 94% (92%–95%) |
 |          | antiGen at 32 epochs            | 2.76 (2.55–2.95) | 93% (90%–94%) |
@@ -319,10 +319,10 @@ Per-site preferences are thus enough to place most realized substitutions among 
 
 Beyond differences in model size and the ability to fine-tune a base pLM, there are other key differences between Pinion and antiGen.
 One difference in model formulation is co-training with $L_\mathrm{MLM}$ objective rather than solely training under a substitution-based objective.
-We find that moving to pure substitution objective in the primary Pinion model changes AA-space info gain by −0.15 nats for S9, −0.07 nats for Rubisco and −0.03 nats for PROTEIN.
+We find that moving to pure substitution objective in the primary Pinion model changes AA-space info gain by −0.15 nats for S9, −0.07 nats for Rubisco and −0.03 nats for SARS-CoV-2 spike.
 This suggests a spectrum in degree of adaptation and non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
 Another difference in model formulation is that Pinion is formulated in DNA-space, which constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
-We find that an ablated model trained in amino acid space degrades performance with changes in AA-space info gain of −0.21 nats for S9 and −0.07 nats for Rubisco, but improves performance with +0.08 nats for PROTEIN.
+We find that an ablated model trained in amino acid space degrades performance with changes in AA-space info gain of −0.21 nats for S9 and −0.07 nats for Rubisco, but improves performance with +0.08 nats for SARS-CoV-2 spike.
 
 A third difference is the fixation law.
 Pinion weights each mutation by its Kimura fixation probability, which suits long timescales, where a substitution on a reconstructed phylogeny must both arise and fix.
