@@ -84,9 +84,10 @@ When the mutation $m$ changes residue $i$ of the parent protein $a$ from $r$ to 
 $$\ell(m) = \log p_{\theta,i}(v \mid a) - \log p_{\theta,i}(r \mid a),$$
 comes from a single forward pass over the unmasked parent [@meier2021language].
 A learned scale $\kappa$ turns these into scaled selection coefficients $\gamma(m) = \kappa \, \ell(m)$, in the population genetic units of $2N_e s$.
-Each candidate is then weighted by its Kimura fixation probability relative to neutral mutation $\phi(\gamma) = \gamma/(1 - e^{-\gamma})$ [@kimura1962probability] and by its rate under a learned, parent-specific mutation spectrum $\mu(m \mid x)$ [@halpern1998evolutionary; @yang2008mutation].
+Each candidate is then weighted by its Kimura fixation probability relative to neutral mutation $\phi(\gamma) = \gamma/(1 - e^{-\gamma})$ [@kimura1962probability] and by its rate under a learned, parent-specific mutation spectrum $\mu(m)$ [@halpern1998evolutionary; @yang2008mutation].
 Normalizing across candidates [@specht2026forecasting; @matsen2025netam] yields the next-substitution distribution
-$$P(m \mid x) = \frac{\mu(m \mid x) \; \phi(\gamma(m))}{\sum_{m'} \mu(m' \mid x) \; \phi(\gamma(m'))}.$$
+$$P(m \mid x) = \frac{\mu(m) \; \phi(\gamma(m))}{\sum_{m'} \mu(m') \; \phi(\gamma(m'))}.$$
+Since each candidate $m$ is a mutation of a particular parent $x$, its log-odds $\ell(m)$, selection coefficient $\gamma(m)$ and mutation rate $\mu(m)$ all depend on $x$.
 Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
 Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
@@ -327,7 +328,7 @@ We find that an ablated model trained in amino acid space degrades performance w
 A third difference is the fixation law.
 Pinion weights each mutation by its Kimura fixation probability, which suits long timescales, where a substitution on a reconstructed phylogeny must both arise and fix.
 antiGen omits a fixation law, a reasonable choice for densely sampled viral phylogenies in which many branches carry mutations that have not yet fixed, and DASM likewise uses a non-Kimura selection factor ([@tbl:model-approaches]).
-In an ablation replacing the Kimura fixation law with log-linear selection, $P(m \mid x) \propto \mu(m \mid x) \, e^{\kappa \ell(m)}$, AA-space information gain matched or slightly exceeded the primary model's (+0.03 nats for S9 and +0.02 nats for Rubisco).
+In an ablation replacing the Kimura fixation law with log-linear selection, $P(m \mid x) \propto \mu(m) \, e^{\kappa \ell(m)}$, AA-space information gain matched or slightly exceeded the primary model's (+0.03 nats for S9 and +0.02 nats for Rubisco).
 The fixation law therefore matters for interpreting $\gamma$ in units of $2N_e s$ rather than for prediction.
 
 Beyond performance comparisons, our direct representation of fitness allows for biological investigation of fitness landscapes (as seen with S9 and Rubisco above) whereas antiGen predicts next substitutions without allowing interrogation of fitness effects.
@@ -390,83 +391,99 @@ Models trained on this record at scale and conditioned on environment could char
 We downloaded all NCBI RefSeq [@oleary2015refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the NCBI Datasets command-line tool [@oleary2024datasets].
 The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk] version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.
 In total 450,770 assemblies had at least one bac120 marker.
-We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome. When several copies were found, the one closest in length to the median single-copy length was kept.
+We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome.
+When several copies were found, the one closest in length to the median single-copy length was kept.
 This yielded 2475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781 for Pseudomonadota.
-Sequences were translated (genetic code 11), and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
+Sequences were translated and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`, run single-threaded since multi-threaded runs are non-deterministic.
 Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment.
 Columns occupied by fewer than 2% of sequences were removed.
 Ancestral sequences were inferred using TreeTime version 0.11.4 [@sagulenko2018treetime], and each tree was exported using Augur version 32.1.0 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] with its root sequence and per-branch nucleotide mutations. 
-Note that branch lengths are those of the protein tree, not nucleotide substitutions per site.
+
+We capped each internal node at four leaf children, so that large polytomies (nodes with many children) do not dominate the training data.
+Subtrees of at most 20 tips were pruned when their stem branch had a divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
+Since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species representatives by genome accession.
+The final S9 trees contain 53,594 tips (1112 to 21,818 per phylum).
 
 ## Rubisco large subunit phylogeny
 
 The rbcL dataset follows the S9 procedure above, with the following differences. 
-Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, October 9th, 2026, 332,600 records) and the annotated rbcL CDS was extracted from each record (326,483 candidates).
-We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1902 codons with reviewed frameshifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified, or contaminated sequences, which yielded 61,193 sequences. 
+Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, 2026-10-09, 332,600 records) and the annotated rbcL CDS was extracted from each record (326,483 candidates).
+We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1902 codons with reviewed frame-shifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified or contaminated sequences, which yielded 61,193 sequences. 
 
 Codon alignment (FAMSA version 2.4.1) was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
 The tree was inferred from the 492-codon alignment rather than from proteins, as rbcL is much less divergent than S9.
-Furthermore, as rbcL alone misplaces parts of the Panicoideae, Chenopodiaceae and Cyperaceae backbones, the tree was constrained to 36 splits from published phylogenies (listed with their sources at [github.com/holotypebio/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv](https://github.com/holotypebio/rubisco/blob/c6d421e/phylogenetic/defaults/constraints.tsv)). 
+Furthermore, as rbcL alone misplaces parts of the Panicoideae, Chenopodiaceae and Cyperaceae backbones, the tree was constrained to 36 splits from published phylogenies. 
 
 IQ-TREE version 3.1.4 [@wong2026iqtree3] was used with parameters `-m GTR+F+G4 -fast` from a VeryFastTree starting tree, then the tree was rooted between Chlorophyta and Streptophyta. 
 In TreeTime version 0.12.1, terminal gaps were treated as missing data at ends annotated as partial, and as gaps elsewhere.
-Finally, each tip was labelled C3, C4, C3–C4, or CAM from published rule tables [@sage2016; @osborne2014; @lundgren2017; @gilman2023], and pathways at internal nodes were reconstructed with the mugration model of TreeTime via Augur.
-All rbcL steps used Augur 34.1.4.
+Finally, each tip was labelled C3, C4, C3–C4, or CAM from published rule tables [@sage2016; @osborne2014; @lundgren2017; @gilman2023], and pathways at internal nodes were reconstructed with the discrete traits model of TreeTime via Augur.
 
-## Tree post-processing
-
-For both proteins above, we capped each internal node at four leaf children (internal children are always kept), so that large polytomies (nodes with many children) do not dominate the training data.
-The S9 trees were further processed in two steps.
-First, subtrees of at most 20 tips were pruned when their stem branch had a divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
-Second, since VeryFastTree leaves an arbitrary root, each tree was rerooted on the edge that best separates the basal lineages of its phylum from the crown lineages in the GTDB r226 species tree, with tips mapped to GTDB species representatives by genome accession (at least 10 basal tips).
-In total, the final S9 trees contain 53,594 tips (1112 to 21,818 per phylum), and the rbcL tree contains 53,934 tips.
+As with S9, we capped each internal node at four leaf children, so that large polytomies (nodes with many children) do not dominate the training data.
+The rbcL tree contains 53,934 tips.
 
 ## Substitutions
 
-From trees to substitution records
-  - What a record is. Each record is one parent node's sequence plus one observed single-nucleotide substitution on the branch to its child. The candidates are all $9n$ single-nucleotide neighbours of the parent. Each candidate is synonymous, nonsynonymous or nonsense.
-  - Branches with several substitutions. On the empirical trees, each substitution becomes its own record against the same parent, because the order within a branch is unknown. Lattice branches always carry exactly one substitution, so this only applies to S9 and rbcL.
-  - What is dropped. Indels, observed nonsense substitutions, and parents with an internal stop. Codons with gaps or ambiguous bases are removed from the parent's coding sequence.
-  - Synonymous substitutions stay in as targets. S9 has 127,671 synonymous against 31,949 nonsynonymous training records.
+We converted each tree into substitution records, each record pairing a parent node's coding sequence with one observed single-nucleotide substitution on the branch to one of its children.
+Because the order of substitutions along a branch is unknown, a branch with several substitutions yields one record per substitution, each scored against the same parent.
+We dropped insertions and deletions, observed nonsense substitutions, and branches whose parent contains an internal stop codon.
+We also dropped every branch with more than 10 substitutions, where the parent is a poor stand-in for the background each substitution arose on.
+Dropping substitutions on long branches removes 80% and 50% of potential training substitutions from S9 and rbcL respectively.
+Synonymous substitutions were kept as targets, since they inform the mutation spectrum and the balance between synonymous and nonsynonymous change.
+The S9 training set has 127,671 synonymous and 31,949 nonsynonymous substitutions, while the rbcL training set has 96,137 synonymous and 59,036 nonsynonymous substitutions.
 
-## Data splits
+## Held-out clades
 
-Held-out clades (shared by both data types)
-  - Algorithm. Pick a random tip and walk back until at least 5 nucleotide mutations have accumulated. Mark that ancestor's whole clade, including the ancestor, as test. Skip clades larger than 1% of tips, and repeat until 10% of tips are test.
-  - Branch labels. A branch takes its child's label, so the stem branch into a test clade is a test branch.
-  - Realised shares. About 8% of S9 substitutions and 6.5% of rbcL substitutions end up held out.
-  - Held-out clade sequences appear in neither training stream. The MLM corpora are built only from training-split nodes: training keyframes on the lattice, and training tips plus reconstructed ancestors on the empirical trees.
+We evaluated models on held-out clades, whole subtrees whose branches and sequences were kept out of training.
+To demarcate each clade, we walked from a randomly chosen tip back toward the root until the branches traversed at least five nucleotide substitutions, and held out the node reached together with all of its descendants.
+Clades containing more than 1% of a tree's tips were skipped, and seed tips were drawn until 10% of tips were held out.
+Each branch takes the label of its child, so the stem branch leading into a held-out clade is held out with it.
+We split each of the five S9 trees and the rbcL tree separately, which gave 778 held-out S9 clades and 273 rbcL clades.
+After applying the long branch threshold described above, these clades hold 13,975 S9 substitutions and 10,833 rbcL substitutions.
 
-Lattice-only levels
-  - Held-out trajectories are independent walks from the test shard.
-  - Held-out ligands are the 50 landscapes never trained on.
-  - Training mix. Each ligand's training corpus is its tree's branches plus 2000 transitions sampled from its training trajectories. 
-
-Validation for checkpoint selection
-  - Lattice. A separate validation set comes from the training region: seeded sub-clades of at least 20 nodes covering about 10%, plus 10% of trajectories held out whole.
-  - Empirical. There is no separate validation set. Held-out clades serve both for selection (the one-epoch length, λ and the MLM corpus in the S9 sweep) and for reporting.
+Held-out nodes, both tips and reconstructed ancestors, were excluded from the masked language modeling corpus as well as from the training substitutions.
+The trees and ancestral sequences themselves were inferred once from all sequences, before the split.
+We did not set aside a separate validation set.
+In the S9 training sweep, held-out clades were used to choose $\lambda$, the masked language modeling corpus and the training length.
+The rbcL model used the S9 recipe unchanged, so its held-out clades were not used to choose any setting.
 
 ## Model architecture
 
-Architecture notes:
-  - ESM C 600M [@candido2026language], fully fine-tuned from its pretrained weights, with no conditioning input.
-  - Readout as for the lattice model: wildtype-marginal log-odds $\ell$ from the unmasked parent, and $\gamma = \kappa \ell$ with one learned $\kappa$ per protein (the five S9 phyla share one $\kappa$).
-  - The same mutation head as the lattice model (2 layers, width 128, 4 heads), reading the parent's full coding sequence (about 435 nt for S9 and 1430 nt for rbcL) and averaging over positions to give 12 logits.
-  - Candidates are all single-nucleotide changes of the parent coding sequence; synonymous changes have $\gamma = 0$ and nonsense changes are excluded.
+Pinion's protein language model is fine-tuned from ESMC 600M [@candido2026language], a 36-layer transformer of width 1152.
+Both objectives read ESMC's own output head: masked language modeling at masked positions, and the log-odds $\ell$ at every position of the unmasked parent, so the two objectives share every parameter of the language model.
+The model receives only the parent sequence, with no label for phylum, clade or position in the tree.
+The scale parameter $\kappa$ is a single positive scalar per protein with learned $\kappa = 0.83$ for S9 and $\kappa = 0.89$ for rbcL.
+
+The mutation spectrum comes from a separate mutation head that reads the parent's nucleotide coding sequence, since the language model sees only amino acids and cannot distinguish synonymous codons.
+The head is a two-layer transformer (width 128, four attention heads, learned positional embeddings) whose output is averaged over positions and projected to 12 logits $u$, one for each type of nucleotide change.
+Each candidate's mutation rate $\mu(m)$ is the exponentiated logit for its type of change.
+The spectrum can therefore differ between parents, but not between positions within a parent.
+The mutation head adds 0.6 million parameters to ESMC.
 
 ## Model training
 
-Training notes:
-  - One stage from the pretrained weights under $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$ with $\lambda = 0.5$, for 10,000 steps at batch size 16 (1.0 epoch for S9, 1.03 for rbcL).
-  - S9 data are 159,620 training substitutions (31,949 nonsynonymous) pooled across five phyla, with 13,975 in held-out clades. rbcL data are 155,173 training substitutions (59,036 nonsynonymous), with 10,833 held out. Held-out clades are whole clades assigned to the test split.
-  - MLM sequences are every training-split node of the trees, tips and reconstructed ancestors, deduplicated: 42,028 for S9 (mean length 145) and 37,194 for rbcL (mean 476). A batch of 16 is drawn alongside each substitution batch.
-  - Masking of 15% of residues, chosen independently, all replaced by the mask token (no 80/10/10). Special tokens are never masked and there is no per-sequence minimum.
-  - Optimizer is AdamW with learning rate $10^{-4}$ for the pretrained trunk and $2 \times 10^{-3}$ for new parameters ($\kappa$, mutation head), weight decay 0.05 on all parameters, 100 warmup steps then cosine decay to zero, gradients clipped at norm 1. bf16 mixed precision; no dropout or label smoothing.
-  - Replicates and selection. One run per protein (seed 42); the final checkpoint is used. $\lambda$, the MLM corpus and the one-epoch length were chosen from the S9 sweep on held-out-clade information gain, and rbcL uses the S9 recipe unchanged.
-  - S9 sweep. 20,000 steps per arm; $\lambda \in \{0, 0.5, 1\}$ with a broad rehearsal corpus of 500,000 sequences [@candido2026language], and the broad and narrow corpora compared at $\lambda = 0.5$.
-  - Compute. One 80 GB GPU per run; full fine-tuning takes about 1 h for S9 and 2 h for rbcL.
+We trained each model in a single stage from the pretrained ESMC weights, minimizing $L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst}$.
+Each step drew a batch of 16 substitution records and a separate batch of 16 sequences for masked language modeling.
+The masked language modeling corpus contains the amino-acid sequences of all training nodes, tips and reconstructed ancestors, with duplicates removed.
+In each sequence we masked 15% of residues, chosen independently, and replaced every masked residue with the mask token.
+
+We used AdamW with a learning rate of $10^{-4}$ for the ESMC parameters and $2 \times 10^{-3}$ for $\kappa$ and the mutation head, weight decay of 0.05 on all parameters, 100 warmup steps followed by cosine decay to zero, and gradients clipped at norm 1.
+Training used bf16 mixed precision and no dropout.
+Each model trained for 10,000 steps, which is 1.0 epoch of the S9 substitution records and 1.03 epochs of the rbcL records, and we used the final checkpoint of a single run.
+A run took about 1 h for S9 and 2 h for rbcL on one 80 GB GPU.
+
+## Context-free baseline
+
+As a baseline without epistasis, we fit a classical site-wise mutation–selection model [@halpern1998evolutionary; @tamuri2012estimating].
+Each alignment column $i$ has one amino-acid fitness profile $\beta_i(v)$, shared across the whole tree, so a change from $r$ to $v$ at column $i$ has $\gamma = \beta_i(v) - \beta_i(r)$ in any genetic background.
+Because $\beta$ is fit directly in units of $\gamma$, the baseline needs no $\kappa$.
+Candidates are weighted by $\mu(m)\,\phi(\gamma(m))$ and normalized as in Pinion, with $\mu$ taken from Pinion's trained mutation head and held fixed.
+The two models therefore share the mutation spectrum and the fixation law, and differ only in whether selection depends on the sequence background.
+The profiles, centered within each column, minimize $L_\mathrm{subst}$ on the training substitutions plus an L2 penalty, and were fit by L-BFGS.
+We chose the L2 penalty of 0.01 based on the likelihood of about 15% of training substitutions held out by taxonomic group, and then refit on all training substitutions.
+rbcL has one set of profiles and S9 has one per phylum, since each S9 phylum has its own alignment.
+It supplies the context-free row of [@tbl:model-comparison] and the context-free views of [@fig:rubisco-fitness-effects] and [@fig:rubisco-dnds].
 
 ## Related modeling approaches
 
@@ -509,43 +526,80 @@ Synonymous changes have $\gamma = 0$ and $\phi = 1$, so their weights depend on 
 
 ## Evaluation metrics
 
-Core metrics
-  - Information gain. $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$, averaged over substitutions, against a uniform null over all $C = 9n$ candidates, nonsense included.
-  - Nonsynonymous information gain. For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool. This scores the selection model without credit for predicting synonymous changes.
-  - Where and which. Nonsynonymous information gain splits exactly into a site term, $\log P(i^* \mid x) - \log(n_{i^*}/N)$, and a residue term, $\log P(m^* \mid i^*, x) - \log(1/n_{i^*})$, where $n_i$ is the number of nonsynonymous candidates at codon $i$ and $N = \sum_i n_i$. DASM scores held-out sequence pairs on these two questions separately, the second as a conditional perplexity over the amino acid at each changed site [@matsen2026separating]. The residue term corresponds to $\log 19 - \log(\text{cond-ppl})$, except that its null is the codon's nonsynonymous single-nucleotide candidates rather than all 19 amino acids.
-  - Top-10% recall (recall@10%). The fraction of substitutions whose observed candidate ranks in the model's top 10% of candidates, with ties at the boundary split fractionally. The nonsynonymous version ranks within the nonsynonymous pool.
-  - Fitness Spearman (lattice only). The rank correlation between the model's $\gamma$ and the true fitness effect $s$ over every nonsynonymous candidate of a ligand's evaluation parents. It doesn't depend on $\kappa$ or $\mu$.
+We report information gain as the mean over held-out substitutions of $\log P(m^* \mid x) - \log(1/C)$, in nats.
+The uniform null spreads over all $C = 9n$ candidates, including nonsense candidates.
+Nonsynonymous information gain averages over nonsynonymous substitutions only, with $P$ renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool, so that it gives no credit for predicting synonymous changes.
+Top-10% recall is the fraction of held-out substitutions whose observed candidate falls within the model's top 10% of candidates, and its nonsynonymous version ranks within the nonsynonymous pool.
+Tied candidates, such as a parent's synonymous candidates of one mutation type, share their average rank.
+Intervals are 95% percentile intervals from 2000 bootstrap draws of held-out clades, where each draw resamples whole clades with replacement and keeps all of their substitutions.
+These intervals reflect which clades were held out, not variation between training runs.
 
-Amino-acid space for model comparison
-  - Candidates. The $19n$ single amino-acid changes of the parent protein, against a uniform null of $1/(19n)$.
-  - Projection. Our model's probability for an amino-acid change is the sum of $P$ over the nonsynonymous nucleotide  candidates that produce it, within the nonsynonymous pool. Changes that no single nucleotide change reaches get zero. The comparison model scores the $19n$ changes directly.
-  - Genetic code alone. A uniform distribution over reachable nucleotide changes already scores 1.21 nats for S9 and 1.20 for rbcL in this space. This part of every model's amino-acid-space information gain reflects reachability rather than prediction.
+To compare with models that operate on proteins ([@tbl:model-comparison]), we also scored held-out nonsynonymous substitutions over the $19n$ single amino-acid changes of the parent protein, against a uniform null of $1/(19n)$.
+For Pinion, its codon-level ablations and the context-free model, the probability of an amino-acid change is the sum of $P$ over the nonsynonymous candidates that produce it, renormalized over the nonsynonymous pool, so a change that no single-nucleotide mutation reaches receives zero probability.
+antiGen and the amino-acid-space ablation of Pinion score the $19n$ changes directly.
+Recall in this space ranks the observed change among all $19n$.
 
-## Fitness effects
+## Distribution of fitness effects
 
-Distribution of fitness effects
-  - Estimates. $\gamma = \kappa\,\ell$ from the unmasked parent for every nonsynonymous candidate. Available mutations are all nonsynonymous single-nucleotide candidates of the corpus parents, not weighted by $\mu$. Realized substitutions are the observed nonsynonymous substitutions.
-  - Fixation propensity (S9). The ratio of realized to available $\gamma$ densities in 0.25-wide bins, compared with $\phi(\gamma)$ rescaled to the same mean, so the comparison is of shape only.
+For [@fig:s9-fitness-effects] and [@fig:rubisco-fitness-effects], we estimated $\gamma = \kappa \, \ell$ for every nonsynonymous candidate of every unique parent sequence in the corpus, from a single forward pass over the unmasked parent.
+The distribution of available mutations pools these candidates, counting each once per parent and without weighting by the mutation spectrum $\mu$, and is summarized by a random sample of 200,000.
+The distribution of realized substitutions takes each observed nonsynonymous substitution's $\gamma$ under its parent, and pools training and held-out substitutions, about 93% of which are training substitutions for both proteins.
+For S9 we also compared the two distributions as a fixation propensity, the ratio of the realized density to the available density in bins of width 0.25.
 
-dN/dS from synonymous changes (rbcL)
-  - Neutral expectation. A branch's synonymous changes act as its clock. With $k_\mathrm{syn}$ synonymous changes off parent $x$, the expected number of neutral changes in a set $\mathcal{S}$ of nonsynonymous candidates is $k_\mathrm{syn}\,\mu(\mathcal{S})/\mu(\mathrm{syn})$, using the model's mutation spectrum. Empirical dN/dS is observed over expected.
-  - By $\gamma$ class. Nonsynonymous candidates are binned by $\gamma$ in unit bins, and each bin's dN/dS is compared with the unscaled $\phi(\gamma)$, over all branches and over held-out branches.
-  - Tree tiles. The tree is cut bottom-up into disjoint tiles of adjacent branches, each closed once it holds at least 200 synonymous changes. Each tile's empirical dN/dS is compared with the model's expectation from $\omega(x)$ at its parent nodes.
-    - Uncertainty. 95% intervals resample plant families.
+## Drift–selection balance in S9
 
-Context-free baseline
-  - Model. A site-wise mutation–selection model in the classical form [@halpern1998evolutionary; @tamuri2012estimating]. Each alignment column $i$ has one amino acid fitness profile $\beta_i(v)$, shared across the tree, so a change $r \to v$ at column $i$ has $\gamma_\mathrm{add}(i: r \to v) = \beta_i(v) - \beta_i(r)$ in any genetic background. Candidates are weighted $\mu(m \mid x)\,\phi(\gamma_\mathrm{add}(m))$ as in Pinion, with $\mu$ fixed to the trained model's mutation spectrum and the same fixation probability $\phi$, so only the selection term loses its dependence on sequence background. The mutation spectrum comes from Pinion's DNA-only mutation head; the baseline's selection term involves no neural network.
-  - Fit. $\beta$ minimizes $L_\mathrm{subst}$ on the training substitutions, with an L2 penalty on the profiles centered within each column. The penalty is chosen from $10^{-4}$ to 1 by validation likelihood on whole families holding about 15% of the training substitutions, then $\beta$ is refit on all training data. Families are plant families for Rubisco and GTDB families for S9, where a node's family is the majority family of its descendant tips. S9's profiles are fit separately for each phylum's alignment. The selected penalty was 0.01 in every case.
+For [@fig:s9-hillside], we analyzed the Actinomycetota tree, computing $\gamma$ for all 19 alternative amino acids at every site of every node from one forward pass over the node's own sequence.
+We restricted the analysis to the 128 alignment columns occupied in at least 99% of nodes and to the 22,696 nodes that carry a residue at 95% or more of these sites.
+At each site, a node's deficit is the largest $\gamma$ among the 20 amino acids, which is zero when the node already carries the best one, and the site is off peak when its deficit is positive.
+A node's peak is the genotype with the best amino acid at every site, which treats its landscape as additive, and its altitude is the sum of its deficits, in units of $\gamma$ below the peak.
+For the drift–selection expectation [@sella2005application], Kimura fixation probability gives $\phi(\gamma)/\phi(-\gamma) = e^{\gamma}$, so that at stationarity on a fixed landscape each site carries amino acid $v$ with probability proportional to $\pi(v)\,e^{\gamma(v)}$.
+We took $\pi$ as the neutral amino-acid frequencies of a codon model at the GC content of S9 sequences, and summed over sites on each tip's own landscape to give its expected altitude, the variance of that altitude and its expected number of sites off peak.
 
-Landscapes across the tree (rbcL)
-  - Node landscape. Within-site-centered effects $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_i})$ over the 475 alignment columns present in at least 99% of nodes, times 20 amino acids.
-  - Embedding. PCA is fit on up to 400 nodes per major clade, then every node is projected onto it.
-  - C4 origins. An origin is a C4 node whose parent is C3 or C3–C4, with pathway confidence at least 0.9 at both and at least two C4 tips. Its family is the majority family of its C4 tips, and its shift is the mean landscape of its internal C4 descendants minus its parent's. Convergence is the cosine between an origin's shift and the mean shift of the other families, with each family weighted equally.
-  - Placebos and intervals. The null uses pure-C3 internal branches matched by taxonomy, size and depth. Intervals come from a hierarchical bootstrap over families, then origins.
-  - Effect shifts. On single-amino-acid branches, $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at columns that kept their residue. Branches count as confident when at least 80% of descendant tips carry the derived residue, at least 80% of sister tips carry the ancestral one, and branch support is at least 0.8. Distance is the minimum heavy-atom distance in spinach Rubisco (8RUC, spinach numbering). Sequence-local means within 3 columns. A structural contact is under 5 Å and not local. The null permutes substitution sites across branches.
+A mutation is demarcated as 'allowed' when its $\gamma$ exceeds −1, counting all 19 alternative amino acids at a site whether or not a single nucleotide change reaches them.
+We took as fixations the 3129 branches between eligible nodes that change exactly one amino acid, with no change in gaps.
+At each site that a fixation leaves unchanged, a mutation closes when it is allowed in the parent but not in the child, and opens in the reverse case, and we compared the numbers closed and opened per fixation with a geometric distribution at their pooled mean.
+For 3D distance we used the minimum heavy-atom distance between residues of S9 in the *M. smegmatis* 70S ribosome structure (PDB 8FR8) [@li2023starvation], mapped onto alignment columns through the strain MC2 155 sequence.
+We compared closings and openings by distance from the fixed site with the same counts by distance from a randomly chosen other site.
+For coupling, a site's shift is the root-mean-square change in $\gamma$ over its 19 alternatives, and we averaged the shift that fixations at site $j$ cause at site $i$, over sites with at least 3 fixations and pairs with at least 3 fixations.
+We symmetrized this matrix and applied the average product correction used in contact prediction [@dunn2008mutual], then measured precision against contacts within 5 Å over pairs at least six residues apart in sequence.
+
+## dN/dS in Rubisco
+
+For [@fig:rubisco-fitness-effects]D and [@fig:rubisco-dnds] we examine dN/dS across the rbcL tree.
+Because synonymous candidates have $\gamma = 0$ and $\phi = 1$, the model implies a dN/dS for each parent, $\omega(x)$, which we tested against substitutions on the rbcL tree.
+These comparisons use every branch of the tree, including those above the 10-substitution cap, with $\gamma$ computed from each unmasked parent and $\mu$ from the mutation head.
+A branch's synonymous changes set the expectation for its number of nonsynonymous changes.
+With $k_\mathrm{syn}$ synonymous changes off parent $x$, the expected number of nonsynonymous changes, were they neutral, is $k_\mathrm{syn}$ times the ratio of nonsynonymous to synonymous mutation supply at $x$, each the sum of $\mu(m)$ over the mutations of that kind available from $x$.
+Empirical dN/dS is the observed number of nonsynonymous changes divided by this neutral expectation, each summed over branches.
+Weighting each nonsynonymous $\mu(m)$ by $\phi(\gamma(m))$ gives the model's expectation instead, so the model's dN/dS over a set of branches is the average of $\omega(x)$ at their parents, weighted by each branch's neutral expectation.
+
+For each unit-wide class of $\gamma$, we restricted both the observed changes and the neutral expectation to nonsynonymous candidates in that class, and compared the resulting dN/dS with the unscaled $\phi(\gamma)$, over all branches and over held-out branches.
+To compare across the tree, we cut it from the tips toward the root into 886 disjoint tiles of adjacent branches, each holding at least 200 synonymous changes, and compared empirical with model dN/dS across tiles by Spearman correlation.
+For each major clade, we pooled dN/dS over its branches, compared observed with model-expected changes at $\gamma > 1$, and summarized the $\gamma$ of its realized nonsynonymous substitutions, as defined above, by their median and the share above 1.
+We repeated each comparison with the context-free baseline, and 95% intervals come from resampling plant families.
+
+## Context dependence in Rubisco
+
+These analyses use $\gamma$ for every amino acid at each of the 475 alignment columns present in at least 99% of nodes, computed for every node of the rbcL tree from one forward pass over its sequence.
+For [@fig:rubisco-context-proximity], we measured how a substitution changes fitness effects elsewhere.
+We took branches that change exactly one amino acid and computed the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ for each alternative amino acid at every site that kept its residue, summarizing each site by the root-mean-square shift over its 19 alternatives.
+Under an additive landscape, every such shift would be zero.
+We kept the 13,666 of 21,110 such branches that are confidently reconstructed, where at least 80% of descendant tips carry the derived residue, at least 80% of sister tips carry the ancestral one, and branch support is at least 0.8.
+Distance is the minimum heavy-atom distance between residues in activated spinach Rubisco (PDB 8RUC) [@andersson1996large], taken over all pairs of large subunits so that contacts across subunit interfaces count.
+For each branch we computed the share of its total squared shift at sites within 5 Å of the substituted site, and at such contacts more than three positions away in sequence, and compared both with a null that measures each branch's shifts from another branch's substituted site.
+
+To compare landscapes across the tree in [@fig:rubisco-context-pca], we represented each node by its within-site-centered profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_i})$, the effect of each amino acid at site $i$ relative to the site's mean over all 20.
+We fit a principal component analysis, without scaling the features, to up to 400 nodes from each major clade, and projected every node onto it.
+The variation explained by clade is the between-clade share of variance in the first two components.
+
+We identified C3→C4 origins as C4 nodes whose parent is C3 or C3–C4, with pathway confidence of at least 0.9 at both and at least two C4 tips, which gave 36 origins in 10 families, assigning each origin the majority family of its C4 tips.
+An origin's landscape shift is the mean landscape of its internal C4 descendants minus that of its parent.
+Its convergence is the cosine between this shift and the mean shift of origins in other families, with each family weighted equally, so that history shared within a family cannot count as convergence.
+We repeated this at sites where descendants still carry the ancestral residue.
+Placebos are pure-C3 internal branches matched to each origin by taxonomy, size and depth, and intervals come from a hierarchical bootstrap over families and then origins.
 
 ## Reproducible research
 
-All data, analysis workflows and figures are openly available in the GitHub repo [github.com/holotypebio/next-step-prediction](https://github.com/holotypebio/next-step-prediction).
+All data, analysis workflows and figure generation code are openly available in the GitHub repo [github.com/holotypebio/next-step-prediction](https://github.com/holotypebio/next-step-prediction).
 Code for lattice protein simulations is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).

@@ -259,6 +259,12 @@ Trajectories and phylogenies
   - Phylogenies. One tree per ligand, grown for 100 steps by Yule-with-sampling on these dynamics. At each step a lineage becomes a sampled tip with probability 0.05; otherwise it leaves two daughters with probability 0.8, or else one, each with its own sampled substitution. Active lineages are capped at 70, with the excess retired as tips.
   - Every branch carries exactly one substitution. Trees average about 5000 tips and 11,000 nodes.
 
+Lattice-only levels
+  - Held-out trajectories are independent walks from the test shard.
+  - Held-out ligands are the 50 landscapes never trained on.
+  - Training mix. Each ligand's training corpus is its tree's branches plus 2000 transitions sampled from its training trajectories. 
+
+  - Lattice. A separate validation set comes from the training region: seeded sub-clades of at least 20 nodes covering about 10%, plus 10% of trajectories held out whole.
 
 ## Bespoke transformer architecture
 
