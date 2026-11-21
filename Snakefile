@@ -20,6 +20,7 @@ FIGURES = ["thinning", "lambda", "interaction", "scaling", "climb"]
 
 
 include: "model/model.smk"
+include: "substitutions/substitutions.smk"
 include: "s9/s9.smk"
 include: "rubisco/rubisco.smk"
 include: "trellis/trellis.smk"

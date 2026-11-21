@@ -38,6 +38,7 @@ environment*
 .venv/
 .tox/
 .cache/
+.pytest_cache/
 
 # LaTeX intermediaries #
 ########################

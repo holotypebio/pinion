@@ -1,0 +1,13 @@
+# Substitutions prep for rubisco (substitutions/substitutions.smk): the pinned rbcL tree -> labeled tree +
+# substitutions corpus, checked byte for byte against rubisco/source-data/corpus.pin.yaml.
+#
+# Each source's input tree is the pin's tree_<src> asset and its node_id namespace is auspice_<src>.analysis, so
+# neither is repeated here. Settings not listed take the stage defaults in substitutions/substitutions.smk
+# (max_per_parent 4, max_subs 10, held-out split 0.1 / 5 / 0.01 / seed 42, zstd level 10, no reroot).
+
+# Public bucket for the prep inputs and outputs: <s3_prefix>/<protein>/prep/<src>/
+s3_prefix: s3://holotypebio-pinion
+
+sources:
+  rbcL:
+    gene: nuc          # the tree's nucleotide genome annotation (the full rbcL CDS, codon-aligned)

@@ -2,13 +2,16 @@
 """Verify a fetched asset against the corpus pin (trust-on-first-use).
 
 Usage:
-    verify_pin.py [--record] <pin.yaml> <asset-name> <file>
+    verify_pin.py [--record | --strict] <pin.yaml> <asset-name> <file>
 
 Computes the sha256 and byte size of <file> and compares them to the pin entry
 `assets[<asset-name>]`. If the pin entry is still a placeholder (first fetch), or `--record` is given,
 the computed values are recorded back into the pin in place (comments preserved) and the script exits 0
 (pass --record when an artifact is intentionally regenerated, e.g. retrained model weights). Otherwise a
 mismatch exits non-zero so the rule fails loudly.
+
+--strict never records: a placeholder pin is an error, and the byte size must match too. Use it where the
+pin is the reference a rebuild must reproduce (the substitutions prep gate).
 
 Depends only on the standard library + PyYAML.
 """
@@ -63,8 +66,9 @@ def record(pin_path: str, asset: str, sha: str, size: int) -> None:
 
 def main(argv: list[str]) -> int:
     force = "--record" in argv
-    argv = [a for a in argv if a != "--record"]
-    if len(argv) != 3:
+    strict = "--strict" in argv
+    argv = [a for a in argv if a not in ("--record", "--strict")]
+    if len(argv) != 3 or (force and strict):
         sys.exit(__doc__)
     pin_path, asset, file_path = argv
 
@@ -78,7 +82,16 @@ def main(argv: list[str]) -> int:
     sha, size = sha256_and_size(file_path)
     name = os.path.basename(file_path)
 
-    if force or is_unset(entry.get("sha256")):
+    if strict:
+        if is_unset(entry.get("sha256")):
+            sys.exit(f"verify_pin: {asset} has no pinned sha256 in {pin_path} (--strict never records)")
+        if entry.get("bytes") is not None and entry["bytes"] != size:
+            sys.exit(
+                f"verify_pin: byte size MISMATCH for {asset} ({name})\n"
+                f"  pinned:   {entry['bytes']}\n"
+                f"  computed: {size}"
+            )
+    elif force or is_unset(entry.get("sha256")):
         record(pin_path, asset, sha, size)
         print(f"verify_pin: recorded {asset} {name} sha256={sha} bytes={size}")
         return 0

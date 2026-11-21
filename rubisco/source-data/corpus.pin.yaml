@@ -17,6 +17,14 @@
 tag: rubisco-corpus-rbcL-derep4-v2
 data_prep_commit: 3f153eb
 assets:
+  # Input tree of the substitutions prep stage (substitutions/substitutions.smk, `snakemake rubisco_prep`), which
+  # rebuilds auspice_rbcL and corpus_rbcL from it and checks both against their pins. These are the exact bytes the
+  # pinned corpus was built from; the rubisco repo's later re-exports changed only display metadata.
+  tree_rbcL:
+    s3: "s3://holotypebio-pinion/rubisco/prep/rbcL/auspice_unpruned.json"
+    origin: "rubisco repo phylogenetic build (phylogenetic/auspice/rubisco-nt-full_rbcL.json), 2026-10-13"
+    sha256: "9ee55bc5873a6eb6c92524cb8fec8d406e343c5fc134d47798eeef516949cc04"
+    bytes: 61014990
   corpus_rbcL:
     s3: "s3://pegasus-training-data/substitutions/rubisco-nt-full-rbcL/substitutions.jsonl.zst"
     sha256: "ab0cbc39831a2566530936bc107901f1fa7aeb7cc3a1e59bb0f9ce433d4ca432"
