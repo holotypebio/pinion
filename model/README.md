@@ -50,8 +50,12 @@ proteins:
   Each scored tree gets its own dump, `logp.<src>.npz`, because each tree has its own alignment columns. Branch
   IDs never collide across trees, so all scored trees share one `branch_fitness.json`.
 - **Names.** The model is named after the protein. The recipe's `train.run_name` must be `<protein>`, which
-  fixes the weights at `data/weights/<protein>.safetensors`, the run at `data/runs/<protein>/` and the S3 key at
-  `next-step-prediction/<protein>/`. `model.smk` checks the recipe at parse time: `run_name`, `out_dir:
+  fixes the weights at `data/weights/<protein>.safetensors` and the run at `data/runs/<protein>/`. The weights'
+  S3 URL is whatever `<protein>/source-data/model.pin.yaml` names, with the card curve beside it:
+  - rubisco: `s3://holotypebio-pinion/rubisco/weights/` (public);
+  - S9: `s3://pegasus-model-weights/next-step-prediction/s9/`.
+
+  `model.smk` checks the recipe at parse time: `run_name`, `out_dir:
   data/runs`, `corpus: data/substitutions.jsonl.zst`, `mlm_data: data/mlm/narrow.faa.zst`.
 
 The files under `<protein>/data/`:
@@ -91,8 +95,13 @@ reads everything after `--config` as config entries, so targets go before it. In
 ```bash
 P=rubisco                            # the protein: s9, rubisco, ...
 HOST=ubuntu@<ip>                     # ssh destination of the GPU host
-export AWS_PROFILE=holotype          # IAM Identity Center profile in ~/.aws/config
+export AWS_PROFILE=holotype          # holotype AWS access only; skip without it
 ```
+
+Without that profile in `~/.aws/config`, skip the `export`: an unknown profile makes every `aws` command fail,
+even unsigned ones. Instead, put `aws_no_sign_request=true` in each laptop command's `--config`, alongside any
+other settings: `--config retrain=false aws_no_sign_request=true`. A second `--config` silently replaces the first.
+That reaches only the public bucket, which today holds everything rubisco's laptop steps fetch.
 
 There are two paths, and only steps 2 and 5 differ between them:
 
@@ -103,7 +112,7 @@ There are two paths, and only steps 2 and 5 differ between them:
 
 ```bash
 brew install python@3.12 awscli zstd                          # macOS: Python 3.12, AWS CLI v2, zstd
-git clone git@github.com:holotypebio/pinion.git && cd pinion
+git clone https://github.com/holotypebio/pinion.git && cd pinion
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt                                # snakemake, numpy, torch (CPU/MPS), ...
 git clone git@github.com:holotypebio/manifold.git ../manifold   # source of the host's manifold installs
@@ -111,10 +120,13 @@ aws sso login --profile holotype                                # about weekly
 aws sts get-caller-identity
 ```
 
+The last three lines are for the GPU path and for holotype AWS access. A laptop that only rebuilds rubisco's
+corpus, fetches its inputs and weights, and runs its laptop analyses needs neither.
+
 Laptop blocks read from three buckets:
 - **`holotypebio-pinion`** is public. It holds everything rubisco needs: the input tree, labeled tree and corpus
   from the [substitutions prep stage](../substitutions/README.md), and the trained weights and card curve. Without
-  credentials, add `--config aws_no_sign_request=true`.
+  credentials, use `aws_no_sign_request=true` as above.
 - **`s3://pegasus-training-data`** holds S9's corpora and needs read access.
 - **`s3://pegasus-model-weights`** holds S9's weights and needs read access.
 
@@ -236,7 +248,7 @@ Take hemoglobin, with two upstream trees, as an example:
    - `train.steps`: about one epoch, i.e. the train records divided by `batch_size`.
 
    Keep `save_steps` a multiple of `card_eval_steps`, because `model_select_ckpt` needs a card eval at a saved
-   step. Memory grows with sequence length: rbcL (~475 aa) peaks at ~48 GB at batch 16, S9 (~130 aa) at ~31 GB.
+   step. Memory grows with sequence length: rbcL (~475 aa) peaks at ~46–48 GB at batch 16, S9 (~130 aa) at ~31 GB.
 2. **Corpus pin:** `hemoglobin/source-data/corpus.pin.yaml`. Each source needs both assets, with `sha256` and
    `bytes` of a gated build from the [substitutions prep stage](../substitutions/README.md), plus the input tree it
    was built from:
@@ -271,7 +283,7 @@ Take hemoglobin, with two upstream trees, as an example:
    ```yaml
    assets:
      hemoglobin:
-       s3: "s3://pegasus-model-weights/next-step-prediction/hemoglobin/model.safetensors"
+       s3: "s3://holotypebio-pinion/hemoglobin/weights/model.safetensors"
        sha256: "<recorded on first fetch>"
        bytes: 0
    ```

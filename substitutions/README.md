@@ -44,8 +44,10 @@ snakemake --cores 4 rubisco_prep            # fetch the pinned tree, rebuild, pa
 python -m pytest substitutions/tests -q     # unit tests for the scripts
 ```
 
-Without AWS credentials, add `--config aws_no_sign_request=true`. The prep inputs and outputs are in a public
-bucket.
+Without AWS credentials, run `snakemake --cores 4 rubisco_prep --config aws_no_sign_request=true`; the prep inputs
+and outputs are in a public bucket. Put any other settings in that same `--config`, because a second `--config`
+silently replaces the first. Also leave `AWS_PROFILE` unset unless you have that profile: an unknown profile makes
+even unsigned `aws` commands fail.
 
 Neither target is part of `all`, `rubisco` or `rubisco_inputs`. The model stage still fetches the corpus and
 labeled tree from their pins, so this stage is a check on them, not a dependency.
@@ -77,7 +79,12 @@ read with `aws s3 cp --no-sign-request s3://holotypebio-pinion/...` or over http
 - https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/substitutions.jsonl.zst — corpus
 - https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/meta.json — build record
 
-Their sha256s are in `rubisco/source-data/corpus.pin.yaml`.
+The first three are pinned, with their sha256s, in `rubisco/source-data/corpus.pin.yaml`. `meta.json` is not
+pinned: it records the commit and time of the published build.
+- Its object metadata carries its sha256, like every published object.
+- Apart from `source` and `build`, it equals the committed reference `rubisco/source-data/prep/rbcL.meta.json`.
+- Its `source.type` reads `local`, because `build_meta.py` has no S3 type. `source.url` gives the S3 URL the tree
+  came from.
 
 The input tree is archived here rather than fetched from Nextstrain, because a Nextstrain dataset changes bytes
 with every re-upload. The browsable copy,
@@ -85,6 +92,19 @@ with every re-upload. The browsable copy,
 has the same tree and root sequence; only its display metadata differs. Downloaded and run through these scripts
 (2026-11-20), it reproduced the pinned corpus byte for byte (`ab0cbc39…`), along with the held-out split. Only the
 labeled tree's metadata differed.
+
+To check it yourself, in a scratch clone (it overwrites the prep build):
+
+```bash
+nextstrain remote download https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL \
+    rubisco/data/prep/rbcL/auspice_unpruned.json
+snakemake --cores 4 rubisco_prep --config aws_no_sign_request=true
+rm -rf rubisco/data/prep/rbcL      # afterwards, return to the pinned input
+```
+
+The gate stops at its content digests and lists the files that differ. Expect exactly the four trees:
+`auspice_unpruned.json`, `auspice_pruned.json`, `auspice_raw.json` and `auspice.json`. The split, the branch table
+and the corpus all match.
 
 `snakemake --cores 1 rubisco_publish_prep` uploads a gated build. It needs AWS credentials, and its rules are:
 - the build must come from a clean checkout, so `meta.json` names a commit;

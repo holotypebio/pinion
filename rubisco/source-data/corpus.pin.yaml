@@ -13,7 +13,7 @@
 # build passed that gate and was published; data_prep_commit is the data-prep commit that first built the same bytes
 # (2026-10-13). The three live in the public bucket holotypebio-pinion
 # (https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/), so fetching them needs no AWS
-# credentials with `--config aws_no_sign_request=true`; a mismatch fails the fetch rule (scripts/verify_pin.py).
+# credentials with `aws_no_sign_request=true` in `--config`; a mismatch fails the fetch rule (scripts/verify_pin.py).
 # mlm_narrow is built locally (model_narrow_mlm_corpus) and IS trust-on-first-use: the first build records its sha,
 # later builds must match it.
 tag: rubisco-corpus-rbcL-derep4-v2

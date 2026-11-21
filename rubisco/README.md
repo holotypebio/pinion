@@ -41,7 +41,8 @@ are promoted from `data/` by hand.
 ## How it differs from S9
 
 - **One source.** `proteins.rubisco.sources` is `[rbcL]`. Its records already carry the recipe's group
-  `rubisco-nt-full-rbcL` (one κ), so the pool of this one source is its corpus byte for byte, and there is no
+  `rubisco-nt-full-rbcL` (one κ), so the pool of this one source is its corpus record for record (recompressed, so
+  the `.zst` bytes differ), and there is no
   broad atlas rehearsal. rbcL is also the one scored tree.
 - **Inputs:** 166,006 records (155,173 train / 10,833 test; 63,693 nonsynonymous) from a 53,934-tip tree
   (61,193 before `max_per_parent=4` tip dereplication; 91,638 nodes). The tree is rooted upstream
@@ -56,7 +57,8 @@ are promoted from `data/` by hand.
   [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
   That copy is a later re-export, so its bytes differ, but only in display metadata (title, colors, filters,
   description): its tree and root sequence are identical. Run through the prep scripts, it gives the byte-identical
-  corpus, checked on 2026-11-20.
+  corpus, checked on 2026-11-20. [`substitutions/README.md`](../substitutions/README.md#public-data) shows how
+  to check it yourself.
 - **Corpus build:** the labeled tree and corpus are rebuilt from that tree by the
   [substitutions prep stage](../substitutions/README.md) (`snakemake --cores 4 rubisco_prep`, under a minute). Its
   gate checks them byte for byte against `corpus.pin.yaml`. The input tree, labeled tree and corpus are public:
@@ -64,13 +66,20 @@ are promoted from `data/` by hand.
 
 ## Reproduce
 
-There are three tiers:
+There are four tiers:
 
 - **Figure data from the committed seams.** After step 1, run `snakemake --cores 1 rubisco` (minutes). It fetches
   the pinned tree, which the context figure reads.
+- **Laptop analyses from the published weights.** Run `rubisco_inputs` with `retrain=false` (step 2). Analysis 1
+  (`rubisco_context_gain`, step 6) and the annotated trees (step 8) then need nothing else.
+
+  Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick also read the GPU step's per-node dump
+  (`rubisco/data/bundle/logp.rbcL.npz`, step 4). That dump is not published, so they need step 4 on a GPU host.
 - **Re-score the pinned weights (`retrain=false`).** Steps 1–8, without training.
 - **Retrain from scratch (`retrain=true`, the default).** Steps 1–8: about 3 h on one H100 for the primary model
   (step 4), plus ~26 h for the ablation at one arm at a time (step 7).
+
+The GPU steps also need [`manifold`](https://github.com/holotypebio/manifold).
 
 Run every command from the repo root: the laptop checkout, or `~/pinion` on the host. In every
 laptop shell, first set:
@@ -78,13 +87,16 @@ laptop shell, first set:
 ```
 P=rubisco
 HOST=ubuntu@<ip>                     # ssh destination of the GPU host
-export AWS_PROFILE=holotype
+export AWS_PROFILE=holotype          # holotype AWS access only; skip without it
 ```
 
-Without AWS credentials, add `--config aws_no_sign_request=true` to the laptop commands. Everything rubisco fetches
-is public: the tree, labeled tree and corpus, and the trained weights and card curve. So `rubisco_prep`,
-`rubisco_inputs` (with or without `retrain=false`) and `rubisco` all work this way. The weights are at
-`https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/weights/model.safetensors`.
+Without that AWS profile, skip the `export`: an unknown profile makes every `aws` command fail, even unsigned ones.
+Instead, put `aws_no_sign_request=true` in each laptop command's `--config`, alongside any other settings:
+`--config retrain=false aws_no_sign_request=true`. A second `--config` silently replaces the first.
+
+Everything rubisco's laptop steps fetch is public: the tree, labeled tree and corpus, and the trained weights and
+card curve. So `rubisco_prep`, `rubisco_inputs` (with or without `retrain=false`) and `rubisco` all work this way.
+The weights are at `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/weights/model.safetensors`.
 
 ### 1–5. The model (laptop, then host, then laptop)
 
@@ -99,7 +111,8 @@ Follow [the model runbook](../model/README.md#reproduce), steps 1–5, with `P=r
 
 Specific to rbcL:
 
-- **Memory:** the recipe peaks at ~48 GB at batch 16, so a 40 GB A100 does not fit.
+- **Memory:** the recipe peaks at ~46–48 GB at batch 16 (45.7 GB measured on an ablation arm), so a 40 GB A100
+  does not fit.
 - **The dump:** `rubisco_gpu` also writes `rubisco/data/bundle/logp.rbcL.npz` (~1 GB). It holds every node's
   per-site 20-amino-acid log-probabilities and feeds Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick.
   Step 5's rsync of `data/bundle/` brings it back.
@@ -163,7 +176,7 @@ cd ~/pinion
 # whose scoring path is new. Nothing it writes collides with the real run.
 SMOKE=1 bash scripts/run_ablation.sh rubisco 2>&1 | tee logs/rubisco/ablation_smoke.out
 
-# The real run: 10 trainings + 12 evals, one arm at a time (~26 h on one H100). The rbcL recipe peaks at ~46 GB,
+# The real run: 10 trainings + 12 evals, one arm at a time (~26 h on one H100). The rbcL recipe peaks at ~46-48 GB,
 # so two fine-tuning arms do not fit on one 80 GB card; on a multi-GPU host, LANES=N runs one arm per GPU.
 # DRY_RUN=1 prints the per-arm commands.
 LANES=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
@@ -215,13 +228,14 @@ snakemake --cores 1 rubisco/source-data/ablation/ablation.json
 # laptop
 snakemake --cores 1 rubisco                     # figure data, ablation table, supplementary SVG
 snakemake --cores 1 rubisco_auspice_embedding   # rubisco/data/auspice/rbcL.embedding.auspice.json (gitignored)
-git status --short rubisco/source-data viz manuscript/figures
+git status --short rubisco/source-data manuscript/viz manuscript/figures
 ```
 
 `snakemake rubisco` writes:
 
-- `manuscript/viz/fitness-effects/data/rubisco.json` (`?dataset=rubisco`);
-- `manuscript/viz/context-dependence/data/rubisco.json`;
+- `manuscript/viz/fitness-effects/data/rubisco.json` (`?dataset=rubisco`), and updates the rubisco entry in the
+  shared `manuscript/viz/fitness-effects/meta.json`;
+- `manuscript/viz/context-dependence/data/rubisco.json`, and updates `manuscript/viz/context-dependence/meta.json`;
 - `source-data/ablation/ablation.json`;
 - `manuscript/figures/rubisco-ablation-fitness-effects.svg`.
 

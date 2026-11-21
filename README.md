@@ -7,14 +7,22 @@ manuscript uses.
 
 ## Reproduce
 
-`snakemake -c1` regenerates the figure data from the committed seams.
+The figure data are regenerated from the committed seams:
+- `snakemake -c1` builds the lattice (trellis) figures;
+- `snakemake -c1 s9` and `snakemake -c1 rubisco` build each protein's figures.
 
-For rubisco, everything upstream of those seams is public, in the S3 bucket `holotypebio-pinion`:
+For rubisco, the model's inputs and trained weights are public, in the S3 bucket `holotypebio-pinion`:
 - `snakemake -c4 rubisco_prep` rebuilds the substitutions corpus from the pinned phylogeny and checks it byte for
   byte against the pins.
 - `snakemake -c4 rubisco_inputs --config retrain=false` fetches the model's inputs and the trained weights.
 
-Without AWS credentials, add `aws_no_sign_request=true` to `--config`.
+Without AWS credentials, put `aws_no_sign_request=true` in the same `--config` as any other settings, as in
+`--config retrain=false aws_no_sign_request=true`. A second `--config` silently replaces the first.
+
+Not yet public:
+- the GPU step's per-node log-probability dump, which four of rubisco's context analyses read (see
+  [`rubisco/README.md`](rubisco/README.md#reproduce));
+- S9's corpora and weights.
 
 ## Analyses
 
