@@ -18,7 +18,7 @@ source-data/              # VERSIONED
   corpus.pin.yaml         # the one source, rbcL: input tree, labeled tree (+ analysis) and corpus, all in the public
                           #   bucket holotypebio-pinion + the narrow MLM corpus sha + the 8RUC structure
   prep/                   # the prep gate's references: rbcL.sha256 (content digests), rbcL.meta.json
-  model.pin.yaml          # trained weights on S3, keyed by protein: sha256 (the model pin)
+  model.pin.yaml          # trained weights in the public bucket, keyed by protein: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
                           #   + the synonymous yardstick: dnds.json
@@ -52,7 +52,11 @@ are promoted from `data/` by hand.
 - **Sequence length:** rbcL is ~475 aa vs S9's ~130, so training costs several times more per step.
 - **Upstream build:** the tree comes from the curated build in the `rubisco` repo (reviewed exclusions, IQ-TREE
   inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The pinned input
-  is that build as exported on 2026-10-13; later re-exports changed only display metadata.
+  is that build as exported on 2026-10-13. The same tree is browsable at
+  [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
+  That copy is a later re-export, so its bytes differ, but only in display metadata (title, colors, filters,
+  description): its tree and root sequence are identical. Run through the prep scripts, it gives the byte-identical
+  corpus, checked on 2026-11-20.
 - **Corpus build:** the labeled tree and corpus are rebuilt from that tree by the
   [substitutions prep stage](../substitutions/README.md) (`snakemake --cores 4 rubisco_prep`, under a minute). Its
   gate checks them byte for byte against `corpus.pin.yaml`. The input tree, labeled tree and corpus are public:
@@ -77,9 +81,10 @@ HOST=ubuntu@<ip>                     # ssh destination of the GPU host
 export AWS_PROFILE=holotype
 ```
 
-Without AWS credentials, add `--config aws_no_sign_request=true` to the laptop commands. The rbcL tree, labeled
-tree and corpus are public, so `rubisco_prep`, `rubisco_inputs` and `rubisco` work this way. The trained weights
-(`retrain=false`) are not public yet.
+Without AWS credentials, add `--config aws_no_sign_request=true` to the laptop commands. Everything rubisco fetches
+is public: the tree, labeled tree and corpus, and the trained weights and card curve. So `rubisco_prep`,
+`rubisco_inputs` (with or without `retrain=false`) and `rubisco` all work this way. The weights are at
+`https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/weights/model.safetensors`.
 
 ### 1–5. The model (laptop, then host, then laptop)
 

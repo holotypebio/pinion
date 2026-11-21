@@ -79,6 +79,13 @@ read with `aws s3 cp --no-sign-request s3://holotypebio-pinion/...` or over http
 
 Their sha256s are in `rubisco/source-data/corpus.pin.yaml`.
 
+The input tree is archived here rather than fetched from Nextstrain, because a Nextstrain dataset changes bytes
+with every re-upload. The browsable copy,
+[nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL),
+has the same tree and root sequence; only its display metadata differs. Downloaded and run through these scripts
+(2026-11-20), it reproduced the pinned corpus byte for byte (`ab0cbc39…`), along with the held-out split. Only the
+labeled tree's metadata differed.
+
 `snakemake --cores 1 rubisco_publish_prep` uploads a gated build. It needs AWS credentials, and its rules are:
 - the build must come from a clean checkout, so `meta.json` names a commit;
 - each object carries its sha256 as metadata (`x-amz-meta-sha256`);

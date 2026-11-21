@@ -9,6 +9,13 @@ manuscript uses.
 
 `snakemake -c1` regenerates the figure data from the committed seams.
 
+For rubisco, everything upstream of those seams is public, in the S3 bucket `holotypebio-pinion`:
+- `snakemake -c4 rubisco_prep` rebuilds the substitutions corpus from the pinned phylogeny and checks it byte for
+  byte against the pins.
+- `snakemake -c4 rubisco_inputs --config retrain=false` fetches the model's inputs and the trained weights.
+
+Without AWS credentials, add `aws_no_sign_request=true` to `--config`.
+
 ## Analyses
 
 Empirical analyses live in top-level per-analysis subdirectories, each wired into the workflow via
@@ -16,6 +23,11 @@ Empirical analyses live in top-level per-analysis subdirectories, each wired int
 and generated files in a gitignored `data/` and commits its small reproducibility seam under
 `source-data/`.
 
+- [`substitutions/`](substitutions/README.md) — the substitutions prep stage. It turns a protein's pinned
+  phylogeny into the labeled tree and substitutions corpus that `model/` trains on, via tip dereplication,
+  held-out clades and one record per observed point substitution. A gate checks the rebuild byte for byte against
+  the pins (`snakemake rubisco_prep`). Rubisco (rbcL) is covered so far; S9's corpora are still fetched from
+  their pins.
 - [`model/`](model/README.md) — the model stage shared by every protein under `proteins:` in `config.yaml`
   (`s9`, `rubisco`). It pools a protein's pinned upstream trees into one corpus, co-trains and scores with
   [`manifold`](https://github.com/holotypebio/manifold) on a CUDA host (`<protein>_gpu --config gpu=true`), and

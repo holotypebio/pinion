@@ -8,8 +8,8 @@
 # auspice_<src> pair in <protein>/source-data/corpus.pin.yaml), pooled in this order under its recipe's data.group
 # (one kappa). `scored` (default: all sources) are the trees whose every branch is scored and every node forwarded
 # on the GPU host (branch fitness, per-node log-probs) and annotated. The rest is by convention: recipe
-# <protein>/configs/<protein>.yaml (train.run_name = <protein>), pins in <protein>/source-data/, weights on S3 under
-# next-step-prediction/<protein>/.
+# <protein>/configs/<protein>.yaml (train.run_name = <protein>), pins in <protein>/source-data/, weights on S3 at the
+# URL in <protein>/source-data/model.pin.yaml.
 proteins:
   # S9: bacterial ribosomal protein S9 (bac120 / PF00380.20), pooled across five phyla under one shared kappa.
   s9:
@@ -30,8 +30,8 @@ retrain: true
 gpu: false
 
 # Set true to fetch without AWS credentials (passes --no-sign-request to every aws s3 cp). That only reaches public
-# assets: rubisco's input tree, labeled tree and corpus in holotypebio-pinion. S9's corpora and the model weights are
-# still in private buckets.
+# assets: everything rubisco needs (input tree, labeled tree, corpus, weights and card curve) is in holotypebio-pinion.
+# S9's corpora and weights are still in private buckets.
 aws_no_sign_request: false
 
 # manifold is the GPU-host tool that runs train-card / eval-card for the model stage. It is NOT needed on a laptop

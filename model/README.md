@@ -112,18 +112,19 @@ aws sts get-caller-identity
 ```
 
 Laptop blocks read from three buckets:
-- **`holotypebio-pinion`** is public. It holds rubisco's input tree, labeled tree and corpus, from the
-  [substitutions prep stage](../substitutions/README.md). Without credentials, add
-  `--config aws_no_sign_request=true`.
+- **`holotypebio-pinion`** is public. It holds everything rubisco needs: the input tree, labeled tree and corpus
+  from the [substitutions prep stage](../substitutions/README.md), and the trained weights and card curve. Without
+  credentials, add `--config aws_no_sign_request=true`.
 - **`s3://pegasus-training-data`** holds S9's corpora and needs read access.
-- **`s3://pegasus-model-weights`** holds all model weights and needs read access.
+- **`s3://pegasus-model-weights`** holds S9's weights and needs read access.
 
-Publishing needs write access to the model bucket (weights) or to `holotypebio-pinion` (prep builds). No access
-keys are stored anywhere.
+Publishing needs write access to the bucket named in the pin: `holotypebio-pinion` for rubisco (weights and prep
+builds), the model bucket for S9. No access keys are stored anywhere.
 
-Rubisco's corpus pin moved to `holotypebio-pinion` on 2026-11-20 with unchanged bytes. A checkout that fetched it
-before then needs a one-time `snakemake --cm rubisco/data/rbcL.jsonl.zst`; without it, the changed URL makes
-Snakemake re-fetch the corpus and rebuild everything downstream of it.
+Rubisco's corpus and weights pins moved to `holotypebio-pinion` on 2026-11-20 with unchanged bytes. A checkout that
+fetched the corpus before then needs a one-time `snakemake --cm rubisco/data/rbcL.jsonl.zst`; without it, the changed
+URL makes Snakemake re-fetch the corpus and rebuild everything downstream of it. The fetched weights carry no such
+record, so they need nothing.
 
 ### 2. Fetch and build the inputs (laptop)
 
