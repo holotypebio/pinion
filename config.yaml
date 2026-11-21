@@ -29,7 +29,9 @@ retrain: true
 # synced back from the host, are plain inputs that a laptop build can never schedule or delete.
 gpu: false
 
-# Flip to true once the S3 buckets are public (passes --no-sign-request to every aws s3 cp).
+# Set true to fetch without AWS credentials (passes --no-sign-request to every aws s3 cp). That only reaches public
+# assets: rubisco's input tree, labeled tree and corpus in holotypebio-pinion. S9's corpora and the model weights are
+# still in private buckets.
 aws_no_sign_request: false
 
 # manifold is the GPU-host tool that runs train-card / eval-card for the model stage. It is NOT needed on a laptop

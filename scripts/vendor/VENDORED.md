@@ -29,12 +29,15 @@ These three files are **verbatim copies** from the `substitutions` data-prep rep
 - **source commit:** `b82d238b73be90b5188a270ed1801a3569c88460` (the commit these files were vendored from).
   The three files are byte-identical (`git diff` empty) through both pinned data-prep commits:
   - `5ecb09d…`: `s9/source-data/corpus.pin.yaml` (the 5-phylum rerooted S9 rebuild)
-  - `ecc1dc0…`: `rubisco/source-data/corpus.pin.yaml` (the rbcL build)
+  - `3f153eb`: `rubisco/source-data/corpus.pin.yaml` (the rbcL build)
 
   So one copy reconstructs both. If an analysis re-pins to a newer data-prep commit, re-check that
   `git diff b82d238 <commit> -- scripts/{build_substitutions,genetic_code,provenance}.py` is still empty before
   trusting it (and re-vendor + re-run every analysis's gate if not).
 - files: `build_substitutions.py`, `genetic_code.py`, `provenance.py`
+- **In-repo copy:** `substitutions/scripts/` holds the same three files. That is the substitutions prep stage,
+  which rebuilds the rubisco corpus. Its gate (`substitutions/gate.py`) fails if they ever differ from these
+  copies. These copies stay here because seven scripts and two model-stage rules load them from this directory.
 
 ## Why vendored
 

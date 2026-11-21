@@ -1,21 +1,24 @@
 # Pinned source data for the rubisco (green-plant rbcL, Rubisco large subunit) experiment.
 #
-# One codon-aware full-CDS rbcL phylogeny across Viridiplantae (upstream analysis `rubisco-nt-full-rbcL`,
-# defaults/rubisco.yaml in the substitutions repo), built from the curated tree of the rubisco repo (NCBI snapshot
-# 2026-10-09; reviewed exclusions, IQ-TREE inside literature backbone constraints, 492 codons): 61,193 tips ->
-# 53,934 after tip dereplication (prune_tree max_per_parent=4), 91,638 nodes. Rooted upstream
-# (Chlorophyta/Streptophyta), so no reroot and no outlier pruning. One source, `rbcL` (corpus_rbcL + auspice_rbcL):
-# its records already carry the recipe's group `rubisco-nt-full-rbcL` (one kappa), so the model stage's pool of
-# this one source is its own records, byte for byte. 166,006 records (155,173 train / 10,833 test; 63,693 nonsyn).
-# data-prep tag: rubisco-corpus-rbcL-derep4-v2   (v1: data_prep_commit ecc1dc0, tree of 2026-10-11, superseded)
-# data_prep_commit: 3f153eb   (substitutions; clean, built_at 2026-10-13T21:00:54Z)
+# One codon-aware full-CDS rbcL phylogeny across Viridiplantae (analysis `rubisco-nt-full-rbcL`), built from the
+# curated tree of the rubisco repo (NCBI snapshot 2026-10-09; reviewed exclusions, IQ-TREE inside literature backbone
+# constraints, 492 codons): 61,193 tips -> 53,934 after tip dereplication (prune_tree max_per_parent=4), 91,638
+# nodes. Rooted upstream (Chlorophyta/Streptophyta), so no reroot and no outlier pruning. One source, `rbcL`
+# (corpus_rbcL + auspice_rbcL): its records already carry the recipe's group `rubisco-nt-full-rbcL` (one kappa), so
+# the model stage's pool of this one source is its own records, byte for byte. 166,006 records (155,173 train /
+# 10,833 test; 63,693 nonsyn).
 #
-# The corpus + auspice sha256/bytes are prefilled from the upstream S3 meta.json `outputs`, so the first fetch is a
-# cross-check against what upstream recorded (not trust-on-first-use); a mismatch fails the fetch rule
-# (scripts/verify_pin.py). mlm_narrow is built locally (model_narrow_mlm_corpus) and IS trust-on-first-use:
-# the first build records its sha, later builds must match it.
+# The substitutions prep stage (substitutions/, `snakemake rubisco_prep`) rebuilds auspice_rbcL and corpus_rbcL from
+# tree_rbcL and checks them against these pins byte for byte. prep_stage_commit is the pinion commit whose clean
+# build passed that gate and was published; data_prep_commit is the data-prep commit that first built the same bytes
+# (2026-10-13). The three live in the public bucket holotypebio-pinion
+# (https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/), so fetching them needs no AWS
+# credentials with `--config aws_no_sign_request=true`; a mismatch fails the fetch rule (scripts/verify_pin.py).
+# mlm_narrow is built locally (model_narrow_mlm_corpus) and IS trust-on-first-use: the first build records its sha,
+# later builds must match it.
 tag: rubisco-corpus-rbcL-derep4-v2
 data_prep_commit: 3f153eb
+prep_stage_commit: 5449b78
 assets:
   # Input tree of the substitutions prep stage (substitutions/substitutions.smk, `snakemake rubisco_prep`), which
   # rebuilds auspice_rbcL and corpus_rbcL from it and checks both against their pins. These are the exact bytes the
@@ -26,14 +29,14 @@ assets:
     sha256: "9ee55bc5873a6eb6c92524cb8fec8d406e343c5fc134d47798eeef516949cc04"
     bytes: 61014990
   corpus_rbcL:
-    s3: "s3://pegasus-training-data/substitutions/rubisco-nt-full-rbcL/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/rubisco/prep/rbcL/substitutions.jsonl.zst"
     sha256: "ab0cbc39831a2566530936bc107901f1fa7aeb7cc3a1e59bb0f9ce433d4ca432"
     bytes: 3386250
   # Labeled Auspice tree (node_id-stamped, train/test-split, tip-dereplicated). Three consumers: the narrow MLM
   # corpus (every train node), the uncapped scoring corpus (every branch), and the fitness annotation. `analysis`
   # is its node_id namespace: node_id = sha256("{analysis}|{name}")[:20], the same hash as the corpus child_id.
   auspice_rbcL:
-    s3: "s3://pegasus-training-data/substitutions/rubisco-nt-full-rbcL/auspice.json"
+    s3: "s3://holotypebio-pinion/rubisco/prep/rbcL/auspice.json"
     analysis: "rubisco-nt-full-rbcL"
     sha256: "6ce0ebd02f7ba4bac23eb70b943be6d6945f3a2e971f4f930d7974e02ebda36d"
     bytes: 62372507

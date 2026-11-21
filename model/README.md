@@ -111,8 +111,19 @@ aws sso login --profile holotype                                # about weekly
 aws sts get-caller-identity
 ```
 
-Laptop blocks need read access to `s3://pegasus-training-data` and `s3://pegasus-model-weights`. Publishing also
-needs write access to the model bucket. No access keys are stored anywhere.
+Laptop blocks read from three buckets:
+- **`holotypebio-pinion`** is public. It holds rubisco's input tree, labeled tree and corpus, from the
+  [substitutions prep stage](../substitutions/README.md). Without credentials, add
+  `--config aws_no_sign_request=true`.
+- **`s3://pegasus-training-data`** holds S9's corpora and needs read access.
+- **`s3://pegasus-model-weights`** holds all model weights and needs read access.
+
+Publishing needs write access to the model bucket (weights) or to `holotypebio-pinion` (prep builds). No access
+keys are stored anywhere.
+
+Rubisco's corpus pin moved to `holotypebio-pinion` on 2026-11-20 with unchanged bytes. A checkout that fetched it
+before then needs a one-time `snakemake --cm rubisco/data/rbcL.jsonl.zst`; without it, the changed URL makes
+Snakemake re-fetch the corpus and rebuild everything downstream of it.
 
 ### 2. Fetch and build the inputs (laptop)
 
@@ -226,20 +237,25 @@ Take hemoglobin, with two upstream trees, as an example:
    Keep `save_steps` a multiple of `card_eval_steps`, because `model_select_ckpt` needs a card eval at a saved
    step. Memory grows with sequence length: rbcL (~475 aa) peaks at ~48 GB at batch 16, S9 (~130 aa) at ~31 GB.
 2. **Corpus pin:** `hemoglobin/source-data/corpus.pin.yaml`. Each source needs both assets, with `sha256` and
-   `bytes` taken from the upstream S3 `meta.json`:
+   `bytes` of a gated build from the [substitutions prep stage](../substitutions/README.md), plus the input tree it
+   was built from:
 
    ```yaml
    assets:
+     tree_hba:                                   # the prep stage's input tree
+       s3: "s3://holotypebio-pinion/hemoglobin/prep/hba/auspice_unpruned.json"
+       sha256: "…"
+       bytes: …
      corpus_hba:
-       s3: "s3://pegasus-training-data/substitutions/<analysis>/substitutions.jsonl.zst"
+       s3: "s3://holotypebio-pinion/hemoglobin/prep/hba/substitutions.jsonl.zst"
        sha256: "…"
        bytes: …
      auspice_hba:
-       s3: "s3://pegasus-training-data/substitutions/<analysis>/auspice.json"
-       analysis: "<analysis>"                    # the upstream analysis name (the tree's node_id namespace)
+       s3: "s3://holotypebio-pinion/hemoglobin/prep/hba/auspice.json"
+       analysis: "<analysis>"                    # the tree's node_id namespace
        sha256: "…"
        bytes: …
-     # … the same pair for hbb …
+     # … the same three for hbb …
      mlm_narrow:                                 # built locally; recorded on the first build (trust-on-first-use)
        path: "hemoglobin/data/mlm/narrow.faa.zst"
        sha256: "<recorded on first fetch>"

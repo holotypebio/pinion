@@ -1,7 +1,7 @@
 # Rubisco: rbcL substitution analysis
 
 Co-train an ESM-C substitution predictor on realized substitutions in green-plant **rbcL** (the Rubisco large
-subunit; one codon-aware full-CDS phylogeny across Viridiplantae, upstream analysis `rubisco-nt-full-rbcL`),
+subunit; one codon-aware full-CDS phylogeny across Viridiplantae, analysis `rubisco-nt-full-rbcL`),
 against a narrow rbcL-specific MLM rehearsal corpus. Then score it with the held-out report card and carry
 per-branch fitness back onto the tree. This is the [S9 primary](../s9/README.md) recipe applied unchanged: λ=0.5,
 ~1 epoch, contextual μ, one κ, block dropout off, mask-only MLM. The heavy co-train and scoring run with
@@ -12,10 +12,12 @@ per-branch fitness back onto the tree. This is the [S9 primary](../s9/README.md)
 ```
 configs/
   rubisco.yaml            # manifold recipe = s9/configs/s9.yaml with only group/run_name/project changed
+  substitutions.yaml      # the substitutions prep stage's settings for rbcL (public S3 prefix, gene)
 scripts/                  # the context analyses, the ablation's DFE supplement, the context figure build
 source-data/              # VERSIONED
-  corpus.pin.yaml         # the one source, rbcL: corpus + auspice tree (sha256 from upstream meta.json, analysis)
-                          #   + the narrow MLM corpus sha + the 8RUC structure
+  corpus.pin.yaml         # the one source, rbcL: input tree, labeled tree (+ analysis) and corpus, all in the public
+                          #   bucket holotypebio-pinion + the narrow MLM corpus sha + the 8RUC structure
+  prep/                   # the prep gate's references: rbcL.sha256 (content digests), rbcL.meta.json
   model.pin.yaml          # trained weights on S3, keyed by protein: sha256 (the model pin)
   fitness-effects/        # committed eval seam: strat.json, dfe.json, card_curve.jsonl, branch_fitness.json
                           #   + the context-free additive baseline: strat.additive.json, dfe.additive.json
@@ -49,9 +51,12 @@ are promoted from `data/` by hand.
   `model_select_ckpt` needs one at the saved step.
 - **Sequence length:** rbcL is ~475 aa vs S9's ~130, so training costs several times more per step.
 - **Upstream build:** the tree comes from the curated build in the `rubisco` repo (reviewed exclusions, IQ-TREE
-  inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The corpus is
-  substitutions commit `3f153eb` (clean). This is pin tag `-v2`; v1 (commit `ecc1dc0`, built dirty, tree of
-  2026-10-11) is superseded and remains in the S3 version history.
+  inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The pinned input
+  is that build as exported on 2026-10-13; later re-exports changed only display metadata.
+- **Corpus build:** the labeled tree and corpus are rebuilt from that tree by the
+  [substitutions prep stage](../substitutions/README.md) (`snakemake --cores 4 rubisco_prep`, under a minute). Its
+  gate checks them byte for byte against `corpus.pin.yaml`. The input tree, labeled tree and corpus are public:
+  `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/{auspice_unpruned.json,auspice.json,substitutions.jsonl.zst}`.
 
 ## Reproduce
 
@@ -71,6 +76,10 @@ P=rubisco
 HOST=ubuntu@<ip>                     # ssh destination of the GPU host
 export AWS_PROFILE=holotype
 ```
+
+Without AWS credentials, add `--config aws_no_sign_request=true` to the laptop commands. The rbcL tree, labeled
+tree and corpus are public, so `rubisco_prep`, `rubisco_inputs` and `rubisco` work this way. The trained weights
+(`retrain=false`) are not public yet.
 
 ### 1–5. The model (laptop, then host, then laptop)
 
