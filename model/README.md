@@ -85,7 +85,7 @@ Each protein gets four targets:
 
 ## Reproduce
 
-Every command runs from the repo root: the laptop checkout, or `~/next-step-prediction` on the host. Snakemake
+Every command runs from the repo root: the laptop checkout, or `~/pinion` on the host. Snakemake
 reads everything after `--config` as config entries, so targets go before it. In every laptop shell, set:
 
 ```bash
@@ -103,7 +103,7 @@ There are two paths, and only steps 2 and 5 differ between them:
 
 ```bash
 brew install python@3.12 awscli zstd                          # macOS: Python 3.12, AWS CLI v2, zstd
-git clone git@github.com:holotypebio/next-step-prediction.git && cd next-step-prediction
+git clone git@github.com:holotypebio/pinion.git && cd pinion
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt                                # snakemake, numpy, torch (CPU/MPS), ...
 git clone git@github.com:holotypebio/manifold.git ../manifold   # source of the host's manifold installs
@@ -137,7 +137,7 @@ Snakemake on the host sees the inputs as up to date and schedules only the GPU j
 REF=$(python -c "import yaml; print(yaml.safe_load(open('config.yaml'))['manifold']['ref'])")
 git -C ../manifold fetch --tags origin
 git -C ../manifold archive --format=tar $REF | ssh $HOST 'mkdir -p ~/manifold && tar -x -C ~/manifold'
-{ git ls-files; cat $P/data/host-inputs.txt; } | rsync -a --files-from=- . $HOST:next-step-prediction/
+{ git ls-files; cat $P/data/host-inputs.txt; } | rsync -a --files-from=- . $HOST:pinion/
 ```
 
 On the host, install uv, manifold's locked environment and Snakemake in its own venv. The `esmc` extra needs
@@ -157,7 +157,7 @@ cd ~/manifold && ~/.local/bin/uv sync --extra esmc --python 3.11 && ~/.local/bin
 ```bash
 # host
 P=rubisco
-cd ~/next-step-prediction && mkdir -p logs/$P
+cd ~/pinion && mkdir -p logs/$P
 export PATH=~/manifold/.venv/bin:$PATH CUDA_VISIBLE_DEVICES=0   # manifold's `manifold` and `python`; one GPU
 ~/snakemake-venv/bin/snakemake -n --cores 1 ${P}_gpu --config gpu=true                 # dry run: GPU jobs only
 setsid nohup ~/snakemake-venv/bin/snakemake --cores 1 ${P}_gpu --config gpu=true \
@@ -194,12 +194,12 @@ Logs are in `logs/$P/<rule>.txt`.
 
 ```bash
 # laptop
-rsync -a $HOST:next-step-prediction/$P/data/bundle/ $P/data/bundle/
+rsync -a $HOST:pinion/$P/data/bundle/ $P/data/bundle/
 
 # retrain=true only: pull the trained weights and their card curve, then pin and upload them
 mkdir -p $P/data/weights $P/data/runs/$P
-rsync -a $HOST:next-step-prediction/$P/data/weights/$P.safetensors $P/data/weights/
-rsync -a $HOST:next-step-prediction/$P/data/runs/$P/card_curve.jsonl $P/data/runs/$P/
+rsync -a $HOST:pinion/$P/data/weights/$P.safetensors $P/data/weights/
+rsync -a $HOST:pinion/$P/data/runs/$P/card_curve.jsonl $P/data/runs/$P/
 snakemake --cores 1 ${P}_publish_weights
 
 # promote the eval seam, then annotate the scored trees from it (gitignored)

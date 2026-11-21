@@ -5,14 +5,14 @@
 # Uses Bash 3-compatible syntax so the laptop's /bin/bash works on macOS.
 #
 #   HOST=user@host bash s9/scripts/pull_sweep_curves.sh
-# Env: HOST (required), REMOTE (default ~/next-step-prediction), PY (default python3).
+# Env: HOST (required), REMOTE (default ~/pinion), PY (default python3).
 # Promote the validated stage explicitly, then rebuild: see s9/README.md.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 HOST="${HOST:?set HOST=user@host}"
-REMOTE="${REMOTE:-~/next-step-prediction}"
+REMOTE="${REMOTE:-~/pinion}"
 PY="${PY:-python3}"
 SWEEP="s9/source-data/sweep/sweep.yaml"
 STAGE_ROOT="s9/data/sweep"

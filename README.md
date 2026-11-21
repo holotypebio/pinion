@@ -1,4 +1,4 @@
-# Next-substitution prediction recovers protein fitness and enables evolutionary forecasting
+# Next-substitution prediction maps protein fitness landscapes
 
 This repo is for the manuscript and the analyses behind it. Model training and scoring run through
 [`manifold`](https://github.com/holotypebio/manifold) on a GPU host. Each analysis commits a small seam of its

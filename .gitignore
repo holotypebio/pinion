@@ -1,14 +1,14 @@
 # Files created by the pipeline, which we want to keep out of git
 
 # Compiled manuscript files
-next-step-prediction.tex
-next-step-prediction.pdf
-next-step-prediction-body.tex
-next-step-prediction-supp-body.tex
-next-step-prediction-main.tex
-next-step-prediction-supp.tex
-next-step-prediction-main.pdf
-next-step-prediction-supp.pdf
+pinion.tex
+pinion.pdf
+pinion-body.tex
+pinion-supp-body.tex
+pinion-main.tex
+pinion-supp.tex
+pinion-main.pdf
+pinion-supp.pdf
 
 # press build output
 manuscript/dist/

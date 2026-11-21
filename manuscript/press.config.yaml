@@ -1,6 +1,6 @@
-entry: next-step-prediction.md  # manuscript entry file
-supplement: next-step-prediction-supp.md
-bib: next-step-prediction.bib   # BibTeX source
+entry: pinion.md  # manuscript entry file
+supplement: pinion-supp.md
+bib: pinion.bib   # BibTeX source
 theme: holotype                 # press's bundled Holotype house style
 home: { label: Holotype, href: / }  # link home, at the head of the Contents rail
 out_dir: dist

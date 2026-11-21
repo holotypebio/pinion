@@ -1,10 +1,10 @@
-# Next step prediction — manuscript
+# Pinion — manuscript
 
 `press` (not yet publicly released) renders the Markdown-ish manuscript into a themed, self-contained HTML paper with inline interactive figures, math, and citations.
 
-- Entry: `next-step-prediction.md`
-- Config: `press.config.yaml` (entry, `bib: next-step-prediction.bib`, `theme: holotype`)
-- Bibliography: `next-step-prediction.bib`
+- Entry: `pinion.md`
+- Config: `press.config.yaml` (entry, `bib: pinion.bib`, `theme: holotype`)
+- Bibliography: `pinion.bib`
 - Theme: press's bundled `holotype` theme (`press/themes/holotype/`): Martina Plantijn text and headings, justified at 19/1.6 in a 660px column; IBM Plex Sans figures, captions and byline; IBM Plex Mono section numbers hanging in the margin, dates and code; a cool near-white page; ink links with the figures' blue underline. The theme carries the licensed Martina Plantijn. The static SVG figures label in embedded Plex Sans, residues in Plex Mono.
 - Interactive figure components live in `viz/<component>/`, where press looks by default; the analyses write their render-ready data there
 
@@ -44,22 +44,22 @@ For quick PDF, `press pdf` outputs HTML to PDF. Print/PDF can't use the live int
 
 ```sh
 press figures .  # render each labelled component → figures/<slug>.png (re-run when a component or its data changes)
-press pdf .      # build + headless-print → dist/next-step-prediction.pdf (US letter, 0.65in margins)
+press pdf .      # build + headless-print → dist/pinion.pdf (US letter, 0.65in margins)
 ```
 
 `press figures` writes `figures/<slug>.png` (the `#fig:<slug>` label) as each figure's automatic static fallback, and skips any figure with an explicit `static=` override. `figures`/`pdf` use headless Chromium — install it once with `npx playwright install chromium`.
 
 ## LaTeX
 
-For a journal-grade PDF, `press tex` emits a LaTeX source that `\includegraphics` the same `figures/<slug>.png` images and cites `next-step-prediction.bib` through `plos.bst`, so references come out in PLOS style.
+For a journal-grade PDF, `press tex` emits a LaTeX source that `\includegraphics` the same `figures/<slug>.png` images and cites `pinion.bib` through `plos.bst`, so references come out in PLOS style.
 
 ```sh
 press figures .   # only if components or data changed since the last run
-press tex .       # → next-step-prediction.tex
-pdflatex next-step-prediction && bibtex next-step-prediction && pdflatex next-step-prediction && pdflatex next-step-prediction
+press tex .       # → pinion.tex
+pdflatex pinion && bibtex pinion && pdflatex pinion && pdflatex pinion
 ```
 
-The generated `next-step-prediction.tex` is a clean PLOS-style article (authblk author/affiliation block, abstract, sectioned body, math, `\cite`/`\ref`, figures via `\includegraphics`) — the natural source-submission artifact. The pdflatex byproducts (`.aux`, `.bbl`, `.log`, `.out`, `.pdf`) are build artifacts to gitignore. Requires a LaTeX install (`pdflatex`, `bibtex`).
+The generated `pinion.tex` is a clean PLOS-style article (authblk author/affiliation block, abstract, sectioned body, math, `\cite`/`\ref`, figures via `\includegraphics`) — the natural source-submission artifact. The pdflatex byproducts (`.aux`, `.bbl`, `.log`, `.out`, `.pdf`) are build artifacts to gitignore. Requires a LaTeX install (`pdflatex`, `bibtex`).
 
 ## Deploy to GitHub Pages (future)
 

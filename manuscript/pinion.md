@@ -7,19 +7,18 @@ authors:
   - name: Rayan Chikhi
   - name: Zehui Li
   - name: Sanjay Srivatsan
-date: 2026-11-18
+date: 2026-11-20
 kind: paper
 links:
   - name: holotype.org
-    url: https://holotype.org/posts/next-step-prediction
+    url: https://holotype.org/posts/pinion
   - name: github.com
-    url: https://github.com/holotypebio/next-step-prediction
+    url: https://github.com/holotypebio/pinion
 ---
 
 # Abstract
 
 Fitness scores from existing protein language models broadly correlate with experimental measurements from deep mutational scanning.
-Recent models, including neural mutation–selection models of antibody evolution, have begun to learn from substitutions inferred on phylogenies.
 Here, we develop next-substitution prediction as a population genetic training objective for protein language models, using substitutions inferred by ancestral state reconstruction on large phylogenies.
 We implement this as Pinion, a neural mutation–selection model that weights each possible mutation by its rate and by the Kimura fixation probability of its fitness effect.
 In Pinion, we co-train the next-substitution objective alongside standard masked language modeling, improving on either objective alone for synthetic lattice proteins and empirical proteins.
@@ -600,6 +599,6 @@ Placebos are pure-C3 internal branches matched to each origin by taxonomy, size 
 
 ## Reproducible research
 
-All data, analysis workflows and figure generation code are openly available in the GitHub repo [github.com/holotypebio/next-step-prediction](https://github.com/holotypebio/next-step-prediction).
+All data, analysis workflows and figure generation code are openly available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
 Code for lattice protein simulations is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).

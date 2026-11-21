@@ -63,7 +63,7 @@ There are three tiers:
 - **Retrain from scratch (`retrain=true`, the default).** Steps 1–8: about 3 h on one H100 for the primary model
   (step 4), plus ~26 h for the ablation at one arm at a time (step 7).
 
-Run every command from the repo root: the laptop checkout, or `~/next-step-prediction` on the host. In every
+Run every command from the repo root: the laptop checkout, or `~/pinion` on the host. In every
 laptop shell, first set:
 
 ```
@@ -130,7 +130,7 @@ The ablation needs a second manifold environment at `ablation.yaml`'s `manifold_
 `s9-ablation`), which adds the three flags the arms set. It runs on the step-4 host, which already holds the
 inputs and the primary's weights. The dispatcher checks those weights against `weights.sha256` in `ablation.yaml`.
 After a retrain, first set that value to the new sha256 in `model.pin.yaml`, then re-ship the file with
-`rsync -aR rubisco/source-data/ablation/ablation.yaml $HOST:next-step-prediction/`. The host can run the ablation
+`rsync -aR rubisco/source-data/ablation/ablation.yaml $HOST:pinion/`. The host can run the ablation
 while the laptop does step 6.
 
 ```
@@ -142,7 +142,7 @@ git -C ../manifold archive --format=tar $ABL | ssh $HOST 'mkdir -p ~/manifold-ab
 ```
 # host
 cd ~/manifold-ablation && ~/.local/bin/uv sync --extra esmc --python 3.11 && ~/.local/bin/uv pip install httpx
-cd ~/next-step-prediction
+cd ~/pinion
 
 # Pre-flight: 20 steps per training arm, plus the unmodified base recipe end to end (its step-0 held-out
 # nonsynonymous information gain must land on the committed card curve's 0.2023), plus an eval of the two arms
@@ -164,8 +164,8 @@ tail -f logs/rubisco/ablation.out      # ends "=== ablation finished: all 12 arm
 
 ```
 # laptop
-rsync -a $HOST:next-step-prediction/rubisco/data/ablation/ rubisco/data/ablation/   # one bundle per arm
-rsync -a $HOST:next-step-prediction/rubisco/data/bundle/logp.aa.npz rubisco/data/bundle/
+rsync -a $HOST:pinion/rubisco/data/ablation/ rubisco/data/ablation/   # one bundle per arm
+rsync -a $HOST:pinion/rubisco/data/bundle/logp.aa.npz rubisco/data/bundle/
 snakemake --cores 1 rubisco_ablation_scores rubisco_ablation_aa_dfe
 cp rubisco/data/ablation/scores.json rubisco/source-data/ablation/
 cp rubisco/data/ablation/curves/*.jsonl rubisco/source-data/ablation/curves/
@@ -188,7 +188,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3,4 LANES=5 ARMS_ONLY="seed1 seed2 lambda0 lambda025 
 ```bash
 # laptop
 for arm in seed1 seed2 lambda0 lambda025 lambda075; do
-    rsync -a "$HOST:next-step-prediction/rubisco/data/ablation/$arm/" "rubisco/data/ablation/$arm/"
+    rsync -a "$HOST:pinion/rubisco/data/ablation/$arm/" "rubisco/data/ablation/$arm/"
     python scripts/build_ablation_scores.py --manifest rubisco/source-data/ablation/ablation.yaml \
         --bundles rubisco/data/ablation --out rubisco/source-data/ablation/scores.json --add-arm "$arm"
 done

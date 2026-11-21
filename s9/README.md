@@ -50,7 +50,7 @@ There are three tiers:
   include steps 6–7 to regenerate every S9 seam. The sweep and ablation dispatchers train their own arms
   regardless of the primary workflow's `retrain` setting.
 
-Run commands from the repo root: the laptop checkout, or `~/next-step-prediction` on the host. Blocks say which
+Run commands from the repo root: the laptop checkout, or `~/pinion` on the host. Blocks say which
 machine runs them. Snakemake targets go **before** `--config`, since everything after it is parsed as config.
 
 The primary and sweep use `~/manifold` at `65c6db7`; the ablation uses `~/manifold-ablation` at `40cf93a`.
@@ -95,12 +95,12 @@ default below runs arms sequentially on one 80 GB GPU. `GPUS=N` uses N lanes, on
 ```bash
 # laptop
 snakemake --cores 1 s9/data/atlas-500k.faa.zst
-rsync -aR s9/data/atlas-500k.faa.zst "$HOST:next-step-prediction/"
+rsync -aR s9/data/atlas-500k.faa.zst "$HOST:pinion/"
 ```
 
 ```bash
 # host
-cd ~/next-step-prediction && mkdir -p logs/s9
+cd ~/pinion && mkdir -p logs/s9
 DRY_RUN=1 bash s9/scripts/run_sweep.sh
 SMOKE=1 bash s9/scripts/run_sweep.sh 2>&1 | tee logs/s9/sweep_smoke.out
 GPUS=1 setsid nohup bash s9/scripts/run_sweep.sh > logs/s9/sweep.out 2>&1 < /dev/null &
@@ -122,7 +122,7 @@ HOST="$HOST" bash s9/scripts/pull_sweep_curves.sh && \
     cp s9/data/sweep/curves/{anchor,lam0,lam1,mlmnarrow,nlam0,nlam1}.jsonl s9/source-data/sweep/curves/
 ```
 
-The pull helper defaults to remote `~/next-step-prediction` (`REMOTE` overrides it). It requires a complete,
+The pull helper defaults to remote `~/pinion` (`REMOTE` overrides it). It requires a complete,
 valid curve for every arm before replacing the staged set under `s9/data/sweep/curves/`. Missing or partial
 remote runs fail without modifying the committed curves. The `cp` is the promotion step; `&&` prevents a
 failed pull from promoting an older staged set.
@@ -146,13 +146,13 @@ git -C ../manifold archive --format=tar "$ABL" | ssh "$HOST" 'mkdir -p ~/manifol
 rsync -aR s9/source-data/model.pin.yaml s9/source-data/ablation/ablation.yaml \
     s9/source-data/fitness-effects/strat.json s9/source-data/fitness-effects/dfe.json \
     s9/source-data/fitness-effects/card_curve.jsonl s9/source-data/fitness-effects/branch_fitness.json \
-    "$HOST:next-step-prediction/"
+    "$HOST:pinion/"
 ```
 
 ```bash
 # host
 cd ~/manifold-ablation && ~/.local/bin/uv sync --extra esmc --python 3.11 && ~/.local/bin/uv pip install httpx
-cd ~/next-step-prediction
+cd ~/pinion
 
 # Separate smoke runs: 20 steps for each training arm plus the unmodified base recipe,
 # followed by evaluation of the aa and mu_uniform arms' new scoring paths.
@@ -194,7 +194,7 @@ are in [the λ-profile note](../notes/2026-10-30-lambda-profile.md).
 
 ```bash
 # laptop: all five pinned trees from step 2 are needed by this join, as well as the pooled corpus.
-rsync -a "$HOST:next-step-prediction/s9/data/ablation/" s9/data/ablation/
+rsync -a "$HOST:pinion/s9/data/ablation/" s9/data/ablation/
 snakemake --cores 1 s9_ablation_scores
 cp s9/data/ablation/scores.json s9/source-data/ablation/
 cp s9/data/ablation/curves/*.jsonl s9/source-data/ablation/curves/
@@ -217,7 +217,7 @@ CUDA_VISIBLE_DEVICES=5,6,7 LANES=5 ARMS_ONLY="seed1 seed2 lambda0 lambda025 lamb
 ```bash
 # laptop
 for arm in seed1 seed2 lambda0 lambda025 lambda075; do
-    rsync -a "$HOST:next-step-prediction/s9/data/ablation/$arm/" "s9/data/ablation/$arm/"
+    rsync -a "$HOST:pinion/s9/data/ablation/$arm/" "s9/data/ablation/$arm/"
     python scripts/build_ablation_scores.py --manifest s9/source-data/ablation/ablation.yaml \
         --bundles s9/data/ablation --out s9/source-data/ablation/scores.json --add-arm "$arm"
 done
