@@ -1,6 +1,6 @@
 # Rubisco: rbcL substitution analysis
 
-Co-train an ESM-C substitution predictor on realized substitutions in green-plant **rbcL** (the Rubisco large
+Co-train an ESMC substitution predictor on realized substitutions in green-plant **rbcL** (the Rubisco large
 subunit; one codon-aware full-CDS phylogeny across Viridiplantae, analysis `rubisco-nt-full-rbcL`),
 against a narrow rbcL-specific MLM rehearsal corpus. Then score it with the held-out report card and carry
 per-branch fitness back onto the tree. This is the [S9 primary](../s9/README.md) recipe applied unchanged: λ=0.5,
@@ -246,7 +246,7 @@ information gain `ΔI = I_full − I_add` (plus a shared mutation-only γ=0 null
 candidate-capture curves. See `../notes/2026-10-14-rubisco-context-dependence-spec.md`.
 
 This runs **on the laptop, no GPU** (Reproduce step 6). The only model-derived input is the contextual mutation
-supply μ, computed from the frozen model's DNA-only `MuHead` (vendored at `scripts/vendor/mu_head.py`, no ESM-C
+supply μ, computed from the frozen model's DNA-only `MuHead` (vendored at `scripts/vendor/mu_head.py`, no ESMC
 trunk — validated to ~1e-4 against the GPU dump); the candidate enumeration is `scripts/vendor/candidates.py` and
 the per-parent residue→alignment-column map is rebuilt from the tree via the vendored `parent_orf_and_map`. The
 frozen contextual model's held-out numbers (the +2.40-nat anchor) are read straight from the committed
@@ -412,8 +412,8 @@ source-data/ablation/
 |---|---|---|
 | `primary` | nothing — the committed recipe, re-scored as the anchor | no (pinned weights) |
 | `seed1`, `seed2` | nothing but `train.seed` (1, 2; the primary ran at 42): the retraining noise floor | yes |
-| `zeroshot` | no fine-tuning at all: raw ESM-C, κ=1, every mutation equally likely | no |
-| `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
+| `zeroshot` | no fine-tuning at all: raw ESMC, κ=1, every mutation equally likely | no |
+| `frozen` | the ESMC trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
 | `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
 | `lambda0` | MLM only: co-train mix λ=0, so the readout is untrained (κ=1, μ≡1) | yes |

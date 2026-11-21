@@ -156,7 +156,7 @@ rule rubisco_context_gain:
     contextual model and a mutation-only (gamma=0) null (Analysis 1 of the context-dependence spec).
 
     Laptop CPU, no GPU: the only model-derived input is the contextual mutation supply mu, computed from the
-    frozen model's DNA-only MuHead (vendored, no ESM-C trunk); the frozen model's held-out numbers are read from
+    frozen model's DNA-only MuHead (vendored, no ESMC trunk); the frozen model's held-out numbers are read from
     the committed bundle (strat.json). Writes context_gain.json + strat.additive.json + dfe.additive.json to the
     gitignored rubisco/data/context/; promote to the committed seam by hand (cp -> source-data/context/ and
     source-data/fitness-effects/, then commit), exactly as the eval bundle is promoted."""

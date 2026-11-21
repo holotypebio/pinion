@@ -24,7 +24,7 @@ scikit-learn
 umap-learn
 # For the rubisco context analyses (rubisco/scripts/context_gain.py, effect_shifts.py, dnds_calibration.py): torch runs
 # the trained model's DNA-only mutation-spectrum head (scripts/vendor/mu_head.py) on CPU or MPS, and safetensors
-# loads its weights from the model file. No ESM-C and no manifold.
+# loads its weights from the model file. No ESMC and no manifold.
 torch
 safetensors
 # For the rubisco ablation's supplementary SVG (rubisco/scripts/build_ablation_dfe_figure.py): fonttools subsets the

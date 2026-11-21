@@ -4,7 +4,7 @@
 [`config.yaml`](../config.yaml). The steps are:
 
 1. Fetch the protein's pinned upstream trees and pool them into one training corpus.
-2. Co-train ESM-C against a narrow MLM rehearsal corpus built from the same trees.
+2. Co-train ESMC against a narrow MLM rehearsal corpus built from the same trees.
 3. Score the model with the held-out report card, then carry per-branch fitness and per-node log-probabilities back
    onto the trees.
 
@@ -154,7 +154,7 @@ git -C ../manifold archive --format=tar $REF | ssh $HOST 'mkdir -p ~/manifold &&
 
 On the host, install uv, manifold's locked environment and Snakemake in its own venv. The `esmc` extra needs
 Python 3.11. `esm` imports httpx, which the lock includes only for Python ≥ 3.12, so it is installed separately.
-ESM-C 600M downloads from Hugging Face (ungated) on first use.
+ESMC 600M downloads from Hugging Face (ungated) on first use.
 
 ```bash
 # host

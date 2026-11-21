@@ -14,7 +14,7 @@
 # score an IDENTICAL card-eval subsample (train IG via np.random.default_rng(0) over 2000 records, train DFE via
 # default_rng(1) over 4000 nonsyn fixations — neither depends on train.seed), so arms are directly comparable.
 #
-# Provenance: trained on a Lambda 8×A100-80GB box (manifold 65c6db7, ESM-C esmc_600m, torch 2.9.1+cu128),
+# Provenance: trained on a Lambda 8×A100-80GB box (manifold 65c6db7, ESMC esmc_600m, torch 2.9.1+cu128),
 # 2026-10-09. The earlier H100 anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
 # but info-gain differing ~0.1-0.4% (cross-hardware float rounding) — hence the same-hardware re-run.
 

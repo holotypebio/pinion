@@ -22,7 +22,7 @@ data:
 loss:
   lambda_subst: 0.5
   parent_dropout: 0
-  dropout: 0                                # ESM-C block-output dropout OFF (the MLM-confound resolution)
+  dropout: 0                                # ESMC block-output dropout OFF (the MLM-confound resolution)
   mlm_mask_only: true                       # mask-only MLM (not BERT 80/10/10)
   label_smooth: 0.0
 optim:

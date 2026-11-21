@@ -4,7 +4,7 @@
 # scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place, as
 # in source-data/sweep/sweep.yaml. The rubisco ablation (rubisco/source-data/ablation/) runs the same twelve arms.
 #
-# The primary ("blue dot") model is ESM-C 600M fine-tuned on the pooled 5-phylum S9 corpus, co-trained at
+# The primary ("blue dot") model is ESMC 600M fine-tuned on the pooled 5-phylum S9 corpus, co-trained at
 # λ=0.5 against the narrow MLM corpus for 1 epoch (10,000 steps at batch 16), with a contextual mutation-
 # spectrum head and the Kimura fixation law: configs/s9.yaml, unmodified. Each arm changes ONE
 # lever against it and is scored on the same held-out split, so the table reads as a decomposition of the
@@ -92,12 +92,12 @@ arms:
     note: "the second same-recipe re-run, as seed1"
 
   - id: zeroshot
-    label: "No fine-tuning (ESM-C as published)"
+    label: "No fine-tuning (ESMC as published)"
     train: false
     ckpt: "init"
     overrides: {model.mu_head: none}
     note: >
-      raw ESM-C with κ=1 and μ≡1 — the honest zero-shot floor. It replaces the text's "~0.5": the 0.44 at
+      raw ESMC with κ=1 and μ≡1 — the honest zero-shot floor. It replaces the text's "~0.5": the 0.44 at
       step 0 of the primary's card curve still had an untrained random contextual mu head in the readout.
 
   - id: frozen
@@ -105,7 +105,7 @@ arms:
     train: true
     run: s9_ab_frozen
     overrides: {model.freeze: all, train.run_name: s9_ab_frozen}
-    note: "fits κ and the mutation spectrum on top of unchanged ESM-C: the gain from fine-tuning the trunk"
+    note: "fits κ and the mutation spectrum on top of unchanged ESMC: the gain from fine-tuning the trunk"
 
   - id: mu_uniform
     label: "Uniform mutation rates"

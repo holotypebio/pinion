@@ -160,7 +160,7 @@
   },
   {
    "id": "zeroshot",
-   "label": "No fine-tuning (ESM-C as published)",
+   "label": "No fine-tuning (ESMC as published)",
    "alphabet": "nt",
    "kappa": 1.0,
    "values": {

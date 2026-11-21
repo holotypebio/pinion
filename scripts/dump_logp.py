@@ -2,7 +2,7 @@
 """Dump the frozen model's per-node, per-site 20-AA log-probabilities over the whole rbcL tree.
 
 For EVERY node of the Auspice tree (reconstructed internal ancestors AND observed leaves) this forwards
-the node's own ORF-aa through the ESM-C trunk and keeps the per-residue log-prob distribution over the 20
+the node's own ORF-aa through the ESMC trunk and keeps the per-residue log-prob distribution over the 20
 amino acids p_i(a | node sequence). That tensor is the raw material for the mutational-preference-profile
 embedding (spec analysis 2): the scaled effect of any swap is gamma_{i,v} = kappa*(logp_i(v) - logp_i(r_i)),
 and the per-site-centered profile feeds PCA/UMAP; the nucleotide-accessible subset gives the per-node
@@ -11,7 +11,7 @@ positive-selection count. Downstream work is laptop/CPU (``rubisco/scripts/prefe
 This is the ``score_gamma.py`` forward (``logp = log_softmax(trunk(...))``, same model construction, same one
 shared fixation-regime kappa) but keeping the FULL 20-AA distribution at every residue instead of gathering
 candidate columns, and ranging over all tree nodes (via the Auspice walk, like
-``build_narrow_mlm_corpus.tree_nodes``) rather than corpus parents. The ESM-C forward depends only on the
+``build_narrow_mlm_corpus.tree_nodes``) rather than corpus parents. The ESMC forward depends only on the
 gap-stripped ORF-aa *string*, so identical sequences are forwarded once (deduped); the alignment-column
 placement is kept per node, because the same string can occupy different columns under different gap
 patterns. Runs on a CUDA GPU host in the manifold env (imports manifold + torch); not laptop-runnable.

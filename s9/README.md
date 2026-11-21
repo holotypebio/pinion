@@ -1,6 +1,6 @@
 # S9: ribosomal protein S9 substitution analysis
 
-Co-train an ESM-C substitution predictor on realized bacterial ribosomal-protein-S9 substitutions
+Co-train an ESMC substitution predictor on realized bacterial ribosomal-protein-S9 substitutions
 (bac120 / PF00380.20), **pooled across five phyla** (actino + bacillota + bacter + cyano + pseudo)
 under a single shared kappa with contextual mu, against a narrow S9-specific MLM rehearsal corpus, then score it
 with a held-out report card. This directory is the reproducible driver; the heavy co-train + scoring
@@ -314,7 +314,7 @@ row for the component's `panels` option, which shows a subset or builds the grid
 `panels="broad,broad+narrow,all"`).
 
 > **λ=0 is a degenerate arm.** With no substitution-loss gradient the readout never trains, so κ stays pinned at
-> its 1.0 init and μ is untrained — the panel shows raw ESM-C ℓ scored at κ=1, a real endpoint but not a fit model.
+> its 1.0 init and μ is untrained — the panel shows raw ESMC ℓ scored at κ=1, a real endpoint but not a fit model.
 
 > **Pin note.** `corpus.pin.yaml` pins all five phyla, and `model.pin.yaml`'s `s9` entry names the
 > primary **one-epoch narrow** weights (`b0325c4…`) that produced the committed bundle and the Figure 9 panel,
@@ -340,8 +340,8 @@ source-data/ablation/
 |---|---|---|
 | `primary` | nothing — the committed recipe, re-scored as the anchor | no (pinned weights) |
 | `seed1`, `seed2` | nothing but `train.seed` (1, 2; the primary ran at 42): the retraining noise floor | yes |
-| `zeroshot` | no fine-tuning at all: raw ESM-C, κ=1, every mutation equally likely | no |
-| `frozen` | the ESM-C trunk is frozen; only the readout learns | yes |
+| `zeroshot` | no fine-tuning at all: raw ESMC, κ=1, every mutation equally likely | no |
+| `frozen` | the ESMC trunk is frozen; only the readout learns | yes |
 | `mu_uniform` | no mutation-spectrum head: every mutation equally likely | yes |
 | `loglinear` | selection enters as exp(κℓ) instead of the Kimura fixation probability | yes |
 | `lambda0` | MLM only: co-train mix λ=0, so the readout is untrained (κ=1, μ≡1) | yes |

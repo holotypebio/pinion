@@ -14,8 +14,8 @@ the pre-merge branch `ablation`, on top of the S9 commits. Run host: the S9 abla
 | arm | lever |
 |---|---|
 | `primary` | nothing — the committed recipe, re-scored as the anchor |
-| `zeroshot` | no fine-tuning: raw ESM-C, κ=1, μ≡1 |
-| `frozen` | the ESM-C trunk frozen; only the readout learns |
+| `zeroshot` | no fine-tuning: raw ESMC, κ=1, μ≡1 |
+| `frozen` | the ESMC trunk frozen; only the readout learns |
 | `mu_uniform` | no contextual mutation-spectrum head (μ≡1) |
 | `loglinear` | selection as exp(κℓ) instead of the Kimura fixation probability φ(κℓ) |
 | `aa` | amino acids only: no codons, no synonymous change, 19·L candidates |
@@ -61,9 +61,9 @@ Everything below is measured, not assumed:
   - The re-scored primary reproduces the committed bundle bit for bit, row by row (*Results*).
 - **The host's manifold** is the `40cf93a` export. All eight files that commit touches hash identically to
   `git show 40cf93a:<path>`.
-- **`frozen`**: 368/368 trunk tensors bit-identical to pretrained ESM-C, and bit-identical to the S9 frozen arm's
+- **`frozen`**: 368/368 trunk tensors bit-identical to pretrained ESMC, and bit-identical to the S9 frozen arm's
   trunk. *Gotcha:* `~/check_frozen.py` must run with a GPU visible. With `CUDA_VISIBLE_DEVICES=""` its freshly built
-  reference ESM-C does not match the checkpoints. It reported all 368 trunk tensors as changed (none within 1e-5)
+  reference ESMC does not match the checkpoints. It reported all 368 trunk tensors as changed (none within 1e-5)
   for the rubisco frozen checkpoint, whose trunk is bit-identical to the S9 frozen arm's. With the GPU visible, the
   same checkpoint reads 368/368 identical.
 - **`mu_uniform`** and **`aa`**, smoke and real checkpoints alike: zero `mu_head.*` tensors, `readout.log_mu`
@@ -163,7 +163,7 @@ Intervals on the deltas that decide the readings:
 
 Four readings, each set against S9's:
 
-1. **Fine-tuning the trunk is nearly the whole model, but less completely than in S9.** Zero-shot ESM-C is
+1. **Fine-tuning the trunk is nearly the whole model, but less completely than in S9.** Zero-shot ESMC is
    2.10 nats below the primary (S9: 0.98). Freezing the trunk and letting κ and the mutation spectrum fit
    recovers **0.40 of those 2.10 nats** (S9: 0.07 of 0.98). Unlike S9, the frozen arm's κ does not land on the
    primary's: 0.533 against 0.893 (S9 0.842 against 0.830). Open, and not investigated here: the frozen arm's

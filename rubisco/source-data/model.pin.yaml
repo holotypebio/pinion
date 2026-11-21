@@ -1,6 +1,6 @@
 # Trained rubisco model weights, keyed by protein (= the recipe's train.run_name).
 #
-# Weights are `model.safetensors` ONLY (the fine-tuned ESM-C trunk + readout) — no optimizer/scheduler state,
+# Weights are `model.safetensors` ONLY (the fine-tuned ESMC trunk + readout) — no optimizer/scheduler state,
 # so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live in the public bucket at
 #   s3://holotypebio-pinion/rubisco/weights/model.safetensors   (+ card_curve.jsonl beside it)
 #   https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/weights/model.safetensors

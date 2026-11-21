@@ -14,7 +14,7 @@ I_full - I_add is the extra predictive information the sequence background buys 
 preferences. See notes/2026-10-14-rubisco-context-dependence-spec.md, Analysis 1.
 
 Everything here runs on a laptop CPU. The ONLY model-derived input is the contextual mutation supply
-mu, which is the frozen model's DNA-only MuHead (vendored, no ESM-C trunk) evaluated per parent ORF;
+mu, which is the frozen model's DNA-only MuHead (vendored, no ESMC trunk) evaluated per parent ORF;
 the frozen contextual model's held-out numbers are read from the committed bundle
 (``rubisco/source-data/fitness-effects/{strat,dfe}.json``), which already reproduces +2.40 nats.
 
@@ -100,7 +100,7 @@ def _f(x, nd=6):
 def load_mu_head(weights_path: str):
     """Instantiate the vendored MuHead, load its weights out of the full checkpoint, and read kappa.
 
-    Returns ``(mu_head, kappa)``. The MuHead is DNA-only (no ESM-C trunk), so this runs on a CPU; it
+    Returns ``(mu_head, kappa)``. The MuHead is DNA-only (no ESMC trunk), so this runs on a CPU; it
     reproduces the frozen model's mu (validated to ~1e-4 against the GPU dump)."""
     import torch
     from safetensors.torch import load_file

@@ -6,7 +6,7 @@ to a fitness peak). Amino-acid trunks are trained on the trellis-v2 lattice-prot
 [`manifold`](https://github.com/holotypebio/manifold) `train-card` (`model.kind: small`, branch `trellis-small`)
 in two stages. First, MLM bases are trained from scratch by masked-language modeling on a thinned or raw MLM stream.
 Then each base is fine-tuned with the combined objective `L = (1-λ)·L_MLM + λ·L_subst` (next-substitution prediction),
-as the paper later fine-tunes ESM-C. Each trained trunk is scored with the lattice report card. Two metrics, information
+as the paper later fine-tunes ESMC. Each trained trunk is scored with the lattice report card. Two metrics, information
 gain over the uniform null and recall at 10%, are each computed over all fixations and over nonsynonymous fixations
 within the nonsynonymous candidate pool, as in the S9 and rubisco panels. A third, the nonsynonymous Spearman
 correlation between the model's scaled selection coefficients and the true (folded) fitness effects, completes the

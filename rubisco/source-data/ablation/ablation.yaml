@@ -6,7 +6,7 @@
 # rubisco primary. Five of them (`lambda` key) form the co-train-mix profile λ = 0, 0.25, 0.5 (primary), 0.75, 1,
 # collected into ablation.json's `lambda_profile`.
 #
-# The primary model is ESM-C 600M fine-tuned on the rbcL corpus, co-trained at λ=0.5 against the narrow rbcL MLM
+# The primary model is ESMC 600M fine-tuned on the rbcL corpus, co-trained at λ=0.5 against the narrow rbcL MLM
 # corpus for ~1 epoch (10,000 steps at batch 16), with a contextual mutation-spectrum head and the Kimura fixation
 # law: configs/rubisco.yaml, unmodified — the model behind the rubisco fitness-effects and context-dependence
 # figures. Each arm changes ONE lever against it and is scored on the same held-out split, so the table reads as a
@@ -89,12 +89,12 @@ arms:
     note: "the second same-recipe re-run, as seed1"
 
   - id: zeroshot
-    label: "No fine-tuning (ESM-C as published)"
+    label: "No fine-tuning (ESMC as published)"
     train: false
     ckpt: "init"
     overrides: {model.mu_head: none}
     note: >
-      raw ESM-C with κ=1 and μ≡1 — the honest zero-shot floor. Step 0 of the primary's card curve (0.20) is not
+      raw ESMC with κ=1 and μ≡1 — the honest zero-shot floor. Step 0 of the primary's card curve (0.20) is not
       one: it still had an untrained random contextual mu head in the readout.
 
   - id: frozen
@@ -102,7 +102,7 @@ arms:
     train: true
     run: rubisco_ab_frozen
     overrides: {model.freeze: all, train.run_name: rubisco_ab_frozen}
-    note: "fits κ and the mutation spectrum on top of unchanged ESM-C: the gain from fine-tuning the trunk"
+    note: "fits κ and the mutation spectrum on top of unchanged ESMC: the gain from fine-tuning the trunk"
 
   - id: mu_uniform
     label: "Uniform mutation rates"

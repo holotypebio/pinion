@@ -1,6 +1,6 @@
 # Trained S9 model weights, keyed by protein (= the recipe's train.run_name).
 #
-# Weights are `model.safetensors` ONLY (the fine-tuned ESM-C trunk + readout) — no optimizer/scheduler state,
+# Weights are `model.safetensors` ONLY (the fine-tuned ESMC trunk + readout) — no optimizer/scheduler state,
 # so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
 #   s3://pegasus-model-weights/next-step-prediction/<protein>/model.safetensors   (+ card_curve.jsonl)
 #

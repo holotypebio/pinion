@@ -1,9 +1,9 @@
 """The v4 mutation-spectrum head q_psi: a per-parent, DNA-only reader of the parent ORF nucleotides that
 returns 12 raw logits over the nucleotide-change types (``contour.readout.MUT_ORDER`` order).
 
-It is its OWN nucleotide encoder -- the AA trunk (and ESM-C) never see the exact codons that mu is defined
+It is its OWN nucleotide encoder -- the AA trunk (and ESMC) never see the exact codons that mu is defined
 over and identified through (synonymous codons collapse to one residue), so q_psi cannot hang off their
-representation. This keeps "one object" true across the ESM-C swap: only the fitness trunk (ell) changes.
+representation. This keeps "one object" true across the ESMC swap: only the fitness trunk (ell) changes.
 
 Ported from contour ``contour/mu_head.py`` (fixed 54-nt keyframe) and adapted for the *variable-length* CARD
 ORFs: a padding mask + masked mean-pool replace the fixed positional pool. The head returns raw logits ``u``;

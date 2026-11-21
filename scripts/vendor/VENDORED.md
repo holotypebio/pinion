@@ -8,13 +8,13 @@ scoring primitives (`candidates.py`, `mu_head.py`) come from `manifold`. Keep th
 **Verbatim copies** from `github.com/holotypebio/manifold` at the ref pinned in `../../config.yaml`
 (`manifold.ref`, currently `65c6db7`), used by the laptop-side context-dependence analysis
 (`rubisco/scripts/context_gain.py`) so it reproduces the frozen model's candidate pools and mutation supply
-WITHOUT importing manifold or loading the ESM-C trunk:
+WITHOUT importing manifold or loading the ESMC trunk:
 
 - **`candidates.py`** = `src/manifold/data/genetic_code.py` — `enumerate_nt_candidates` (the 3L single-nt moves
   off a parent ORF, with `role` and `mu_type`), the standard code, and `MUT_ORDER`. Must stay byte-identical to
   manifold's copy so the laptop candidate pools, observed index, role and mu_type match training exactly
   (verified against the published corpus: observed index + role reproduce on every record).
-- **`mu_head.py`** = `src/manifold/models/mu_head.py` — the DNA-only `MuHead` (no ESM-C). Loaded with the
+- **`mu_head.py`** = `src/manifold/models/mu_head.py` — the DNA-only `MuHead` (no ESMC). Loaded with the
   `mu_head.*` tensors from the trained checkpoint, its CPU forward reproduces the contextual mutation supply μ
   = `exp(u − mean(u))` (validated to ~1e-4 against the GPU `dump_mu.py` output).
 
