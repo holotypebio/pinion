@@ -125,8 +125,10 @@ corpus, fetches its inputs and weights, and runs its laptop analyses needs neith
 
 Laptop blocks read from three buckets:
 - **`holotypebio-pinion`** is public. It holds everything rubisco needs: the input tree, labeled tree and corpus
-  from the [substitutions prep stage](../substitutions/README.md), and the trained weights and card curve. Without
-  credentials, use `aws_no_sign_request=true` as above.
+  from the [substitutions prep stage](../substitutions/README.md), the trained weights and card curve, and the
+  per-node dump `logp.rbcL.npz` (pinned as `logp_rbcL` in `model.pin.yaml`; a laptop fetches it with
+  `model_fetch_logp`, and `rubisco_publish_weights` republishes it with the weights). Without credentials, use
+  `aws_no_sign_request=true` as above.
 - **`s3://pegasus-training-data`** holds S9's corpora and needs read access.
 - **`s3://pegasus-model-weights`** holds S9's weights and needs read access.
 

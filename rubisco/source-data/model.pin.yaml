@@ -15,3 +15,12 @@ assets:
     s3: "s3://holotypebio-pinion/rubisco/weights/model.safetensors"
     sha256: "8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63"
     bytes: 2302559972
+  # The rbcL tree's per-node dump from these weights (model_dump_logp on the GPU host, ~1 GB): every node's per-site
+  # 20-amino-acid log-probabilities. The committed context seams were computed from it: the preference embedding,
+  # the effect shifts, the C3->C4 convergence and the dN/dS yardstick. Its meta records the weights it came from
+  # (ckpt_sha16 8842723fb7932f80). A laptop fetches it (model_fetch_logp); rubisco_publish_weights republishes it
+  # with the weights.
+  logp_rbcL:
+    s3: "s3://holotypebio-pinion/rubisco/bundle/logp.rbcL.npz"
+    sha256: "3b1ef273dcfacd13a434917468c58d0e3adeb3a20b313fdbc9aa066b584a1122"
+    bytes: 1063831281

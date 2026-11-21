@@ -7,7 +7,8 @@
 # pooled in that order) and the subset it scores. Everything else is by convention:
 #   {protein}/configs/{protein}.yaml        the manifold recipe; data.group is the one kappa tag of the pool
 #   {protein}/source-data/corpus.pin.yaml   corpus_{src} + auspice_{src} (with its analysis) per source, mlm_narrow
-#   {protein}/source-data/model.pin.yaml    the trained weights on S3, keyed by {protein}
+#   {protein}/source-data/model.pin.yaml    the trained weights on S3, keyed by {protein}; optionally logp_{src},
+#                                           a scored tree's per-node dump from those weights
 #
 # The laptop/GPU separation:
 #   - The GPU rules exist only under `--config gpu=true` (the GPU host). On the laptop their outputs, synced back
@@ -16,6 +17,9 @@
 #     ({protein}_publish_weights), so the GPU host needs no AWS sign-in.
 #   - The eval seam ({protein}/source-data/fitness-effects/) has no producing rule: the GPU outputs land in the
 #     gitignored {protein}/data/bundle/ and are promoted by hand.
+#   - A per-node dump (logp.{src}.npz, ~1 GB) is too large to commit. When the model pin has logp_{src}, it is a
+#     pinned S3 artifact like the weights: a laptop fetches it (model_fetch_logp, defined only without gpu=true),
+#     and {protein}_publish_weights publishes it with the weights it came from.
 #
 # Included .smk files share one Python namespace, so module-level names here carry a MODEL_ / _MODEL_ prefix.
 import yaml
@@ -46,9 +50,16 @@ def _model_protein(name, entry):
     with open(pin_path) as fh:
         assets = yaml.safe_load(fh)["assets"]
     with open(f"{name}/source-data/model.pin.yaml") as fh:
-        weights_s3 = yaml.safe_load(fh)["assets"][name]["s3"]
+        model_assets = yaml.safe_load(fh)["assets"]
+    weights_s3 = model_assets[name]["s3"]
     sources = list(entry["sources"])
     scored = list(entry.get("scored", sources))
+    # A scored tree's per-node dump may be pinned too (logp_{src}): the laptop then fetches it instead of needing it
+    # synced back from the GPU host.
+    logp = {k[len("logp_"):]: v for k, v in model_assets.items() if k.startswith("logp_")}
+    if not set(logp) <= set(scored):
+        raise ValueError(f"{name}/source-data/model.pin.yaml: pinned dumps {sorted(logp)} must be of scored trees "
+                         f"{scored}")
     for src in sources:
         if src in _MODEL_RESERVED:
             raise ValueError(f"proteins.{name}: source name {src!r} is reserved")
@@ -60,10 +71,22 @@ def _model_protein(name, entry):
     if not set(scored) <= set(sources):
         raise ValueError(f"proteins.{name}: scored {scored} must be a subset of sources {sources}")
     return {"group": recipe["data"]["group"], "sources": sources, "scored": scored, "assets": assets,
-            "corpus_pin": pin_path, "model_pin": f"{name}/source-data/model.pin.yaml", "weights_s3": weights_s3}
+            "corpus_pin": pin_path, "model_pin": f"{name}/source-data/model.pin.yaml", "weights_s3": weights_s3,
+            "logp": logp}
 
 
 PROTEINS = {name: _model_protein(name, entry) for name, entry in config["proteins"].items()}
+
+# Scored trees whose per-node dump is pinned in the model pin (logp_{src}), keyed by (protein, src).
+MODEL_LOGP = {(p, s): a for p, c in PROTEINS.items() for s, a in c["logp"].items()}
+_MODEL_LOGP_PROTEIN_RE = "|".join(sorted({p for p, _ in MODEL_LOGP})) or "NOMATCH"
+_MODEL_LOGP_SRC_RE = "|".join(sorted({s for _, s in MODEL_LOGP})) or "NOMATCH"
+
+
+def _model_logp(w):
+    if (w.protein, w.src) not in MODEL_LOGP:
+        raise ValueError(f"{w.protein}/source-data/model.pin.yaml pins no dump logp_{w.src}")
+    return MODEL_LOGP[(w.protein, w.src)]
 
 
 wildcard_constraints:
@@ -109,7 +132,7 @@ for _p in PROTEINS:
 
     rule:
         name: f"{_p}_publish_weights"
-        input: f"{_p}/data/weights/{_p}.s3.txt"
+        input: [f"{_p}/data/weights/{_p}.s3.txt"] + [f"{_p}/data/bundle/logp.{s}.s3.txt" for s in PROTEINS[_p]["logp"]]
 
     rule:
         name: f"{_p}_auspice_fitness"
@@ -385,6 +408,39 @@ rule model_publish_weights:
         """
 
 
+rule model_publish_logp:
+    """Record a scored tree's per-node dump in model.pin.yaml and upload it to its pinned URL (laptop, signed in to
+    AWS), after the host's dump is synced back. Part of {protein}_publish_weights, and it runs after the weights'
+    upload: check_logp_weights.py refuses a dump that was not made from the pinned weights. Only trees whose dump is
+    pinned (logp_{src} in the model pin) are published."""
+    wildcard_constraints:
+        protein=_MODEL_LOGP_PROTEIN_RE,
+        src=_MODEL_LOGP_SRC_RE,
+    input:
+        dump="{protein}/data/bundle/logp.{src}.npz",
+        weights_receipt="{protein}/data/weights/{protein}.s3.txt",
+        script="scripts/check_logp_weights.py",
+    output:
+        "{protein}/data/bundle/logp.{src}.s3.txt",
+    params:
+        s3=lambda w: _model_logp(w)["s3"],
+        pin=lambda w: PROTEINS[w.protein]["model_pin"],
+        flag=MODEL_AWS_FLAG,
+    log:
+        "logs/{protein}/publish_logp_{src}.txt",
+    shell:
+        """
+        set -euo pipefail
+        (
+          python scripts/check_logp_weights.py {input.dump} {params.pin} {wildcards.protein}
+          python scripts/verify_pin.py --record {params.pin} logp_{wildcards.src} {input.dump}
+          sha=$(shasum -a 256 {input.dump} | cut -d' ' -f1)
+          aws s3 cp {params.flag} {input.dump} {params.s3} --metadata sha256=$sha --checksum-algorithm SHA256
+          echo "{params.s3} $sha $(date -u +%Y-%m-%dT%H:%M:%SZ)" > {output}
+        ) 2>&1 | tee {log}
+        """
+
+
 # ---- GPU host: eval bundle, branch fitness, per-node log-probs (defined only under --config gpu=true) ---------
 #
 # Run in the manifold env, with its `manifold` and `python` first on PATH. The outputs land in the gitignored
@@ -453,6 +509,32 @@ if MODEL_GPU:
             set -euo pipefail
             python scripts/dump_logp.py --auspice {input.auspice} --ckpt {input.weights} --corpus {input.corpus} \
                 --group {params.group:q} --out {output} 2>&1 | tee {log}
+            """
+
+else:
+
+    rule model_fetch_logp:
+        """Laptop: download a scored tree's pinned per-node dump from S3 and check it strictly against model.pin.yaml
+        (on the GPU host, model_dump_logp writes it instead). Only trees whose dump is pinned (logp_{src}) can be
+        fetched; any other dump must be synced back from the host."""
+        wildcard_constraints:
+            protein=_MODEL_LOGP_PROTEIN_RE,
+            src=_MODEL_LOGP_SRC_RE,
+        output:
+            "{protein}/data/bundle/logp.{src}.npz",
+        params:
+            s3=lambda w: _model_logp(w)["s3"],
+            pin=lambda w: PROTEINS[w.protein]["model_pin"],
+            flag=MODEL_AWS_FLAG,
+        log:
+            "logs/{protein}/fetch_logp_{src}.txt",
+        shell:
+            """
+            set -euo pipefail
+            (
+              aws s3 cp {params.flag} {params.s3} {output}
+              python scripts/verify_pin.py --strict {params.pin} logp_{wildcards.src} {output}
+            ) 2>&1 | tee {log}
             """
 
 

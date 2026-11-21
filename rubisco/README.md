@@ -70,11 +70,12 @@ There are four tiers:
 
 - **Figure data from the committed seams.** After step 1, run `snakemake --cores 1 rubisco` (minutes). It fetches
   the pinned tree, which the context figure reads.
-- **Laptop analyses from the published weights.** Run `rubisco_inputs` with `retrain=false` (step 2). Analysis 1
-  (`rubisco_context_gain`, step 6) and the annotated trees (step 8) then need nothing else.
-
-  Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick also read the GPU step's per-node dump
-  (`rubisco/data/bundle/logp.rbcL.npz`, step 4). That dump is not published, so they need step 4 on a GPU host.
+- **Laptop analyses from the published weights and dump.** Run `rubisco_inputs` with `retrain=false` (step 2).
+  Then all of step 6 and the annotated trees (step 8) need no GPU.
+  - Analysis 1 needs only the weights.
+  - Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick also read the GPU step's per-node dump
+    (`rubisco/data/bundle/logp.rbcL.npz`, ~1 GB). The dump is pinned and public like the weights, and a laptop
+    fetches it on first use (`model_fetch_logp`).
 - **Re-score the pinned weights (`retrain=false`).** Steps 1–8, without training.
 - **Retrain from scratch (`retrain=true`, the default).** Steps 1–8: about 3 h on one H100 for the primary model
   (step 4), plus ~26 h for the ablation at one arm at a time (step 7).
@@ -116,6 +117,11 @@ Specific to rbcL:
 - **The dump:** `rubisco_gpu` also writes `rubisco/data/bundle/logp.rbcL.npz` (~1 GB). It holds every node's
   per-site 20-amino-acid log-probabilities and feeds Analyses 2–3, the C3→C4 convergence and the dN/dS yardstick.
   Step 5's rsync of `data/bundle/` brings it back.
+  - **Publishing:** it is pinned in `model.pin.yaml` (`logp_rbcL`) and public, so step 5's
+    `rubisco_publish_weights` republishes it after a retrain or re-score.
+  - **Pairing check:** the dump records the weights it came from (`ckpt_sha16`), and publishing refuses a dump
+    that doesn't match the pinned weights.
+  - **Laptop without the rsync:** it fetches the pinned dump instead.
 - **Time:** the committed model took 2 h 48 min through `model_score_gamma` on one H100 SXM, 2 h 5 min of it
   training.
 
@@ -301,7 +307,8 @@ trajectories through preference space. The rule's last step (`scripts/color_ausp
 any viewer built on upstream Auspice honors them. The
 committed seam `preference_embedding.json` holds each node's PC1/PC2/UMAP coordinates, the accessible
 positive-selection counts, and the PCA explained-variance / confident-site / sampling / seed metadata. The raw
-`logp.rbcL.npz` dump (the cached node × site × amino-acid effects) stays gitignored in `data/bundle/`. A rerun reproduces
+`logp.rbcL.npz` dump (the cached node × site × amino-acid effects) is gitignored in `data/bundle/`; it is pinned in
+`model.pin.yaml` and fetched from the public bucket when absent. A rerun reproduces
 the full model's counts exactly and PC1/PC2 to 1e-4, which is what the context figure plots. The UMAP layout is
 not reproducible across runs, even with its seed fixed.
 

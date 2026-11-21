@@ -30,7 +30,8 @@ retrain: true
 gpu: false
 
 # Set true to fetch without AWS credentials (passes --no-sign-request to every aws s3 cp). That only reaches public
-# assets: everything rubisco needs (input tree, labeled tree, corpus, weights and card curve) is in holotypebio-pinion.
+# assets: everything rubisco's laptop steps need (input tree, labeled tree, corpus, weights, card curve and the
+# per-node dump) is in holotypebio-pinion.
 # S9's corpora and weights are still in private buckets.
 aws_no_sign_request: false
 
