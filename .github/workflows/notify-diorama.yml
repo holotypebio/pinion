@@ -1,0 +1,38 @@
+# Tell diorama that this repository was pushed. diorama rebuilds the internal
+# site (internal.holotype.org) if it shows this branch or tag, and reports back
+# to the commit as a status, diorama/internal.
+#
+# Runs when the manuscript changes. GitHub doesn't apply a path filter to a tag,
+# so a release tag always tells diorama.
+
+name: Notify diorama
+
+on:
+  push:
+    paths: ["manuscript/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # A token from the holotypebio-diorama-notify App, which can start a
+      # workflow in diorama and do nothing else.
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DIORAMA_NOTIFY_CLIENT_ID }}
+          private-key: ${{ secrets.DIORAMA_NOTIFY_PRIVATE_KEY }}
+          owner: holotypebio
+          repositories: diorama
+
+      - name: Ask diorama to rebuild the internal site
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          gh api -X POST repos/holotypebio/diorama/actions/workflows/internal.yml/dispatches \
+            -f ref=main -f "inputs[repo]=$GITHUB_REPOSITORY" -f "inputs[ref]=$GITHUB_REF_NAME" -f "inputs[sha]=$GITHUB_SHA"
+          echo "Asked diorama to rebuild the internal site for \`$GITHUB_REF_NAME\`. Its runs are at https://github.com/holotypebio/diorama/actions/workflows/internal.yml" >> "$GITHUB_STEP_SUMMARY"
