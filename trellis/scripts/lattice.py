@@ -7,7 +7,7 @@ the thinned MLM corpora and the eval sets without the contour research repo. Eve
 tie-break is kept as contour has it; the port was validated against contour's caches
 (notes/2026-10-17-trellis-lattice-port.md).
 
-Inputs are a local mirror of ``s3://pegasus-training-data/trellis-trajectories-v2/`` (``parameters.json`` plus
+Inputs are a local mirror of the upstream ``trellis-trajectories-v2/`` data (``parameters.json`` plus
 ``<dir_name>/{auspice.json, forwards-{train,test}-000.tar.zst}``), fetched by ``fetch_upstream.py``.
 """
 from __future__ import annotations

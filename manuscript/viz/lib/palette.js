@@ -1,4 +1,4 @@
-// The Pegasus palette (../palette, seed default/palette.config.json; computed by src/palette.ts) and the one
+// The figure palette (../palette, seed default/palette.config.json; computed by src/palette.ts) and the one
 // meaning each hue carries across the manuscript's figures. scripts/palette.py mirrors these constants for the
 // Python builders that write colors into viz/*/data/*.json; `python scripts/palette.py check` keeps the two equal.
 //

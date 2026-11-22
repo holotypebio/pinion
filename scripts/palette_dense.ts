@@ -1,4 +1,4 @@
-// Colors derived from the Pegasus palette's own code, which Python can't run (an OKLab spline with gamut limits):
+// Colors derived from the palette's own code, which Python can't run (an OKLab spline with gamut limits):
 //   colors              a dense sample of the categorical path, categorical(seed, N), for palette.py's
 //                       categorical_dense(n) to pick evenly spaced entries from
 //   diverging_blue_red  the palette's blue <-> red diverging ramp, diverging(seed, "A-C"); palette.py /

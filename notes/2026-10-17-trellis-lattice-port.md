@@ -128,7 +128,7 @@ The C arms were added only after the B cards had fixed λ\*.
   - Co-training ≫ continued MLM at every level.
   - Co-train trajectory ρ is flat at ~0.55 from 94% identity down.
   - The raw base is worst on trajectory.
-- Published at cd58978: all 108 arms to `s3://pegasus-model-weights/next-step-prediction/trellis/<run>/` with
+- Published at cd58978: all 108 arms to the model bucket's `next-step-prediction/trellis/<run>/` with
   `model.pin.yaml`.
   - An earlier publish had died on a stale Snakemake lock; run `snakemake --unlock` first if a publish fails with
     LockException.

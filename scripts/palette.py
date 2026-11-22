@@ -1,4 +1,4 @@
-"""The Pegasus palette and the one meaning each hue carries across the manuscript's figures.
+"""The figure palette and the one meaning each hue carries across the manuscript's figures.
 
 Mirrors ``manuscript/viz/lib/palette.js``, which is the reference for the components. This copy serves the Python builders
 that write colors into ``manuscript/viz/*/data/*.json``. The source is the palette repo (``../palette``, seed

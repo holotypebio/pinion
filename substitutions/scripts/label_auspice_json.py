@@ -18,8 +18,8 @@ def load_train_test_labels(branches_path):
     """Load train/test labels from branches.tsv.
 
     Column order varies: older branches.tsv are
-    parent, child, hamming, train_test (4 cols); newer ones (e.g. mammalia
-    nt-full) insert a div column: parent, child, hamming, div, train_test.
+    parent, child, hamming, train_test (4 cols); newer ones insert a div
+    column: parent, child, hamming, div, train_test.
     Resolve the columns by header name so both formats work.
     """
     labels = {}

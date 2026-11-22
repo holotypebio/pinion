@@ -58,7 +58,7 @@ data/                       # GITIGNORED: upstream mirror, tables, corpus, MLM s
 
 ## Pipeline
 
-1. **Fetch** (`trellis_fetch_upstream`). Source: `s3://pegasus-training-data/trellis-trajectories-v2/`. The
+1. **Fetch** (`trellis_fetch_upstream`). Source: `trellis-trajectories-v2/` in the upstream data bucket. The
    2,886 objects (about 2.5 GB) are verified against `upstream.sha256`:
    - `parameters.json`
    - each train-split ligand's indep `forwards-{train,test}-000.tar.zst` and labeled phylo `auspice.json`
@@ -323,7 +323,7 @@ ligands) are not drawn. Differences between arms below are ± 1 s.e., clustered 
 
 ## Published weights
 
-`s3://pegasus-model-weights/next-step-prediction/trellis/` holds what the figures plot, pinned in `model.pin.yaml`
+The model bucket named by `trellis.weights_s3` in `config.yaml` holds what the figures plot, pinned in `model.pin.yaml`
 (sha256 + bytes, verified on download):
 
 - the lattice arms' final checkpoints (108) at `<run>/`;

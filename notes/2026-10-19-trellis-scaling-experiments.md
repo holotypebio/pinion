@@ -212,7 +212,7 @@ Every checkpoint of the 27 n ≤ 200 1× fine-tunes and of the long-budget fine-
   36 bases), the figure redrawn. `promote_cards.sh` records a diverged run's final validation as nan (constant-LR
   long fine-tunes can collapse late; early stopping takes their pre-collapse checkpoint).
 - Published at c89057f (about 3.9 GB): the 45 best-validation fine-tunes and the 36 bases they started from at
-  `s3://pegasus-model-weights/next-step-prediction/trellis/best/<run>/` (with `select.json`), and the 9 n = 950
+  the model bucket's `next-step-prediction/trellis/best/<run>/` (with `select.json`), and the 9 n = 950
   bases (final checkpoints) at `trellis/<run>/`, pinned as `best/<run>` and `<run>` in `model.pin.yaml`. The 1× S
   sweep (incl. 86M, 15.6 GB of the 86M models alone), the pilot and the other L checkpoints stay local
   (`trellis/data/weights/`, `trellis/data/weights-best/`). S3 was checked against the pin (477 objects); the publish

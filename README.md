@@ -74,7 +74,7 @@ their PNGs for print and LaTeX with `press figures manuscript`.
 
 ### Figure colors
 
-Every data color comes from the Pegasus palette (`../palette`). The components read `manuscript/viz/lib/palette.js` and the
+Every data color comes from one palette (`../palette`). The components read `manuscript/viz/lib/palette.js` and the
 Python data builders read its mirror, `scripts/palette.py`; `python scripts/palette.py check` asserts the two agree.
 Each hue keeps one meaning across figures:
 
