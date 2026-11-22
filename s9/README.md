@@ -58,10 +58,23 @@ The primary and sweep use `~/manifold` at `65c6db7`; the ablation uses `~/manifo
 In each laptop shell used below, set:
 
 ```bash
-export AWS_PROFILE=holotype
+export AWS_PROFILE=holotype                # holotype AWS access only; skip without it
 P=s9
 HOST="ubuntu@<ip>"                         # replace <ip> with the GPU host address
 ```
+
+Without that AWS profile, skip the `export`: an unknown profile makes every `aws` command fail, even unsigned ones.
+Instead, put `aws_no_sign_request=true` in each laptop command's `--config`, alongside any other settings:
+`--config retrain=false aws_no_sign_request=true`. A second `--config` silently replaces the first.
+
+Everything S9's laptop steps fetch is public, in `holotypebio-pinion`:
+- the final trees, labeled trees and corpora of the five phyla;
+- the trained weights and card curve;
+- the actino per-node dump;
+- the sweep's broad MLM corpus.
+
+So `s9_prep`, `s9_inputs` (with or without `retrain=false`), `s9` and the hillside all work this way. The weights
+are at `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/s9/weights/model.safetensors`.
 
 ### 1–5. The primary model (laptop, then host, then laptop)
 
@@ -83,8 +96,11 @@ Specific to S9:
 - **Scored tree:** `actino` only (`scored: [actino]`), as in the committed `branch_fitness.json`. `s9_gpu` also
   writes the per-node dump `s9/data/bundle/logp.actino.npz`, which the [hillside](#hillside-actino)
   reads.
-- **Memory:** the recipe peaks at ~31 GB at batch 16 on one 80 GB GPU. The broad atlas rehearsal is needed
-  only for the sweep (step 6).
+  - It is pinned in `model.pin.yaml` (`logp_actino`) and public. Step 5's `s9_publish_weights` republishes it,
+    and refuses a dump that wasn't made from the pinned weights (`ckpt_sha16`).
+  - A laptop without the rsync fetches the pinned dump instead.
+- **Memory:** the recipe peaks at ~31 GB at batch 16 on one 80 GB GPU. The broad atlas rehearsal (the first
+  shard of ESMC Atlas, 500,000 proteins) is needed only for the sweep (step 6).
 
 ### 6. Recipe sweep (host, then laptop; optional)
 
@@ -318,7 +334,7 @@ row for the component's `panels` option, which shows a subset or builds the grid
 
 > **Pin note.** `corpus.pin.yaml` pins all five phyla, and `model.pin.yaml`'s `s9` entry names the
 > primary **one-epoch narrow** weights (`b0325c4…`) that produced the committed bundle and the Figure 9 panel,
-> uploaded to `s3://pegasus-model-weights/next-step-prediction/s9/`. `configs/s9.yaml` encodes this
+> public at `s3://holotypebio-pinion/s9/weights/`. `configs/s9.yaml` encodes this
 > same recipe (narrow MLM, λ=0.5, 10,000 steps = 1 epoch), so `retrain=false` reproduces the bundle from those
 > exact weights and `retrain=true` retrains the same recipe and re-pins.
 

@@ -53,7 +53,7 @@ proteins:
   fixes the weights at `data/weights/<protein>.safetensors` and the run at `data/runs/<protein>/`. The weights'
   S3 URL is whatever `<protein>/source-data/model.pin.yaml` names, with the card curve beside it:
   - rubisco: `s3://holotypebio-pinion/rubisco/weights/` (public);
-  - S9: `s3://pegasus-model-weights/next-step-prediction/s9/`.
+  - S9: `s3://holotypebio-pinion/s9/weights/` (public).
 
   `model.smk` checks the recipe at parse time: `run_name`, `out_dir:
   data/runs`, `corpus: data/substitutions.jsonl.zst`, `mlm_data: data/mlm/narrow.faa.zst`.
@@ -120,25 +120,31 @@ aws sso login --profile holotype                                # about weekly
 aws sts get-caller-identity
 ```
 
-The last three lines are for the GPU path and for holotype AWS access. A laptop that only rebuilds rubisco's
+The last three lines are for the GPU path and for holotype AWS access. A laptop that only rebuilds a protein's
 corpus, fetches its inputs and weights, and runs its laptop analyses needs neither.
 
-Laptop blocks read from three buckets:
-- **`holotypebio-pinion`** is public. It holds everything rubisco needs: the input tree, labeled tree and corpus
-  from the [substitutions prep stage](../substitutions/README.md), the trained weights and card curve, and the
-  per-node dump `logp.rbcL.npz` (pinned as `logp_rbcL` in `model.pin.yaml`; a laptop fetches it with
-  `model_fetch_logp`, and `rubisco_publish_weights` republishes it with the weights). Without credentials, use
-  `aws_no_sign_request=true` as above.
-- **`s3://pegasus-training-data`** holds S9's corpora and needs read access.
-- **`s3://pegasus-model-weights`** holds S9's weights and needs read access.
+Laptop blocks read from one bucket, **`holotypebio-pinion`**, which is public. For each protein it holds:
+- the input tree, labeled tree and corpus from the [substitutions prep stage](../substitutions/README.md);
+- the trained weights and card curve;
+- the per-node dump of each scored tree (`logp.rbcL.npz`, `logp.actino.npz`). Each is pinned as `logp_{src}` in
+  `model.pin.yaml`; a laptop fetches it with `model_fetch_logp`, and `{protein}_publish_weights` republishes it
+  with the weights.
 
-Publishing needs write access to the bucket named in the pin: `holotypebio-pinion` for rubisco (weights and prep
-builds), the model bucket for S9. No access keys are stored anywhere.
+For S9 it also holds the broad MLM corpus the sweep reads (`rehearsal` in the corpus pin). Without credentials, use
+`aws_no_sign_request=true` as above.
+
+Publishing needs write access to `holotypebio-pinion`, for weights and prep builds alike. No access keys are stored
+anywhere.
 
 Rubisco's corpus and weights pins moved to `holotypebio-pinion` on 2026-11-20 with unchanged bytes. A checkout that
 fetched the corpus before then needs a one-time `snakemake --cm rubisco/data/rbcL.jsonl.zst`; without it, the changed
 URL makes Snakemake re-fetch the corpus and rebuild everything downstream of it. The fetched weights carry no such
 record, so they need nothing.
+
+S9's pins moved there on 2026-11-22: the corpora and weights with unchanged bytes, and the labeled trees re-pinned
+because their display metadata changed. A checkout that fetched them before then should re-fetch the labeled trees
+(`s9/data/auspice/*.auspice.json`). For the corpora, run a one-time `snakemake --cm s9/data/{actino,bacillota,bacter,cyano,pseudo}.jsonl.zst`,
+which avoids the same re-fetch and rebuild.
 
 ### 2. Fetch and build the inputs (laptop)
 

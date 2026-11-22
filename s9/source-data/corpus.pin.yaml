@@ -15,7 +15,7 @@
 # the data-prep, and since 2026-11-22 run in the s9 repo, giving byte-identical corpora). The labeled trees were
 # re-pinned on 2026-11-22: only their display metadata changed, and per-tip flags of an unrelated selection dropped.
 #
-# The other assets are fetched by URL or built locally; mlm_narrow is trust-on-first-use (the first build records its
+# The other assets are fetched from public URLs or built locally; mlm_narrow is trust-on-first-use (the first build records its
 # sha, later builds must match it).
 tag: s9-corpus-pentaphylum-treederep4-rerooted-v1
 data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3
@@ -71,8 +71,10 @@ assets:
     s3: "s3://holotypebio-pinion/s9/prep/pseudo/substitutions.jsonl.zst"
     sha256: "e136194504659eb4dbbf5d08aeb4e889ec0d69cf8d0256d93f1207f90d7822fd"
     bytes: 1330780
+  # Broad MLM rehearsal corpus: 500,000 proteins, the first shard of ESMC Atlas (public, and redistributable).
+  # Only the sweep reads it, to compare MLM corpora (s9_fetch_rehearsal, an explicit target).
   rehearsal:
-    s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
+    s3: "s3://holotypebio-pinion/s9/rehearsal/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
   # Per-phylum labeled Auspice trees (node_id-stamped, train/test-split; built from tree_<phylum>), one per phylum

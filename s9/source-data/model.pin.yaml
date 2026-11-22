@@ -1,13 +1,25 @@
 # Trained S9 model weights, keyed by protein (= the recipe's train.run_name).
 #
 # Weights are `model.safetensors` ONLY (the fine-tuned ESMC trunk + readout) — no optimizer/scheduler state,
-# so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live at
-#   s3://pegasus-model-weights/next-step-prediction/<protein>/model.safetensors   (+ card_curve.jsonl)
+# so this is ~2.3 GB rather than the full ~6.5 GB HF checkpoint. They live in the public bucket at
+#   s3://holotypebio-pinion/s9/weights/model.safetensors   (+ card_curve.jsonl beside it)
+#   https://holotypebio-pinion.s3.us-east-2.amazonaws.com/s9/weights/model.safetensors
+# so the retrain=false path needs no AWS credentials with `aws_no_sign_request=true` in `--config`. Moved there from the
+# private model bucket on 2026-11-22, byte for byte (same sha256).
 #
-# sha256/bytes are recorded by the explicit laptop s9_publish_weights target (verify_pin.py --record) and
-# verified on download — linking the committed eval bundle to the exact weights that produced it.
+# sha256/bytes are recorded by s9_publish_weights (verify_pin.py --record, on the credentialed machine that
+# uploads them) and verified on the retrain=false download — linking the committed eval bundle to the exact
+# weights that produced it.
 assets:
   s9:
-    s3: "s3://pegasus-model-weights/next-step-prediction/s9/model.safetensors"
+    s3: "s3://holotypebio-pinion/s9/weights/model.safetensors"
     sha256: "b0325c4ac238600d032baffc27f9e2b4976f54b50d59130c3add6db43752b324"
     bytes: 2302559972
+  # The actino tree's per-node dump from these weights (model_dump_logp on the GPU host, ~108 MB): every node's
+  # per-site 20-amino-acid log-probabilities. The committed hillside seam was computed from it. Its meta records the
+  # weights it came from (ckpt_sha16 b0325c4ac238600d). A laptop fetches it (model_fetch_logp); s9_publish_weights
+  # republishes it with the weights.
+  logp_actino:
+    s3: "s3://holotypebio-pinion/s9/bundle/logp.actino.npz"
+    sha256: "bb86b8b04423c362fe383b1b5118390dd1c594841321e26ae66b73659d0cb712"
+    bytes: 108295947
