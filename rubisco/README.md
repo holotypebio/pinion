@@ -45,24 +45,23 @@ are promoted from `data/` by hand.
   the `.zst` bytes differ), and there is no
   broad atlas rehearsal. rbcL is also the one scored tree.
 - **Inputs:** 166,006 records (155,173 train / 10,833 test; 63,693 nonsynonymous) from a 53,934-tip tree
-  (61,193 before `max_per_parent=4` tip dereplication; 91,638 nodes). The tree is rooted upstream
-  (Chlorophyta/Streptophyta), so there is no reroot or outlier pruning.
+  (91,638 nodes). The `rubisco` repo makes this final tree from its 61,193-tip build: rooted between Chlorophyta
+  and Streptophyta, and capped at 4 leaf children per node.
 - **Steps:** one epoch is 9,698 steps at batch 16. The recipe keeps S9's 10,000 (= 1.03 epochs), so the cosine
   schedule and the 500-step card-eval cadence match. Card evals fire only on multiples of `card_eval_steps`, and
   `model_select_ckpt` needs one at the saved step.
 - **Sequence length:** rbcL is ~475 aa vs S9's ~130, so training costs several times more per step.
 - **Upstream build:** the tree comes from the curated build in the `rubisco` repo (reviewed exclusions, IQ-TREE
-  inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label). The pinned input
-  is that build as exported on 2026-10-13. The same tree is browsable at
-  [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
-  That copy is a later re-export, so its bytes differ, but only in display metadata (title, colors, filters,
-  description): its tree and root sequence are identical. Run through the prep scripts, it gives the byte-identical
-  corpus, checked on 2026-11-20. [`substitutions/README.md`](../substitutions/README.md#public-data) shows how
-  to check it yourself.
+  inside literature backbone constraints; every node carries a `pathway` C3/C4/CAM/C3-C4 label).
+  - The pinned input is that repo's final tree (2026-11-22), browsable at
+    [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
+  - Until then the input was the 2026-10-13 full tree, capped here. The final tree equals that capped tree apart
+    from display metadata, and gives the byte-identical corpus.
+  - [`substitutions/README.md`](../substitutions/README.md#public-data) shows how to check a Nextstrain copy.
 - **Corpus build:** the labeled tree and corpus are rebuilt from that tree by the
   [substitutions prep stage](../substitutions/README.md) (`snakemake --cores 4 rubisco_prep`, under a minute). Its
   gate checks them byte for byte against `corpus.pin.yaml`. The input tree, labeled tree and corpus are public:
-  `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/{auspice_unpruned.json,auspice.json,substitutions.jsonl.zst}`.
+  `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/{tree.json,auspice.json,substitutions.jsonl.zst}`.
 
 ## Reproduce
 

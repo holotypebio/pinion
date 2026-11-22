@@ -32,11 +32,11 @@ sys.path.insert(0, os.path.join(HERE, "scripts"))
 from build_info import git_state  # noqa: E402
 
 # The files a prep build produces, in pipeline order (the input tree first). The digest list covers all of them.
-FILES = ["auspice_unpruned.json", "auspice_pruned.json", "auspice_raw.json", "reroot.json", "branches_raw.tsv",
-         "branches.tsv", "auspice.json", "substitutions.jsonl.zst", "substitutions.stats.json"]
+FILES = ["tree.json", "branches_raw.tsv", "branches.tsv", "auspice.json", "substitutions.jsonl.zst",
+         "substitutions.stats.json"]
 SHARED = ["build_substitutions.py", "genetic_code.py", "provenance.py"]
 # Pin asset prefix -> the build file it pins.
-PINNED = {"tree": "auspice_unpruned.json", "auspice": "auspice.json", "corpus": "substitutions.jsonl.zst"}
+PINNED = {"tree": "tree.json", "auspice": "auspice.json", "corpus": "substitutions.jsonl.zst"}
 
 
 def sha256(path: str) -> str:

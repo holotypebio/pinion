@@ -1,0 +1,59 @@
+{
+  "schema": "substitutions-meta/2",
+  "analysis": "bac120-nt-full-bacter-PF00380.20",
+  "settings": {
+    "max_subs": 10,
+    "split": {
+      "max_clade_proportion": 0.01,
+      "mutations_back": 5,
+      "seed": 42,
+      "test_proportion": 0.1
+    }
+  },
+  "tree": {
+    "nodes": 11811,
+    "tips": 6629,
+    "train_nodes": 10753,
+    "test_nodes": 1058,
+    "train_tips": 5965,
+    "test_tips": 664,
+    "branches_with_nuc_mutations": 8823,
+    "nuc_mutations": 115792,
+    "nuc_ref_mismatches": 0,
+    "root_sequence": {
+      "nuc": 387,
+      "PF00380.20": 129
+    },
+    "genome_annotations": [
+      "PF00380.20",
+      "nuc"
+    ]
+  },
+  "outputs": {
+    "auspice.json": {
+      "sha256": "26c3b9478f9cbc10d931c8a46d2114a1107ee73f12c86f5d93ef9ef79fb2ea4a",
+      "bytes": 4464329
+    },
+    "substitutions.jsonl.zst": {
+      "sha256": "d98bca605f5d58db095b5b896f9e99ae60920306d0b170c78df09ffa0df78bf7",
+      "bytes": 403907
+    }
+  },
+  "substitutions": {
+    "branches": 11810,
+    "records": 22768,
+    "train": 20762,
+    "test": 2006,
+    "nonsynonymous": 4044,
+    "synonymous": 18724,
+    "parent_unscoreable": 16,
+    "no_sub": 3074,
+    "drop_maxsubs": 3322,
+    "no_label": 0,
+    "drop_out_of_window": 0,
+    "drop_indel": 14102,
+    "drop_unmapped": 50,
+    "drop_ref_mismatch": 0,
+    "drop_nonsense_obs": 217
+  }
+}

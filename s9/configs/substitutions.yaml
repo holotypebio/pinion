@@ -1,0 +1,22 @@
+# Substitutions prep for S9 (substitutions/substitutions.smk): each phylum's pinned final tree -> labeled tree +
+# substitutions corpus, checked byte for byte against s9/source-data/corpus.pin.yaml.
+#
+# The input trees are the s9 repo's final trees (github.com/holotypebio/s9: pruned, capped at 4 leaf children per
+# node and rooted where GTDB r226 roots the phylum). Each source's input tree is the pin's tree_<src> asset and its
+# node_id namespace is auspice_<src>.analysis, so neither is repeated here. Settings not listed take the stage
+# defaults in substitutions/substitutions.smk (max_subs 10, held-out split 0.1 / 5 / 0.01 / seed 42, zstd level 10).
+
+# Public bucket for the prep inputs and outputs: <s3_prefix>/<protein>/prep/<src>/
+s3_prefix: s3://holotypebio-pinion
+
+sources:
+  actino:
+    gene: nuc          # the tree's nucleotide genome annotation (the codon-aligned PF00380.20 CDS)
+  bacillota:
+    gene: nuc
+  bacter:
+    gene: nuc
+  cyano:
+    gene: nuc
+  pseudo:
+    gene: nuc

@@ -32,12 +32,9 @@ def _fixture(tmp_path):
         ]),
         "root_sequence": {"nuc": ROOT, "CDS1": "TY"},
     }
-    unpruned = {"meta": {"updated": "2026-09-09"},
-                "tree": {"name": "R", "children": [labeled["tree"]["children"][0],
-                                                   labeled["tree"]["children"][1],
-                                                   {"name": "C"}]}}
+    tree = {"meta": {"updated": "2026-09-09"}, "tree": {"name": "R", "children": []}}   # the input tree
     paths = {}
-    for key, obj in [("labeled", labeled), ("unpruned", unpruned)]:
+    for key, obj in [("labeled", labeled), ("tree", tree)]:
         paths[key] = tmp_path / f"{key}.json"
         paths[key].write_text(json.dumps(obj))
     return paths
@@ -45,17 +42,17 @@ def _fixture(tmp_path):
 
 def test_tree_stats_and_fingerprints(tmp_path):
     paths = _fixture(tmp_path)
-    settings = {"prune": {"max_branch_divergence": None}, "split": {"seed": 42}}
-    meta = build_meta.build_meta("x", str(paths["labeled"]), str(paths["unpruned"]),
-                                 str(paths["unpruned"]), "nextstrain", "https://nextstrain.org/x",
-                                 settings, built_at="2026-01-01T00:00:00Z")
-    assert meta["schema"] == "substitutions-meta/1"
+    settings = {"split": {"seed": 42}, "max_subs": 10}
+    meta = build_meta.build_meta("x", str(paths["labeled"]), str(paths["tree"]), "local",
+                                 "s3://bucket/x/tree.json", settings, built_at="2026-01-01T00:00:00Z")
+    assert meta["schema"] == "substitutions-meta/2"
     assert meta["settings"] == settings
     assert meta["source"]["tree_updated"] == "2026-09-09"
-    assert meta["source"]["sha256"] == hashlib.sha256(paths["unpruned"].read_bytes()).hexdigest()
+    assert meta["source"]["sha256"] == hashlib.sha256(paths["tree"].read_bytes()).hexdigest()
     assert meta["outputs"]["auspice.json"]["bytes"] == paths["labeled"].stat().st_size
+    assert "reroot" not in meta
     t = meta["tree"]
-    assert (t["unpruned_nodes"], t["unpruned_tips"]) == (6, 4)
+    assert not any(k.startswith("unpruned") for k in t)
     assert (t["nodes"], t["tips"]) == (5, 3)
     assert (t["train_nodes"], t["test_nodes"], t["train_tips"], t["test_tips"]) == (3, 2, 1, 2)
     assert t["branches_with_nuc_mutations"] == 4 and t["nuc_mutations"] == 5
@@ -70,23 +67,10 @@ def test_cli_writes_meta(tmp_path, monkeypatch):
     out = tmp_path / "meta.json"
     monkeypatch.setattr(sys, "argv", [
         "build_meta.py", "--analysis", "x", "--auspice", str(paths["labeled"]),
-        "--unpruned", str(paths["unpruned"]), "--source", str(paths["unpruned"]),
+        "--source", str(paths["tree"]),
         "--source-type", "local", "--source-url", "data/x.json",
         "--settings", json.dumps({"cds": None}), "--output", str(out)])
     build_meta.main()
     meta = json.loads(out.read_text())
     assert meta["analysis"] == "x" and meta["source"]["type"] == "local"
     assert meta["settings"] == {"cds": None}
-
-
-def test_reroot_record_is_carried(tmp_path):
-    paths = _fixture(tmp_path)
-    reroot = tmp_path / "reroot.json"
-    reroot.write_text(json.dumps({"method": "gtdb", "root_edge": "A", "misplaced_tips": 0}))
-    meta = build_meta.build_meta("x", str(paths["labeled"]), str(paths["unpruned"]),
-                                 str(paths["unpruned"]), "nextstrain", "https://nextstrain.org/x",
-                                 {}, reroot_path=str(reroot))
-    assert meta["reroot"] == {"method": "gtdb", "root_edge": "A", "misplaced_tips": 0}
-    without = build_meta.build_meta("x", str(paths["labeled"]), str(paths["unpruned"]),
-                                    str(paths["unpruned"]), "nextstrain", "https://nextstrain.org/x", {})
-    assert "reroot" not in without

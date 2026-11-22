@@ -21,7 +21,8 @@ inputs, the trained weights, and the GPU step's per-node log-probability dump.
 Without AWS credentials, put `aws_no_sign_request=true` in the same `--config` as any other settings, as in
 `--config retrain=false aws_no_sign_request=true`. A second `--config` silently replaces the first.
 
-S9's corpora and weights are not public yet.
+S9's trees, labeled trees and corpora are in the same bucket: `snakemake -c4 s9_prep` rebuilds the corpora from the
+pinned final trees and checks them byte for byte. S9's weights and its broad MLM corpus are not public yet.
 
 ## Analyses
 
@@ -30,11 +31,11 @@ Empirical analyses live in top-level per-analysis subdirectories, each wired int
 and generated files in a gitignored `data/` and commits its small reproducibility seam under
 `source-data/`.
 
-- [`substitutions/`](substitutions/README.md) — the substitutions prep stage. It turns a protein's pinned
-  phylogeny into the labeled tree and substitutions corpus that `model/` trains on, via tip dereplication,
-  held-out clades and one record per observed point substitution. A gate checks the rebuild byte for byte against
-  the pins (`snakemake rubisco_prep`). Rubisco (rbcL) is covered so far; S9's corpora are still fetched from
-  their pins.
+- [`substitutions/`](substitutions/README.md) — the substitutions prep stage. It turns a protein's pinned final
+  phylogeny into the labeled tree and substitutions corpus that `model/` trains on, via held-out clades and one
+  record per observed point substitution.
+  - The trees arrive pruned and rooted from their own repos (s9, rubisco).
+  - A gate checks the rebuild byte for byte against the pins (`snakemake s9_prep`, `snakemake rubisco_prep`).
 - [`model/`](model/README.md) — the model stage shared by every protein under `proteins:` in `config.yaml`
   (`s9`, `rubisco`). It pools a protein's pinned upstream trees into one corpus, co-trains and scores with
   [`manifold`](https://github.com/holotypebio/manifold) on a CUDA host (`<protein>_gpu --config gpu=true`), and

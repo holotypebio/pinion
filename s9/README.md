@@ -248,8 +248,8 @@ coefficient **γ = κ·ℓ**, and those scores carried back onto the phylogeny f
 **`branch_fitness`** (Σ γ over the node's incoming-branch substitutions — the parent→node fitness delta) and
 **`cumulative_fitness`** (the running root→node sum).
 
-Since the trees are now tip-dereplicated upstream (`prune_tree`, `max_per_parent=4`), the `auspice.json` and
-the training `substitutions.jsonl.zst` share one pruned tree. But the training corpus still drops branches with
+The trees arrive pruned and capped at 4 leaf children per node from the s9 repo, so the `auspice.json` and
+the training `substitutions.jsonl.zst` share one tree. But the training corpus still drops branches with
 more than `max_subs` (=10) substitutions, so to score **every** branch we rebuild an **uncapped** per-branch
 corpus from the fetched tree with the vendored `build_substitutions.py` (`scripts/vendor/`, pinned to the
 data-prep commit) and score that — not the training corpus.

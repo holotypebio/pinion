@@ -1,78 +1,109 @@
 # Pinned S3 source data for the pooled cross-phylum S9 (bac120 ribosomal protein S9) experiment.
 #
-# Five per-phylum sources (PF00380.20: actino, bacillota, bacter, cyano, pseudo), each a corpus_<src> + auspice_<src>
-# pair, pooled under one shared group tag by the model stage (model/model.smk, in config.yaml's source order). The upstream trees are
-# tip-dereplicated (prune_tree max_per_parent=4), saturation-filtered (max_branch_substitution_fraction, drops
-# garbled bad-gene-call tips), and REROOTED (reroot_tree.py) so substitution directionality (A->B vs B->A) is
-# correct; each phylum's auspice.json and substitutions.jsonl.zst derive from the same pruned+rerooted tree.
-# data-prep tag: s9-corpus-pentaphylum-treederep4-rerooted-v1 (adds the pseudo phylum to the pooled v1)
-# data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3   (substitutions; built dirty = + uncommitted reroot_tree.py)
+# Five per-phylum sources (PF00380.20: actino, bacillota, bacter, cyano, pseudo), each a tree_<src> + corpus_<src> +
+# auspice_<src> triple; the model stage pools the corpora under one shared group tag (model/model.smk, in
+# config.yaml's source order).
 #
-# `sha256`/`bytes` are trust-on-first-use: the first fetch records them (scripts/verify_pin.py),
-# and they are then committed here. A later fetch whose digest differs fails the fetch rule. The corpus +
-# auspice entries are reset to the placeholder below whenever the upstream data-prep is regenerated.
+# tree_<src> is the s9 repo's final tree (github.com/holotypebio/s9, release/), also on Nextstrain
+# (bac120-nt-full/<src>/PF00380.20): the 2026-09-09 full tree with outliers pruned, at most 4 leaf children per node,
+# and rerooted where GTDB r226 roots the phylum, so substitution direction (A->B vs B->A) is right. The substitutions
+# prep stage (substitutions/, `snakemake s9_prep`) rebuilds auspice_<src> and corpus_<src> from it and checks them
+# against these pins byte for byte. The three live in the public bucket holotypebio-pinion
+# (https://holotypebio-pinion.s3.us-east-2.amazonaws.com/s9/prep/<src>/).
+#
+# The corpora are the ones every S9 model was trained on (data-prep tag below; the pruning and rerooting then ran in
+# the data-prep, and since 2026-11-22 run in the s9 repo, giving byte-identical corpora). The labeled trees were
+# re-pinned on 2026-11-22: only their display metadata changed, and per-tip flags of an unrelated selection dropped.
+#
+# The other assets are fetched by URL or built locally; mlm_narrow is trust-on-first-use (the first build records its
+# sha, later builds must match it).
 tag: s9-corpus-pentaphylum-treederep4-rerooted-v1
 data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3
 assets:
+  tree_actino:
+    s3: "s3://holotypebio-pinion/s9/prep/actino/tree.json"
+    origin: "s9 repo release (release/auspice/bac120-nt-full_actino_PF00380.20.json, the final tree), 2026-11-22"
+    sha256: "614c06bf306f0ba348a9bcf8836d5bc174333cf04592d45e8619c8faf6a3f781"
+    bytes: 7794149
   corpus_actino:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/s9/prep/actino/substitutions.jsonl.zst"
     sha256: "7cdb3be6b1c0d3452b2c633fe130dc97b124e520041d34fe528ce77aa1d0e3b7"
     bytes: 858931
+  tree_bacillota:
+    s3: "s3://holotypebio-pinion/s9/prep/bacillota/tree.json"
+    origin: "s9 repo release (release/auspice/bac120-nt-full_bacillota_PF00380.20.json, the final tree), 2026-11-22"
+    sha256: "5ffe27940721873e7c8f2f2242d187f990cb6859f3768e56d6c3416f60655531"
+    bytes: 5477452
   corpus_bacillota:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/s9/prep/bacillota/substitutions.jsonl.zst"
     sha256: "07a425229023e42bbdbd9a240263a2a2984a9a2a8f2815c35bf21f387678e5a6"
     bytes: 587234
+  tree_bacter:
+    s3: "s3://holotypebio-pinion/s9/prep/bacter/tree.json"
+    origin: "s9 repo release (release/auspice/bac120-nt-full_bacter_PF00380.20.json, the final tree), 2026-11-22"
+    sha256: "efbd5ad55cbfbcfd7b154059becd3e8f1a8043cc337ab280a5819e2ab4b0a47a"
+    bytes: 3591255
   corpus_bacter:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/s9/prep/bacter/substitutions.jsonl.zst"
     sha256: "d98bca605f5d58db095b5b896f9e99ae60920306d0b170c78df09ffa0df78bf7"
     bytes: 403907
+  tree_cyano:
+    s3: "s3://holotypebio-pinion/s9/prep/cyano/tree.json"
+    origin: "s9 repo release (release/auspice/bac120-nt-full_cyano_PF00380.20.json, the final tree), 2026-11-22"
+    sha256: "00e6c10c7d11b0a8918a0a62162a560aec5f83b8d3188c1e8ae057c2bc6d173e"
+    bytes: 668991
   corpus_cyano:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/s9/prep/cyano/substitutions.jsonl.zst"
     sha256: "b49b9f87f62536a539a373a584e19890ef17e1b91bf39ba3b6940c8d79cbca2c"
     bytes: 71887
+  tree_pseudo:
+    s3: "s3://holotypebio-pinion/s9/prep/pseudo/tree.json"
+    origin: "s9 repo release (release/auspice/bac120-nt-full_pseudo_PF00380.20.json, the final tree), 2026-11-22"
+    sha256: "ca50ccc421854e4ca27b77431ee3eb513f070adabbccb6b0ab2140413f8bd6d2"
+    bytes: 12603799
   corpus_pseudo:
     # Fifth phylum, same rerooted + saturation-filtered + tree-derep4 build as the other four (uploaded
     # 2026-10-09 alongside them). Added so the pooled corpus the s9_pseudo5_s20k run + this sweep train on is
     # reproducible on-pin. The 5-phylum pool (model_pool_corpus) is byte-identical (decompressed) to the ad-hoc
     # substitutions_pooled5.jsonl.zst the anchor trained on (verified 2026-10-09).
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/substitutions.jsonl.zst"
+    s3: "s3://holotypebio-pinion/s9/prep/pseudo/substitutions.jsonl.zst"
     sha256: "e136194504659eb4dbbf5d08aeb4e889ec0d69cf8d0256d93f1207f90d7822fd"
     bytes: 1330780
   rehearsal:
     s3: "s3://pegasus-training-data/rehearsal/atlas-500k/atlas-500k.faa.zst"
     sha256: "f08205795cd4e7a3a415efcf2450a5ee00607ff4c51f4421d69aefdfd89af01b"
     bytes: 86477699
-  # Per-phylum Auspice trees (labeled: node_id-stamped, train/test-split, tip-dereplicated, saturation-filtered,
-  # rerooted), one per phylum under the same S3 prefix as the matching corpus_<phylum>. `analysis` is the tree's
+  # Per-phylum labeled Auspice trees (node_id-stamped, train/test-split; built from tree_<phylum>), one per phylum
+  # under the same S3 prefix as the matching corpus_<phylum>. `analysis` is the tree's
   # node_id namespace: node_id = sha256("{analysis}|{name}")[:20], the same hash as the corpus child_id. Two uses:
   #   - all five feed the narrow MLM corpus (build_narrow_mlm_corpus.py walks every train node).
   #   - the scored tree (actino; config.yaml `scored`) is rebuilt as an uncapped scoring corpus under its
   #     analysis, scored per branch on the GPU and annotated (branch_fitness, cumulative_fitness).
   auspice_actino:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-actino-PF00380.20/auspice.json"
+    s3: "s3://holotypebio-pinion/s9/prep/actino/auspice.json"
     analysis: "bac120-nt-full-actino-PF00380.20"
-    sha256: "e0bb4d8fdf085448cd8f83226e85af99e42e28d867e97c50364841c5edd3875c"
-    bytes: 10638385
+    sha256: "836ba58d9635f5068f2f215d38b5fd38d4ccff89e3e295ed481c99bcd5395101"
+    bytes: 9487503
   auspice_bacillota:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacillota-PF00380.20/auspice.json"
+    s3: "s3://holotypebio-pinion/s9/prep/bacillota/auspice.json"
     analysis: "bac120-nt-full-bacillota-PF00380.20"
-    sha256: "a56b15397c36b5b45bcb33ea4b68552de39af6714d2f7ce5d7b1f2c88871e1b1"
-    bytes: 7802573
+    sha256: "9f3c2dc6b0f1f5f0f9dc20981f4538b90d255d36fc133ddcfbcf4a19ed09d710"
+    bytes: 6858384
   auspice_bacter:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-bacter-PF00380.20/auspice.json"
+    s3: "s3://holotypebio-pinion/s9/prep/bacter/auspice.json"
     analysis: "bac120-nt-full-bacter-PF00380.20"
-    sha256: "ec8114695425e8eb875f50f79bb7a5a1a2a6d996de359ea333105c3fab50ec18"
-    bytes: 5040243
+    sha256: "26c3b9478f9cbc10d931c8a46d2114a1107ee73f12c86f5d93ef9ef79fb2ea4a"
+    bytes: 4464329
   auspice_cyano:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-cyano-PF00380.20/auspice.json"
+    s3: "s3://holotypebio-pinion/s9/prep/cyano/auspice.json"
     analysis: "bac120-nt-full-cyano-PF00380.20"
-    sha256: "2596fbcbae5ef11c6476fc412859991e3c358f9f279e782b06b803bf068c75c3"
-    bytes: 907899
+    sha256: "f8e5cf1ea789435891721c55d8df95fa0f5845f7639ac6eb5f9595e996c5ad01"
+    bytes: 813475
   auspice_pseudo:
-    s3: "s3://pegasus-training-data/substitutions/bac120-nt-full-pseudo-PF00380.20/auspice.json"
+    s3: "s3://holotypebio-pinion/s9/prep/pseudo/auspice.json"
     analysis: "bac120-nt-full-pseudo-PF00380.20"
-    sha256: "090aef3c57d19ae8b0649cd86bb623bf9e982116fe487b56adc6a766a0ff8bb9"
-    bytes: 17353593
+    sha256: "f69f4fa14967e4c4913771317509aa9a6400aae6fa1e7dc104c02b655417218a"
+    bytes: 15451021
   # Narrow S9 MLM rehearsal stream: dedup ORF-aa of every train node of the five trees, in source order
   # (build_narrow_mlm_corpus.py). Built locally by model_narrow_mlm_corpus and checked here; the same sha is
   # recorded in source-data/sweep/sweep.yaml (mlm_corpora.narrow), the corpus the sweep trained on.

@@ -1,29 +1,16 @@
 {
-  "schema": "substitutions-meta/1",
+  "schema": "substitutions-meta/2",
   "analysis": "rubisco-nt-full-rbcL",
   "settings": {
-    "cds": null,
     "max_subs": 10,
-    "prune": {
-      "max_branch_divergence": null,
-      "max_branch_substitution_fraction": null,
-      "max_outlier_clade_size": null,
-      "max_per_parent": 4
-    },
-    "reroot": null,
     "split": {
       "max_clade_proportion": 0.01,
       "mutations_back": 5,
       "seed": 42,
       "test_proportion": 0.1
-    },
-    "subsample": null,
-    "trim_begin": null,
-    "trim_end": null
+    }
   },
   "tree": {
-    "unpruned_nodes": 98897,
-    "unpruned_tips": 61193,
     "nodes": 91638,
     "tips": 53934,
     "train_nodes": 83271,
@@ -44,8 +31,8 @@
   },
   "outputs": {
     "auspice.json": {
-      "sha256": "6ce0ebd02f7ba4bac23eb70b943be6d6945f3a2e971f4f930d7974e02ebda36d",
-      "bytes": 62372507
+      "sha256": "4d0e3dcd8d29fa3170b11bfd35f98e69a19efb4a92851e653b244286cec51226",
+      "bytes": 62372111
     },
     "substitutions.jsonl.zst": {
       "sha256": "ab0cbc39831a2566530936bc107901f1fa7aeb7cc3a1e59bb0f9ce433d4ca432",
@@ -68,8 +55,5 @@
     "drop_unmapped": 6,
     "drop_ref_mismatch": 0,
     "drop_nonsense_obs": 824
-  },
-  "reroot": {
-    "method": null
   }
 }

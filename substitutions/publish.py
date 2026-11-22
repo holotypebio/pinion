@@ -7,8 +7,9 @@ Usage:
 
 Refuses a build whose meta.json records a dirty or unknown git commit, so published provenance always names a
 commit. Each file is uploaded with its sha256 as object metadata (x-amz-meta-sha256) and an S3 SHA256 checksum.
-A key that already exists is skipped when its recorded sha256 matches and refused when it differs or is
-unrecorded: published objects are never overwritten. Pass meta.json last, so it marks a complete upload.
+A key that already exists is skipped when its recorded sha256 matches, and replaced when it differs or is
+unrecorded. The receipt records the sha256 it replaced. A URL is a convenience and may serve new content; the pins'
+sha256s are what identify the bytes. Pass meta.json last, so it marks a complete upload.
 Uses the aws CLI with the caller's credentials; never --no-sign-request.
 """
 from __future__ import annotations
@@ -65,15 +66,12 @@ def main() -> int:
         key = f"{key_prefix.rstrip('/')}/{name}"
         url = f"s3://{bucket}/{key}"
         existing = remote_sha(bucket, key)
-        if existing is None:
-            subprocess.run(["aws", "s3", "cp", path, url, "--metadata", f"sha256={digest}",
-                            "--checksum-algorithm", "SHA256", "--only-show-errors"], check=True)
-            status = "uploaded"
-        elif existing == digest:
+        if existing == digest:
             status = "unchanged"
         else:
-            sys.exit(f"publish: {url} already exists with sha256 {existing or '(unrecorded)'}, not {digest}; "
-                     f"refusing to overwrite a published object")
+            subprocess.run(["aws", "s3", "cp", path, url, "--metadata", f"sha256={digest}",
+                            "--checksum-algorithm", "SHA256", "--only-show-errors"], check=True)
+            status = "uploaded" if existing is None else f"replaced sha256={existing or '(unrecorded)'}"
         print(f"publish: {status} {url} sha256={digest} bytes={size}", flush=True)
         lines.append(f"{url}\t{digest}\t{size}\t{status}")
 

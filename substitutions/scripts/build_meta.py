@@ -6,18 +6,20 @@ One small record per analysis, uploaded next to its auspice.json, replaces a sha
 summary file (a partial workflow run could leave that out of date).
 scripts/summarize_substitutions.py sweeps these into a top-level summary.
 
-Schema (substitutions-meta/1):
+Schema (substitutions-meta/2):
   analysis
   source:   type (nextstrain | local | usher), url, tree_updated (the source JSON's
-            meta.updated), sha256 + bytes of the downloaded source file
+            meta.updated), sha256 + bytes of the input tree
   build:    git_commit, dirty, built_at (UTC)
-  settings: the prune / train-test split / trim / cds settings the rules used
-  tree:     node and tip counts before and after pruning, train/test node and tip counts,
-            root_sequence lengths, genome_annotations keys, nuc mutation counts, and
-            nuc_ref_mismatches (mutations whose ref disagrees with the reconstructed parent)
+  settings: the train-test split and max_subs settings the rules used
+  tree:     node and tip counts, train/test node and tip counts, root_sequence lengths,
+            genome_annotations keys, nuc mutation counts, and nuc_ref_mismatches (mutations
+            whose ref disagrees with the reconstructed parent)
   substitutions:  build_substitutions accounting (records, train/test, nonsyn/syn, drops), when present
-  reroot:   what reroot_tree did (method, root edge, basal/crown/misplaced tips, flipped edges), when present
   outputs:  sha256 + bytes of auspice.json (and substitutions.jsonl.zst, when present)
+
+The input tree is final: pruning and rooting happen upstream, in the tree's own repo (s9, rubisco).
+Schema 1 also recorded the tree before pruning (tree.unpruned_*) and the reroot.
 """
 
 import argparse
@@ -28,7 +30,7 @@ import os
 
 from build_info import git_state
 
-SCHEMA = "substitutions-meta/1"
+SCHEMA = "substitutions-meta/2"
 
 
 def file_digest(path):
@@ -38,20 +40,6 @@ def file_digest(path):
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return {"sha256": h.hexdigest(), "bytes": os.path.getsize(path)}
-
-
-def count_nodes(tree):
-    """(nodes, tips) of an Auspice tree dict, iteratively."""
-    nodes = tips = 0
-    stack = [tree]
-    while stack:
-        node = stack.pop()
-        nodes += 1
-        children = node.get("children", [])
-        if not children:
-            tips += 1
-        stack.extend(children)
-    return nodes, tips
 
 
 def tree_stats(auspice):
@@ -99,21 +87,19 @@ def tree_stats(auspice):
     return stats
 
 
-def build_meta(analysis, auspice_path, unpruned_path, source_path, source_type, source_url,
-               settings, substitutions_path=None, substitutions_stats_path=None, built_at=None,
-               reroot_path=None):
+def build_meta(analysis, auspice_path, source_path, source_type, source_url, settings,
+               substitutions_path=None, substitutions_stats_path=None, built_at=None):
     # Load one tree at a time: these can be several GB in memory.
-    with open(unpruned_path) as f:
-        unpruned = json.load(f)
-    tree_updated = (unpruned.get("meta") or {}).get("updated")
-    pre_nodes, pre_tips = count_nodes(unpruned["tree"])
-    del unpruned
+    if source_path.endswith(".json"):
+        with open(source_path) as f:
+            tree_updated = (json.load(f).get("meta") or {}).get("updated")
+    else:
+        tree_updated = None
 
     with open(auspice_path) as f:
         auspice = json.load(f)
     tree = tree_stats(auspice)
     del auspice
-    tree = {"unpruned_nodes": pre_nodes, "unpruned_tips": pre_tips, **tree}
 
     commit, dirty = git_state()
     outputs = {"auspice.json": file_digest(auspice_path)}
@@ -134,9 +120,6 @@ def build_meta(analysis, auspice_path, unpruned_path, source_path, source_type, 
     if substitutions_stats_path:
         with open(substitutions_stats_path) as f:
             meta["substitutions"] = json.load(f)
-    if reroot_path:
-        with open(reroot_path) as f:
-            meta["reroot"] = json.load(f)
     return meta
 
 
@@ -145,10 +128,8 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis", required=True)
     parser.add_argument("--auspice", required=True, help="Labeled results/{analysis}/auspice.json")
-    parser.add_argument("--unpruned", required=True,
-                        help="data/{analysis}/auspice_unpruned.json (before pruning)")
     parser.add_argument("--source", required=True,
-                        help="Downloaded source file to fingerprint (auspice_unpruned.json, or tree.pb.gz for UShER)")
+                        help="The input tree to fingerprint (tree.json, or tree.pb.gz for UShER)")
     parser.add_argument("--source-type", required=True, choices=["nextstrain", "local", "usher"])
     parser.add_argument("--source-url", required=True)
     parser.add_argument("--settings", required=True, help="JSON object of the settings the rules used")
@@ -156,14 +137,12 @@ def main():
                         help="results/{analysis}/substitutions.jsonl.zst to fingerprint")
     parser.add_argument("--substitutions-stats", default=None,
                         help="substitutions.stats.json whose accounting becomes meta.substitutions")
-    parser.add_argument("--reroot", default=None,
-                        help="data/{analysis}/reroot.json (reroot_tree's record) that becomes meta.reroot")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
-    meta = build_meta(args.analysis, args.auspice, args.unpruned, args.source, args.source_type,
+    meta = build_meta(args.analysis, args.auspice, args.source, args.source_type,
                       args.source_url, json.loads(args.settings),
-                      args.substitutions, args.substitutions_stats, reroot_path=args.reroot)
+                      args.substitutions, args.substitutions_stats)
     with open(args.output, "w") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")

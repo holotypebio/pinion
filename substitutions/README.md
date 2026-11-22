@@ -7,8 +7,15 @@ This stage turns a protein source's phylogeny into the two files the model stage
 It rebuilds both from a pinned input tree and checks them byte for byte against the protein's corpus pin. So the
 corpus the published model was trained on can be regenerated and verified from public data.
 
-A protein takes part when it has `{protein}/configs/substitutions.yaml`. At present that is rubisco (source
-`rbcL`).
+Its input is a finished tree. Pruning, the cap of four leaf children per node and rooting all happen in the
+tree's own repo, as in the manuscript's Methods:
+- [github.com/holotypebio/s9](https://github.com/holotypebio/s9) for the five S9 trees;
+- [github.com/holotypebio/rubisco](https://github.com/holotypebio/rubisco) for rbcL.
+
+This stage counts branches, holds out clades, labels the tree and builds the corpus.
+
+A protein takes part when it has `{protein}/configs/substitutions.yaml`. At present that is S9 (sources `actino`,
+`bacillota`, `bacter`, `cyano`, `pseudo`) and rubisco (source `rbcL`).
 
 ## Pipeline
 
@@ -16,9 +23,7 @@ Rules are in `substitutions.smk`. Outputs go to `{protein}/data/prep/{src}/`, wh
 
 | rule | script | output |
 |---|---|---|
-| `subst_fetch_tree` | `aws s3 cp`, then `scripts/verify_pin.py --strict` | `auspice_unpruned.json`: the pinned input tree (`tree_{src}` in the corpus pin) |
-| `subst_prune_tree` | `scripts/prune_tree.py` | `auspice_pruned.json`: at most `max_per_parent` (4) leaf children per parent |
-| `subst_reroot_tree` | `scripts/reroot_tree.py` | `auspice_raw.json` + `reroot.json`: a passthrough here, as the trees are rooted upstream |
+| `subst_fetch_tree` | `aws s3 cp`, then `scripts/verify_pin.py --strict` | `tree.json`: the pinned input tree, the tree repo's final tree (`tree_{src}` in the corpus pin) |
 | `subst_branches` | `scripts/branches.py` | `branches_raw.tsv`: per-branch Hamming distance on `gene`, and divergence |
 | `subst_split` | `scripts/train_test_split.py` | `branches.tsv`: held-out clades |
 | `subst_label` | `scripts/label_auspice_json.py` | `auspice.json`: train/test on every node, and `node_id = sha256("{analysis}\|{name}")[:20]` |
@@ -41,6 +46,7 @@ marks whole clades as test, until `test_proportion` (0.1) of tips are held out. 
 
 ```bash
 snakemake --cores 4 rubisco_prep            # fetch the pinned tree, rebuild, pass the gate
+snakemake --cores 4 s9_prep                 # the same for the five S9 trees
 python -m pytest substitutions/tests -q     # unit tests for the scripts
 ```
 
@@ -49,7 +55,7 @@ and outputs are in a public bucket. Put any other settings in that same `--confi
 silently replaces the first. Also leave `AWS_PROFILE` unset unless you have that profile: an unknown profile makes
 even unsigned `aws` commands fail.
 
-Neither target is part of `all`, `rubisco` or `rubisco_inputs`. The model stage still fetches the corpus and
+No prep target is part of `all`, `{protein}` or `{protein}_inputs`. The model stage still fetches the corpus and
 labeled tree from their pins, so this stage is a check on them, not a dependency.
 
 ## The gate
@@ -74,48 +80,52 @@ the versions used.
 Inputs and outputs live in the public bucket `holotypebio-pinion`, under `{protein}/prep/{src}/`. They can be
 read with `aws s3 cp --no-sign-request s3://holotypebio-pinion/...` or over https:
 
-- https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/auspice_unpruned.json — input tree
+- https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/tree.json — input tree
 - https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/auspice.json — labeled tree
 - https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/substitutions.jsonl.zst — corpus
 - https://holotypebio-pinion.s3.us-east-2.amazonaws.com/rubisco/prep/rbcL/meta.json — build record
 
-The first three are pinned, with their sha256s, in `rubisco/source-data/corpus.pin.yaml`. `meta.json` is not
+S9 has the same four files per phylum, under
+`https://holotypebio-pinion.s3.us-east-2.amazonaws.com/s9/prep/{actino,bacillota,bacter,cyano,pseudo}/`.
+
+The first three are pinned, with their sha256s, in `{protein}/source-data/corpus.pin.yaml`. `meta.json` is not
 pinned: it records the commit and time of the published build.
 - Its object metadata carries its sha256, like every published object.
-- Apart from `source` and `build`, it equals the committed reference `rubisco/source-data/prep/rbcL.meta.json`.
+- Apart from `source` and `build`, it equals the committed reference `{protein}/source-data/prep/{src}.meta.json`.
 - Its `source.type` reads `local`, because `build_meta.py` has no S3 type. `source.url` gives the S3 URL the tree
   came from.
 
-The input tree is archived here rather than fetched from Nextstrain, because a Nextstrain dataset changes bytes
-with every re-upload. The browsable copy,
-[nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL),
-has the same tree and root sequence; only its display metadata differs. Downloaded and run through these scripts
-(2026-11-20), it reproduced the pinned corpus byte for byte (`ab0cbc39…`), along with the held-out split. Only the
-labeled tree's metadata differed.
+The input trees are also the browsable datasets on Nextstrain:
+- [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL);
+- `nextstrain.org/groups/holotypebio/bac120-nt-full/{src}/PF00380.20` for S9.
 
-To check it yourself, in a scratch clone (it overwrites the prep build):
+They are pinned here rather than fetched from Nextstrain, because a dataset there can be re-uploaded, with new display
+metadata for instance. To check that a Nextstrain copy is the pinned input tree:
 
 ```bash
-nextstrain remote download https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL \
-    rubisco/data/prep/rbcL/auspice_unpruned.json
-snakemake --cores 4 rubisco_prep --config aws_no_sign_request=true
-rm -rf rubisco/data/prep/rbcL      # afterwards, return to the pinned input
+nextstrain remote download https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL rbcL.json
+python scripts/verify_pin.py --strict rubisco/source-data/corpus.pin.yaml tree_rbcL rbcL.json
 ```
 
-The gate stops at its content digests and lists the files that differ. Expect exactly the four trees:
-`auspice_unpruned.json`, `auspice_pruned.json`, `auspice_raw.json` and `auspice.json`. The split, the branch table
-and the corpus all match.
+If a copy differs only in its display metadata, it still gives the pinned corpus byte for byte. Run it through
+`rubisco_prep` in a scratch clone, as `rubisco/data/prep/rbcL/tree.json`. The gate then stops at its content digests
+and names only `tree.json` and `auspice.json`. The split, the branch table and the corpus all match.
 
-`snakemake --cores 1 rubisco_publish_prep` uploads a gated build. It needs AWS credentials, and its rules are:
+`snakemake --cores 1 rubisco_publish_prep` (or `s9_publish_prep`) uploads a gated build. It needs AWS credentials, and its rules are:
 - the build must come from a clean checkout, so `meta.json` names a commit;
 - each object carries its sha256 as metadata (`x-amz-meta-sha256`);
-- an existing object is never overwritten with different content.
+- an existing object with different content is replaced, and the receipt (`publish.s3.txt`) records the sha256 it
+  replaced.
+
+The URLs are a convenience, and an object may be republished. The sha256s in the pins identify the bytes, so check
+a download against them; `scripts/verify_pin.py --strict` does this on every fetch.
 
 ## Adding a source
 
-1. Pin the input tree as `tree_{src}` at `<s3_prefix>/{protein}/prep/{src}/auspice_unpruned.json`, beside
-   `auspice_{src}` and `corpus_{src}`.
-2. Add the source to `{protein}/configs/substitutions.yaml` with its `gene`.
-3. Commit the reference digests and `meta.json`.
+1. Make the final tree in the tree's own repo: pruned, capped and rooted.
+2. Pin it as `tree_{src}` at `<s3_prefix>/{protein}/prep/{src}/tree.json`, beside `auspice_{src}` and
+   `corpus_{src}`.
+3. Add the source to `{protein}/configs/substitutions.yaml` with its `gene`.
+4. Commit the reference digests and `meta.json`.
 
-This stage doesn't yet support rerooting or trimming, and it refuses a config that asks for either.
+This stage does no pruning, capping, rooting or trimming, and it refuses a config that asks for any of them.

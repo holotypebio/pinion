@@ -258,7 +258,7 @@ Take hemoglobin, with two upstream trees, as an example:
    ```yaml
    assets:
      tree_hba:                                   # the prep stage's input tree
-       s3: "s3://holotypebio-pinion/hemoglobin/prep/hba/auspice_unpruned.json"
+       s3: "s3://holotypebio-pinion/hemoglobin/prep/hba/tree.json"
        sha256: "…"
        bytes: …
      corpus_hba:

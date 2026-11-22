@@ -2,6 +2,9 @@
 # substitutions corpus (substitutions.jsonl.zst) that the model stage trains on, rebuilt locally and checked byte for
 # byte against the protein's corpus pin. See substitutions/README.md.
 #
+# The input tree is final. Pruning, the per-parent tip cap and rooting happen in the tree's own repo (s9, rubisco),
+# as in the manuscript's Methods; this stage counts branches, holds out clades, labels and builds the corpus.
+#
 # A protein takes part when it has {protein}/configs/substitutions.yaml (its public S3 prefix and per-source
 # settings). Its pin supplies, per source, the input tree (tree_{src}), the node_id namespace
 # (auspice_{src}.analysis) and the reference outputs (auspice_{src}, corpus_{src}). The committed references for the
@@ -22,7 +25,6 @@ import yaml
 SUBST_SCRIPTS = "substitutions/scripts"
 # Stage defaults. A source may override any of these in its configs/substitutions.yaml entry.
 SUBST_DEFAULTS = {
-    "max_per_parent": 4,          # prune_tree tip dereplication: keep <= 4 leaf children per parent
     "max_subs": 10,               # build_substitutions: drop branches with more than 10 point substitutions
     "zstd_level": 10,             # substitutions.jsonl.zst compression level
     "test_proportion": 0.1,       # train_test_split: held-out clades
@@ -32,10 +34,9 @@ SUBST_DEFAULTS = {
 }
 _SUBST_KEYS = set(SUBST_DEFAULTS) | {"gene"}
 _SUBST_PLACEHOLDER = {"", "<recorded on first fetch>"}
-SUBST_FILES = ["auspice_unpruned.json", "auspice_pruned.json", "auspice_raw.json", "reroot.json",
-               "branches_raw.tsv", "branches.tsv", "auspice.json", "substitutions.jsonl.zst",
+SUBST_FILES = ["tree.json", "branches_raw.tsv", "branches.tsv", "auspice.json", "substitutions.jsonl.zst",
                "substitutions.stats.json"]
-SUBST_PUBLISH = ["auspice_unpruned.json", "auspice.json", "substitutions.jsonl.zst", "meta.json"]  # meta.json last
+SUBST_PUBLISH = ["tree.json", "auspice.json", "substitutions.jsonl.zst", "meta.json"]  # meta.json last
 
 
 def _subst_protein(name):
@@ -54,8 +55,8 @@ def _subst_protein(name):
             raise ValueError(f"{path}: {src!r} is not one of proteins.{name}.sources")
         unknown = set(entry) - _SUBST_KEYS
         if unknown:
-            raise ValueError(f"{path}: {src}: unsupported settings {sorted(unknown)} (rerooting and trimming are "
-                             f"not supported by this stage yet)")
+            raise ValueError(f"{path}: {src}: unsupported settings {sorted(unknown)} (pruning and rooting happen "
+                             f"in the tree's own repo; this stage takes the final tree)")
         if "gene" not in entry:
             raise ValueError(f"{path}: {src}: needs `gene` (the tree's genome annotation to count mutations on)")
         for asset in (f"tree_{src}", f"auspice_{src}", f"corpus_{src}"):
@@ -63,9 +64,8 @@ def _subst_protein(name):
             if not isinstance(sha, str) or sha in _SUBST_PLACEHOLDER:
                 raise ValueError(f"{PROTEINS[name]['corpus_pin']}: {asset} needs a pinned sha256 for the prep gate")
         src_prefix = f"{prefix}/{name}/prep/{src}"
-        if assets[f"tree_{src}"].get("s3") != f"{src_prefix}/auspice_unpruned.json":
-            raise ValueError(f"{PROTEINS[name]['corpus_pin']}: tree_{src}.s3 must be "
-                             f"{src_prefix}/auspice_unpruned.json")
+        if assets[f"tree_{src}"].get("s3") != f"{src_prefix}/tree.json":
+            raise ValueError(f"{PROTEINS[name]['corpus_pin']}: tree_{src}.s3 must be {src_prefix}/tree.json")
         sources[src] = {**SUBST_DEFAULTS, **entry, "analysis": assets[f"auspice_{src}"]["analysis"],
                         "tree_s3": assets[f"tree_{src}"]["s3"], "prefix": src_prefix}
     return {"pin": PROTEINS[name]["corpus_pin"], "sources": sources} if sources else None
@@ -81,17 +81,10 @@ def _subst(w):
 
 
 def _subst_settings(s):
-    """The settings recorded in meta.json, with the same keys the reference build recorded."""
+    """The settings recorded in meta.json: the held-out split and the corpus's substitution cap."""
     return {
-        "prune": {"max_branch_divergence": None, "max_outlier_clade_size": None,
-                  "max_branch_substitution_fraction": None, "max_per_parent": s["max_per_parent"]},
-        "reroot": None,
         "split": {"test_proportion": s["test_proportion"], "mutations_back": s["mutations_back"],
                   "max_clade_proportion": s["max_clade_proportion"], "seed": s["seed"]},
-        "trim_begin": None,
-        "trim_end": None,
-        "cds": None,
-        "subsample": None,
         "max_subs": s["max_subs"],
     }
 
@@ -108,12 +101,12 @@ for _sp in SUBST:
 
 
 rule subst_fetch_tree:
-    """Fetch a source's pinned input tree from S3 and check it strictly against the pin."""
+    """Fetch a source's pinned input tree (the tree repo's final tree) from S3 and check it strictly against the pin."""
     wildcard_constraints:
         protein=_SUBST_PROTEIN_RE,
         src=_SUBST_SRC_RE,
     output:
-        "{protein}/data/prep/{src}/auspice_unpruned.json",
+        "{protein}/data/prep/{src}/tree.json",
     params:
         url=lambda w: _subst(w)["tree_s3"],
         pin=lambda w: SUBST[w.protein]["pin"],
@@ -130,62 +123,13 @@ rule subst_fetch_tree:
         """
 
 
-rule subst_prune_tree:
-    """Tip dereplication: keep at most max_per_parent leaf children per parent (no outlier pruning). The tree must
-    carry its root sequence inline; a root-sequence sidecar is refused rather than silently dropped."""
-    wildcard_constraints:
-        protein=_SUBST_PROTEIN_RE,
-        src=_SUBST_SRC_RE,
-    input:
-        tree="{protein}/data/prep/{src}/auspice_unpruned.json",
-        script=f"{SUBST_SCRIPTS}/prune_tree.py",
-    output:
-        "{protein}/data/prep/{src}/auspice_pruned.json",
-    params:
-        flags=lambda w: f"--max-per-parent {_subst(w)['max_per_parent']}" if _subst(w)["max_per_parent"] else "",
-        sidecar="{protein}/data/prep/{src}/auspice_unpruned_root-sequence.json",
-    log:
-        "logs/{protein}/prep/prune_tree_{src}.txt",
-    shell:
-        """
-        set -euo pipefail
-        (
-          if [ -e {params.sidecar} ]; then echo "subst_prune_tree: root-sequence sidecars are not supported"; exit 1; fi
-          python {input.script} --input {input.tree} --output {output} {params.flags}
-        ) 2>&1 | tee {log}
-        """
-
-
-rule subst_reroot_tree:
-    """Rerooting is not configured for any source, so this is a byte-identical passthrough that records reroot.json."""
-    wildcard_constraints:
-        protein=_SUBST_PROTEIN_RE,
-        src=_SUBST_SRC_RE,
-    input:
-        tree="{protein}/data/prep/{src}/auspice_pruned.json",
-        script=f"{SUBST_SCRIPTS}/reroot_tree.py",
-        helper=f"{SUBST_SCRIPTS}/prune_tree.py",
-    output:
-        tree="{protein}/data/prep/{src}/auspice_raw.json",
-        stats="{protein}/data/prep/{src}/reroot.json",
-    log:
-        "logs/{protein}/prep/reroot_tree_{src}.txt",
-    shell:
-        """
-        set -euo pipefail
-        (
-          python {input.script} --input {input.tree} --output {output.tree} --stats {output.stats}
-        ) 2>&1 | tee {log}
-        """
-
-
 rule subst_branches:
     """Per-branch Hamming distance (from the tree's mutations on `gene`) and divergence."""
     wildcard_constraints:
         protein=_SUBST_PROTEIN_RE,
         src=_SUBST_SRC_RE,
     input:
-        auspice="{protein}/data/prep/{src}/auspice_raw.json",
+        auspice="{protein}/data/prep/{src}/tree.json",
         script=f"{SUBST_SCRIPTS}/branches.py",
     output:
         "{protein}/data/prep/{src}/branches_raw.tsv",
@@ -236,7 +180,7 @@ rule subst_label:
         protein=_SUBST_PROTEIN_RE,
         src=_SUBST_SRC_RE,
     input:
-        auspice="{protein}/data/prep/{src}/auspice_raw.json",
+        auspice="{protein}/data/prep/{src}/tree.json",
         branches="{protein}/data/prep/{src}/branches.tsv",
         script=f"{SUBST_SCRIPTS}/label_auspice_json.py",
         helper=f"{SUBST_SCRIPTS}/provenance.py",
@@ -290,11 +234,10 @@ rule subst_meta:
         protein=_SUBST_PROTEIN_RE,
         src=_SUBST_SRC_RE,
     input:
-        unpruned="{protein}/data/prep/{src}/auspice_unpruned.json",
+        tree="{protein}/data/prep/{src}/tree.json",
         auspice="{protein}/data/prep/{src}/auspice.json",
         corpus="{protein}/data/prep/{src}/substitutions.jsonl.zst",
         stats="{protein}/data/prep/{src}/substitutions.stats.json",
-        reroot="{protein}/data/prep/{src}/reroot.json",
         script=f"{SUBST_SCRIPTS}/build_meta.py",
         helper=f"{SUBST_SCRIPTS}/build_info.py",
     output:
@@ -310,9 +253,9 @@ rule subst_meta:
         set -euo pipefail
         (
           python {input.script} --analysis {params.analysis:q} --auspice {input.auspice} \
-              --unpruned {input.unpruned} --source {input.unpruned} \
+              --source {input.tree} \
               --source-type local --source-url {params.source_url:q} --settings {params.settings:q} \
-              --substitutions {input.corpus} --substitutions-stats {input.stats} --reroot {input.reroot} \
+              --substitutions {input.corpus} --substitutions-stats {input.stats} \
               --output {output}
         ) 2>&1 | tee {log}
         """
@@ -347,7 +290,7 @@ rule subst_gate:
 
 
 rule subst_publish:
-    """Upload the gated build to <s3_prefix>/{protein}/prep/{src}/ (signed; never overwrites a published object)."""
+    """Upload the gated build to <s3_prefix>/{protein}/prep/{src}/ (signed; replaces an object whose sha256 differs)."""
     wildcard_constraints:
         protein=_SUBST_PROTEIN_RE,
         src=_SUBST_SRC_RE,
