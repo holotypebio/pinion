@@ -18,7 +18,7 @@
 # later builds must match it.
 tag: rubisco-corpus-rbcL-derep4-v2
 data_prep_commit: 3f153eb
-prep_stage_commit: 5449b78
+prep_stage_commit: 3b6ce18
 assets:
   # Input tree of the substitutions prep stage (substitutions/substitutions.smk, `snakemake rubisco_prep`), which
   # rebuilds auspice_rbcL and corpus_rbcL from it and checks both against their pins: the rubisco repo's final tree,

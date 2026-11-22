@@ -19,6 +19,8 @@
 # sha, later builds must match it).
 tag: s9-corpus-pentaphylum-treederep4-rerooted-v1
 data_prep_commit: 5ecb09dade53027d8f4786c2f3a06cf30b7973d3
+# The pinion commit whose clean build passed the prep gate and was published.
+prep_stage_commit: 3b6ce18
 assets:
   tree_actino:
     s3: "s3://holotypebio-pinion/s9/prep/actino/tree.json"
