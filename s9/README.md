@@ -76,6 +76,13 @@ Everything S9's laptop steps fetch is public, in `holotypebio-pinion`:
 So `s9_prep`, `s9_inputs` (with or without `retrain=false`), `s9` and the hillside all work this way. The weights
 are at `https://holotypebio-pinion.s3.us-east-2.amazonaws.com/s9/weights/model.safetensors`.
 
+This was checked on 2026-11-22 from a fresh checkout with no AWS credentials at all, using `aws_no_sign_request=true`:
+- `s9_prep`, `s9_inputs --config retrain=false`, `s9`, the hillside, the sweep's rehearsal fetch and
+  `s9_auspice_fitness` all ran;
+- every download matched its pin;
+- the hillside reproduced its committed seam exactly;
+- the figure data reproduced the committed files.
+
 ### 1–5. The primary model (laptop, then host, then laptop)
 
 Follow [the model runbook](../model/README.md#reproduce), steps 1–5, with `P=s9`:
