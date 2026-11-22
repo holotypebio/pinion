@@ -7,13 +7,14 @@ authors:
   - name: Rayan Chikhi
   - name: Zehui Li
   - name: Sanjay Srivatsan
-date: 2026-11-20
+date: 2026-11-22
 kind: paper
 links:
   - name: holotype.org
     url: https://holotype.org/posts/pinion
   - name: github.com
     url: https://github.com/holotypebio/pinion
+visibility: public
 ---
 
 # Abstract
@@ -396,9 +397,9 @@ This yielded 2475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232
 Sequences were translated and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`, run single-threaded since multi-threaded runs are non-deterministic.
-Full-length proteins were aligned using FAMSA version 2.5.2 [@deorowicz2016famsa] and back-translated into a codon alignment.
+Full-length proteins were aligned using FAMSA version 2.4.1 [@deorowicz2016famsa] and back-translated into a codon alignment.
 Columns occupied by fewer than 2% of sequences were removed.
-Ancestral sequences were inferred using TreeTime version 0.11.4 [@sagulenko2018treetime], and each tree was exported using Augur version 32.1.0 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] with its root sequence and per-branch nucleotide mutations. 
+Ancestral sequences were inferred using TreeTime version 0.12.1 [@sagulenko2018treetime], and each tree was exported using Augur version 34.1.4 [@huddleston2021augur] in the Auspice JSON format of Nextstrain [@hadfield2018nextstrain] with its root sequence and per-branch nucleotide mutations. 
 
 We capped each internal node at four leaf children, so that large polytomies (nodes with many children) do not dominate the training data.
 Subtrees of at most 20 tips were pruned when their stem branch had a divergence greater than 1.0 expected amino-acid substitutions per site, or carried point substitutions in more than 20% of gene positions. 
@@ -599,6 +600,13 @@ Placebos are pure-C3 internal branches matched to each origin by taxonomy, size 
 
 ## Reproducible research
 
-All data, analysis workflows and figure generation code are openly available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
-Code for lattice protein simulations is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
+### Data
+
+Code for lattice protein generation is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
+Code for data ingest and phylogenetics of S9 is available at [github.com/holotypebio/s9](https://github.com/holotypebio/s9) and resulting phylogenies viewable at [nextstrain.org/groups/holotypebio?filter=PF00380.20](https://nextstrain.org/groups/holotypebio?filter=PF00380.20).
+Code for data ingest and phylogenetics of Rubisco is available at [github.com/holotypebio/rubisco](https://github.com/holotypebio/rubisco) and the resulting phylogeny viewable at [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
+
+### Analysis
+
+All data, analysis workflows and figure generation code are available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).
