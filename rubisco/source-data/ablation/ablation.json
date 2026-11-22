@@ -28,7 +28,7 @@
   "n_clades_nonsyn": 257,
   "recall_quantile": 0.1,
   "generated_by": "scripts/build_ablation_table.py from source-data/ablation/scores.json",
-  "note": "Each arm changes ONE lever against the primary recipe. Values are means over the held-out fixations; `delta` is the paired difference from the primary with a 95% interval from resampling held-out clades. The amino-acid-space columns (ig_aa, recall_aa) are the only ones the amino-acids-only arm shares with the others."
+  "note": "Each arm changes ONE lever against the primary recipe. Values are means over the held-out fixations, with `interval` their own 95% interval; `delta` is the paired difference from the primary with a 95% interval. Both intervals resample held-out clades, with one shared set of draws. The amino-acid-space columns (ig_aa, recall_aa) are the only ones the amino-acids-only arm shares with the others."
  },
  "metrics": {
   "ig": {
@@ -70,6 +70,28 @@
     "ig_aa": 3.5903,
     "recall_aa": 0.9229
    },
+   "interval": {
+    "ig": {
+     "lo": 1.427,
+     "hi": 1.586
+    },
+    "ig_ns": {
+     "lo": 2.2169,
+     "hi": 2.5692
+    },
+    "recall_ns": {
+     "lo": 0.8021,
+     "hi": 0.858
+    },
+    "ig_aa": {
+     "lo": 3.4064,
+     "hi": 3.758
+    },
+    "recall_aa": {
+     "lo": 0.9061,
+     "hi": 0.9384
+    }
+   },
    "delta": {
     "ig": null,
     "ig_ns": null,
@@ -89,6 +111,28 @@
     "recall_ns": 0.8325,
     "ig_aa": 3.5767,
     "recall_aa": 0.9199
+   },
+   "interval": {
+    "ig": {
+     "lo": 1.4148,
+     "hi": 1.5841
+    },
+    "ig_ns": {
+     "lo": 2.1884,
+     "hi": 2.5628
+    },
+    "recall_ns": {
+     "lo": 0.8024,
+     "hi": 0.8609
+    },
+    "ig_aa": {
+     "lo": 3.3781,
+     "hi": 3.7531
+    },
+    "recall_aa": {
+     "lo": 0.9009,
+     "hi": 0.9372
+    }
    },
    "delta": {
     "ig": {
@@ -130,6 +174,28 @@
     "ig_aa": 3.5829,
     "recall_aa": 0.9199
    },
+   "interval": {
+    "ig": {
+     "lo": 1.4202,
+     "hi": 1.5861
+    },
+    "ig_ns": {
+     "lo": 2.199,
+     "hi": 2.5686
+    },
+    "recall_ns": {
+     "lo": 0.8018,
+     "hi": 0.8594
+    },
+    "ig_aa": {
+     "lo": 3.3892,
+     "hi": 3.7583
+    },
+    "recall_aa": {
+     "lo": 0.9028,
+     "hi": 0.936
+    }
+   },
    "delta": {
     "ig": {
      "d": -0.0041,
@@ -169,6 +235,28 @@
     "recall_ns": 0.5005,
     "ig_aa": 1.5005,
     "recall_aa": 0.8308
+   },
+   "interval": {
+    "ig": {
+     "lo": 0.2523,
+     "hi": 0.4051
+    },
+    "ig_ns": {
+     "lo": 0.1849,
+     "hi": 0.4159
+    },
+    "recall_ns": {
+     "lo": 0.48,
+     "hi": 0.5208
+    },
+    "ig_aa": {
+     "lo": 1.3765,
+     "hi": 1.6148
+    },
+    "recall_aa": {
+     "lo": 0.8098,
+     "hi": 0.8493
+    }
    },
    "delta": {
     "ig": {
@@ -210,6 +298,28 @@
     "ig_aa": 1.8975,
     "recall_aa": 0.8102
    },
+   "interval": {
+    "ig": {
+     "lo": 0.6974,
+     "hi": 0.7928
+    },
+    "ig_ns": {
+     "lo": 0.6448,
+     "hi": 0.765
+    },
+    "recall_ns": {
+     "lo": 0.4383,
+     "hi": 0.4774
+    },
+    "ig_aa": {
+     "lo": 1.8325,
+     "hi": 1.9552
+    },
+    "recall_aa": {
+     "lo": 0.7907,
+     "hi": 0.8277
+    }
+   },
    "delta": {
     "ig": {
      "d": -0.7629,
@@ -249,6 +359,28 @@
     "recall_ns": 0.8314,
     "ig_aa": 3.6058,
     "recall_aa": 0.9208
+   },
+   "interval": {
+    "ig": {
+     "lo": 1.2504,
+     "hi": 1.4126
+    },
+    "ig_ns": {
+     "lo": 2.2301,
+     "hi": 2.5766
+    },
+    "recall_ns": {
+     "lo": 0.8014,
+     "hi": 0.8588
+    },
+    "ig_aa": {
+     "lo": 3.4228,
+     "hi": 3.7751
+    },
+    "recall_aa": {
+     "lo": 0.9027,
+     "hi": 0.9367
+    }
    },
    "delta": {
     "ig": {
@@ -290,6 +422,28 @@
     "ig_aa": 3.6125,
     "recall_aa": 0.9236
    },
+   "interval": {
+    "ig": {
+     "lo": 1.4329,
+     "hi": 1.5979
+    },
+    "ig_ns": {
+     "lo": 2.2309,
+     "hi": 2.595
+    },
+    "recall_ns": {
+     "lo": 0.798,
+     "hi": 0.8576
+    },
+    "ig_aa": {
+     "lo": 3.4218,
+     "hi": 3.7863
+    },
+    "recall_aa": {
+     "lo": 0.9057,
+     "hi": 0.9404
+    }
+   },
    "delta": {
     "ig": {
      "d": 0.0093,
@@ -329,6 +483,28 @@
     "recall_ns": 0.8027,
     "ig_aa": 2.9552,
     "recall_aa": 0.9051
+   },
+   "interval": {
+    "ig": {
+     "lo": 0.1473,
+     "hi": 0.3906
+    },
+    "ig_ns": {
+     "lo": 1.5137,
+     "hi": 1.976
+    },
+    "recall_ns": {
+     "lo": 0.7739,
+     "hi": 0.8289
+    },
+    "ig_aa": {
+     "lo": 2.7043,
+     "hi": 3.1767
+    },
+    "recall_aa": {
+     "lo": 0.8856,
+     "hi": 0.9228
+    }
    },
    "delta": {
     "ig": {
@@ -370,6 +546,28 @@
     "ig_aa": 3.6486,
     "recall_aa": 0.9233
    },
+   "interval": {
+    "ig": {
+     "lo": 1.4517,
+     "hi": 1.6174
+    },
+    "ig_ns": {
+     "lo": 2.2679,
+     "hi": 2.6314
+    },
+    "recall_ns": {
+     "lo": 0.8077,
+     "hi": 0.8611
+    },
+    "ig_aa": {
+     "lo": 3.4562,
+     "hi": 3.8202
+    },
+    "recall_aa": {
+     "lo": 0.9075,
+     "hi": 0.938
+    }
+   },
    "delta": {
     "ig": {
      "d": 0.0285,
@@ -409,6 +607,28 @@
     "recall_ns": 0.8278,
     "ig_aa": 3.5368,
     "recall_aa": 0.9193
+   },
+   "interval": {
+    "ig": {
+     "lo": 1.4008,
+     "hi": 1.5649
+    },
+    "ig_ns": {
+     "lo": 2.1514,
+     "hi": 2.5182
+    },
+    "recall_ns": {
+     "lo": 0.7964,
+     "hi": 0.8564
+    },
+    "ig_aa": {
+     "lo": 3.3407,
+     "hi": 3.7085
+    },
+    "recall_aa": {
+     "lo": 0.9005,
+     "hi": 0.9364
+    }
    },
    "delta": {
     "ig": {
@@ -450,6 +670,28 @@
     "ig_aa": 3.5192,
     "recall_aa": 0.9184
    },
+   "interval": {
+    "ig": {
+     "lo": 1.3992,
+     "hi": 1.5577
+    },
+    "ig_ns": {
+     "lo": 2.1415,
+     "hi": 2.5013
+    },
+    "recall_ns": {
+     "lo": 0.7963,
+     "hi": 0.8566
+    },
+    "ig_aa": {
+     "lo": 3.3309,
+     "hi": 3.6901
+    },
+    "recall_aa": {
+     "lo": 0.8999,
+     "hi": 0.9353
+    }
+   },
    "delta": {
     "ig": {
      "d": -0.0296,
@@ -489,6 +731,19 @@
     "recall_ns": null,
     "ig_aa": 3.521,
     "recall_aa": 0.915
+   },
+   "interval": {
+    "ig": null,
+    "ig_ns": null,
+    "recall_ns": null,
+    "ig_aa": {
+     "lo": 3.3312,
+     "hi": 3.6914
+    },
+    "recall_aa": {
+     "lo": 0.8967,
+     "hi": 0.9326
+    }
    },
    "delta": {
     "ig": null,

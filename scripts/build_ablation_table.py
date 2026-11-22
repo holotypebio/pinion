@@ -173,14 +173,16 @@ def run(args) -> None:
     out_arms = []
     for aid, arm in arms.items():
         row = {"id": aid, "label": arm["label"], "alphabet": arm.get("alphabet", "nt"),
-               "kappa": _f(arm.get("kappa")), "values": {}, "delta": {}}
+               "kappa": _f(arm.get("kappa")), "values": {}, "interval": {}, "delta": {}}
         for m, spec in METRICS.items():
             v = metric_rows(arm, m)
             if v is None:                                  # this arm does not have this metric at all
-                row["values"][m] = row["delta"][m] = None
+                row["values"][m] = row["interval"][m] = row["delta"][m] = None
                 continue
             pool = pools[spec["pool"]]
             row["values"][m] = _f(v.mean())
+            lo, hi = pool["boot"].interval(v)              # the arm's own value, same clade draws
+            row["interval"][m] = {"lo": _f(lo), "hi": _f(hi)}
             p = prim[m]
             if aid == "primary" or p is None:
                 row["delta"][m] = None
@@ -206,8 +208,9 @@ def run(args) -> None:
             "recall_quantile": RECALL_Q,
             "generated_by": "scripts/build_ablation_table.py from source-data/ablation/scores.json",
             "note": "Each arm changes ONE lever against the primary recipe. Values are means over the "
-                    "held-out fixations; `delta` is the paired difference from the primary with a 95% "
-                    "interval from resampling held-out clades. The amino-acid-space columns (ig_aa, "
+                    "held-out fixations, with `interval` their own 95% interval; `delta` is the paired "
+                    "difference from the primary with a 95% interval. Both intervals resample held-out "
+                    "clades, with one shared set of draws. The amino-acid-space columns (ig_aa, "
                     "recall_aa) are the only ones the amino-acids-only arm shares with the others.",
         },
         "metrics": {m: {"label": spec["label"], "pool": spec["pool"],
