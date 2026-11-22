@@ -77,10 +77,12 @@ arms:
     nucleotide-space numbers before scoring the amino-acid grid.
 
     '
+# The primary was scored (2026-10-24) with rubisco/configs/rubisco.yaml at sha256 b035a9b8…; later edits to that
+# file changed comments only (identical parsed contents). The pin below is today's file (2026-11-22).
 primary:
   label: Ours (primary; rubisco)
   manifold_ref: b7d54500306e5b2eaab5a621fcfd30a1fa9316ed
   config: rubisco/configs/rubisco.yaml
-  config_sha256: b035a9b85709a4bc16d0a2d99b7934c329a86352d24b4d272b78520321440006
+  config_sha256: 764534192dac8357b15334e0f5fca08552fe45ceb814a24958ece67c72e0302a
   checkpoint: rubisco/data/weights/rubisco.safetensors
   sha256: 8842723fb7932f805de04ebba194bb448c6e11cdecbcb8116b5cfa651a415f63

@@ -206,7 +206,7 @@ snakemake --cores 1 \
   s9/data/substitutions.jsonl.zst rubisco/data/substitutions.jsonl.zst \
   s9/data/auspice/{actino,bacillota,bacter,cyano,pseudo}.auspice.json \
   rubisco/data/auspice/rbcL.auspice.json \
-  s9/data/weights/s9_crossphylum.safetensors rubisco/data/weights/rubisco.safetensors \
+  s9/data/weights/s9.safetensors rubisco/data/weights/rubisco.safetensors \
   --config retrain=false
 
 snakemake --snakefile benchmark/benchmark.smk --cores 1 benchmark_examples

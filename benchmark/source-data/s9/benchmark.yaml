@@ -95,10 +95,14 @@ arms:
     majority family of its descendant tips, from the pinned GTDB r226 taxonomy), then refit on all training data.
 
     '
+# The primary was scored (2026-10-24) with its config at s9/configs/s9_crossphylum.yaml (sha256 d8197524…) and its
+# weights at s9/data/weights/s9_crossphylum.safetensors. Both were renamed back to s9.* by the generic model stage;
+# the config differs from the scored one only in train.run_name (s9_crossphylum -> s9), and the weights are the
+# same bytes. The pins below are today's files (2026-11-22).
 primary:
   label: Ours (primary; s9)
   manifold_ref: b7d54500306e5b2eaab5a621fcfd30a1fa9316ed
-  config: s9/configs/s9_crossphylum.yaml
-  config_sha256: d81975245a9896c697597434de7b6448b2faefffb029e2a92e679567478c7014
-  checkpoint: s9/data/weights/s9_crossphylum.safetensors
+  config: s9/configs/s9.yaml
+  config_sha256: f4144d456380eb0402c515524fdba2d01e72d398bf4b8f02eff3edb060c5d8c8
+  checkpoint: s9/data/weights/s9.safetensors
   sha256: b0325c4ac238600d032baffc27f9e2b4976f54b50d59130c3add6db43752b324
