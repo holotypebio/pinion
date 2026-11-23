@@ -58,6 +58,9 @@ arms:
     batch_size: 64
     epochs: 64
     seed: 42
+    report_epochs:
+    - 32
+    - 64
   published_epochs: 32
   note: 'antiGen''s FitnessPredictor with their loss (compute_probs -> compute_loss_batch), their MutationDataset
     and their Adam + grad-norm-1.0 loop. The same configuration reproduced their published h3n2 hit@10 (0.889 against

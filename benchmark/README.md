@@ -127,15 +127,22 @@ primary use the same rows and bootstrap draws, so they are paired.
 | uniform reference | 0.0000 | 0.1000 |
 | genetic code alone | 1.2095 | — |
 | antiGen PSSM | −0.2543 [−0.540, −0.002] | 0.5354 [0.505, 0.566] |
+| antiGen, published 32-epoch budget | 2.1267 [1.972, 2.270] | 0.8489 [0.815, 0.879] |
 | antiGen, published architecture, **64-epoch budget** | 2.2145 [2.044, 2.376] | 0.8656 [0.829, 0.896] |
 | context-free mutation–selection | 2.0868 [1.947, 2.208] | 0.9008 [0.873, 0.925] |
 | primary | 2.7177 [2.549, 2.877] | 0.9352 [0.908, 0.957] |
 
 The paired antiGen-minus-primary difference is −0.5032 nats [−0.566, −0.438] and −6.96 recall percentage
 points [−8.68, −5.26]. The selected antiGen epochs range from 59 to 63. Thus **2.2145 is not the result at
-the published 32-epoch budget**. Restricting the committed curves to 32 epochs gives 2.1267 nats and
-0.8489 recall; the original S9 run did not retain per-fixation scores at that budget, so it has no paired
-interval in this seam.
+the published 32-epoch budget**.
+
+S9 now retains per-fixation outputs at both budgets (`report_epochs: [32, 64]`), like rbcL.
+- **The re-run:** the original S9 run kept no per-row scores at the 32-epoch budget, so S9 was re-trained on 2026-11-22 (laptop
+  CPU, torch 2.14.1, antiGen at the manifest ref). The re-run reproduced the committed 64-epoch scores, curves
+  and selected epochs exactly.
+- **At 32 epochs:** the selected epochs are 29 for actino, bacillota, bacter and pseudo, and 32 for cyano. The
+  paired difference from the primary is −0.5911 nats [−0.660, −0.519] and −8.63 recall percentage points
+  [−10.26, −7.06].
 
 The context-free arm trails the primary by −0.6309 nats [−0.712, −0.546] and −3.43 recall points
 [−4.83, −1.98]. By frame, it scores:

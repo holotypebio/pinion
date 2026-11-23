@@ -92,6 +92,74 @@
   }
  },
  "arms": {
+  "antigen_e32": {
+   "label": "antiGen transformer (32-epoch budget)",
+   "model_type": "transformer",
+   "epoch_budget": 32,
+   "headline": false,
+   "ig_aa": {
+    "value": 2.1267,
+    "lo": 1.9719,
+    "hi": 2.2697
+   },
+   "recall_aa": {
+    "value": 0.8489,
+    "lo": 0.8154,
+    "hi": 0.8792
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.5911,
+     "lo": -0.6597,
+     "hi": -0.5194
+    },
+    "recall_aa": {
+     "value": -0.0863,
+     "lo": -0.1026,
+     "hi": -0.0706
+    }
+   },
+   "epochs": {
+    "actino": {
+     "selected": 29,
+     "of": 64,
+     "final_ig_aa": 2.207912,
+     "final_recall_aa": 0.874477
+    },
+    "bacillota": {
+     "selected": 29,
+     "of": 64,
+     "final_ig_aa": 2.282413,
+     "final_recall_aa": 0.868293
+    },
+    "bacter": {
+     "selected": 29,
+     "of": 64,
+     "final_ig_aa": 2.23332,
+     "final_recall_aa": 0.884354
+    },
+    "cyano": {
+     "selected": 32,
+     "of": 64,
+     "final_ig_aa": 2.070338,
+     "final_recall_aa": 0.916667
+    },
+    "pseudo": {
+     "selected": 29,
+     "of": 64,
+     "final_ig_aa": 2.160919,
+     "final_recall_aa": 0.848214
+    }
+   },
+   "params_per_model": {
+    "actino": 428438,
+    "bacillota": 419094,
+    "bacter": 418710,
+    "cyano": 419990,
+    "pseudo": 423062
+   },
+   "minutes": null
+  },
   "antigen": {
    "label": "antiGen transformer (64-epoch budget)",
    "model_type": "transformer",
@@ -158,7 +226,7 @@
     "cyano": 419990,
     "pseudo": 423062
    },
-   "minutes": 35.34
+   "minutes": 47.53
   },
   "pssm": {
    "label": "antiGen PSSM baseline (pssm_root)",
@@ -305,6 +373,10 @@
     "ig_aa": 2.7092,
     "recall_aa": 0.9512
    },
+   "antigen_e32": {
+    "ig_aa": 2.1604,
+    "recall_aa": 0.8745
+   },
    "antigen": {
     "ig_aa": 2.2116,
     "recall_aa": 0.8787
@@ -324,6 +396,10 @@
    "primary": {
     "ig_aa": 2.7872,
     "recall_aa": 0.9195
+   },
+   "antigen_e32": {
+    "ig_aa": 2.2114,
+    "recall_aa": 0.839
    },
    "antigen": {
     "ig_aa": 2.3205,
@@ -345,6 +421,10 @@
     "ig_aa": 2.8694,
     "recall_aa": 0.9762
    },
+   "antigen_e32": {
+    "ig_aa": 2.0623,
+    "recall_aa": 0.8469
+   },
    "antigen": {
     "ig_aa": 2.2365,
     "recall_aa": 0.8844
@@ -365,6 +445,10 @@
     "ig_aa": 3.8937,
     "recall_aa": 1.0
    },
+   "antigen_e32": {
+    "ig_aa": 1.9503,
+    "recall_aa": 0.9167
+   },
    "antigen": {
     "ig_aa": 2.0874,
     "recall_aa": 0.9167
@@ -384,6 +468,10 @@
    "primary": {
     "ig_aa": 2.6273,
     "recall_aa": 0.9152
+   },
+   "antigen_e32": {
+    "ig_aa": 2.0844,
+    "recall_aa": 0.8326
    },
    "antigen": {
     "ig_aa": 2.1628,
