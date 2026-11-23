@@ -296,7 +296,7 @@ Parentheses give 95% confidence intervals.
 |          | Pinion at 1 epoch               | 2.72 (2.55–2.88) | 94% (91%–96%) |
 |          | Pinion pure subst $\lambda = 1$ | 2.57 (2.41–2.72) | 93% (90%–95%) |
 |          | Pinion AA-space training        | 2.51 (2.32–2.67) | 91% (87%–94%) |
-|          | antiGen at 32 epochs            | 2.13 (1.98–2.27) | 85% (82%–88%) | 
+|          | antiGen at 32 epochs            | 2.13 (1.97–2.27) | 85% (82%–88%) | 
 |          | antiGen at 64 epochs            | 2.21 (2.04–2.38) | 87% (83%–90%) |
 | Rubisco  | Context-free model              | 2.91 (2.78–3.03) | 92% (90%–94%) |
 |          | Pinion at 1 epoch               | 3.59 (3.41–3.76) | 92% (91%–94%) |
@@ -610,3 +610,13 @@ Code for data ingest and phylogenetics of Rubisco is available at [github.com/ho
 
 All data, analysis workflows and figure generation code are available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).
+
+# Acknowledgements
+
+We thank Garyk Brixi, Brian Hie, Erick Matsen and Ivan Specht for feedback on this work.
+This work was supported by Starfish Neuroscience, Triggerfish Inc and Maracot Inc.
+Most writing is human and most code is AI.
+
+# Author Contributions
+
+Trevor Bedford: synthetic lattice protein data generation, model architecture, analysis of lattice proteins, S9 and Rubisco, primary manuscript writing. Rayan Chikhi: empirical data ingest and bioinformatics for S9 and Rubisco, manuscript methods. Zehui Li: model implementation and trainer. Sanjay Srivatsan: broader contextual guidance.

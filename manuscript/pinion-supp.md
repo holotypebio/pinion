@@ -231,58 +231,90 @@ Controls switch between evaluation groups.
 
 # Supporting Methods
 
-## Lattice protein synthetic data
+## Lattice protein folding
 
-The folding and evolutionary models follow the lattice protein literature [@lau1989lattice; @bloom2004stability]; here we give their parameters.
+The folding and evolutionary models follow the lattice protein literature [@lau1989lattice; @bloom2004stability].
+Each protein folds in the presence of a fixed ligand, a short chain of amino acids occupying sites of the same lattice [@miller1997ligand; @williams2001evolution].
+The protein's first residue is fixed at the origin, directly above the ligand, so binding depends on the shape of the fold rather than on diffusion.
+A conformation's energy sums Miyazawa–Jernigan contact energies [@miyazawa1985estimation] over pairs of non-bonded protein residues on adjacent lattice sites, and over protein residues adjacent to ligand residues.
 
-Folding and fitness
-  - Conformations. All self-avoiding walks of the 18-residue chain on the square lattice that avoid the ligand's sites are enumerated exhaustively (about 5.8M).
-  - Energies. Miyazawa–Jernigan contact energies [@miyazawa1985estimation] (Table V, as in Bloom's latticeproteins package), at temperature $T = 1$.
-  - Low-contact conformations. Conformations with fewer than 4 contacts enter the partition function through a mean-field approximation [@bloom2005thermodynamic], so about 795K are scored explicitly.
-  - Fitness. $f = \mathrm{EQ} \times (-\mathrm{BE})$, as defined in Results.
+We enumerated every self-avoiding walk of the 18-residue chain that avoids the ligand's sites, from 22.6 to 28.5 million conformations depending on the ligand's shape.
+The native fold is the lowest-energy conformation, and $\mathrm{EQ} = \frac{1}{Z} \, e^{-E_\mathrm{native}/T}$ is its share of the Boltzmann ensemble, where $Z$ sums $e^{-E/T}$ over all conformations.
+Conformations with fewer than four contacts within the protein, about 77% of the total, enter $Z$ through a mean-field approximation [@bloom2005thermodynamic].
+Fitness is $f = \mathrm{EQ} \times (-\mathrm{BE})$, where the binding energy $\mathrm{BE}$ sums the contact energies between the native fold and the ligand.
 
-Ligands
-  - Simple. 500 straight four-residue ligands, one row below the protein's first residue.
-  - Complex. 500 bent ligands at varied placements, 125 of four residues and 375 of six. Chosen in a pilot because they make landscapes less correlated across ligands while staying evolvable.
-  - Split. 950 training ligands and 50 held out, 25 from each family.
+Each of the 1000 ligands defines its own fitness landscape, and each has an amino-acid sequence drawn uniformly at random.
+The 500 simple ligands are straight chains of four residues in the row beneath the protein's first residue.
+The 500 complex ligands, 125 of four residues and 375 of six, take shapes drawn at random from all lattice walks of their length, placed with their widest row directly beneath the protein's first residue.
 
-Evolutionary dynamics
-  - Selection coefficient. $s = f_\mathrm{mutant} - f_\mathrm{parent}$, an absolute fitness difference.
-  - Fixation. $P_\mathrm{fix}(s) = (1 - e^{-2s}) / (1 - e^{-2 N_e s})$ [@kimura1962probability], continuous at $s = 0$ with limit $1/N_e$, so neutral dN/dS is 1.
-  - Next substitution. Drawn among all 162 single-nucleotide mutants in proportion to $q(r \to v)\,P_\mathrm{fix}(s)$.
-  - Effective population size $N_e$. Drawn per ligand from $\{10, 15, \ldots, 50\}$.
-  - Mutation spectrum. A per-ligand set of 12 rates $q$ built to resemble a real spectrum: transition/transversion ratio of 2–9, a GC-to-AT bias of 1–4 and a mild strand asymmetry, normalized to geometric mean 1.
-  - Start sequences. Random sense codons, redrawn until fitness exceeds 0. Each trajectory and each tree root has its own start.
+## Lattice protein evolution
 
-Trajectories and phylogenies
-  - Independent trajectories. 1000 per ligand, 100 substitutions each.
-  - Phylogenies. One tree per ligand, grown for 100 steps by Yule-with-sampling on these dynamics. At each step a lineage becomes a sampled tip with probability 0.05; otherwise it leaves two daughters with probability 0.8, or else one, each with its own sampled substitution. Active lineages are capped at 70, with the excess retired as tips.
-  - Every branch carries exactly one substitution. Trees average about 5000 tips and 11,000 nodes.
+Proteins evolve at the DNA level under origin–fixation dynamics [@mccandlish2014modeling].
+At each step, we evaluate all 162 single-nucleotide mutations of the 54-nucleotide sequence, each with selection coefficient $s = f_\mathrm{mutant} - f_\mathrm{parent}$.
+Mutations to stop codons are lethal.
+A mutation fixes with the haploid Kimura probability [@kimura1962probability]
+$$P_\mathrm{fix}(s) = \frac{1 - e^{-2s}}{1 - e^{-2 N_e s}},$$
+which tends to $1/N_e$ as $s \to 0$, so synonymous mutations fix at the neutral rate and neutral dN/dS is 1.
+For small $s$, $N_e \, P_\mathrm{fix}(s) \approx \phi(\gamma)$ with $\gamma = 2 N_e s$.
+The next substitution is drawn in proportion to $q(m)\,P_\mathrm{fix}(s)$, where $q(m)$ is the relative rate of the mutation's type of nucleotide change.
 
-Lattice-only levels
-  - Held-out trajectories are independent walks from the test shard.
-  - Held-out ligands are the 50 landscapes never trained on.
-  - Training mix. Each ligand's training corpus is its tree's branches plus 2000 transitions sampled from its training trajectories. 
+Each ligand has its own effective population size and mutation spectrum, drawn independently of its landscape.
+$N_e$ is drawn uniformly from $\{10, 15, \ldots, 50\}$.
+The spectrum gives relative rates $q$ for the 12 directed nucleotide changes, built to resemble bacterial mutation spectra.
+Transitions exceed transversions by a factor drawn log-uniformly between 2 and 9, changes from G or C to A or T are elevated by a factor between 1 and 4, changes from C and from G differ by a strand asymmetry, and each rate carries a small lognormal jitter.
+Rates are normalized to a geometric mean of 1, since only their ratios matter.
+Each trajectory and each tree starts from its own sequence of random sense codons, redrawn if its fitness is negative.
 
-  - Lattice. A separate validation set comes from the training region: seeded sub-clades of at least 20 nodes covering about 10%, plus 10% of trajectories held out whole.
+On each landscape, we ran 1000 independent trajectories of 100 substitutions each.
+We also grew one tree per landscape for 100 steps under the same dynamics, using a branching process similar to a Yule process.
+At each step, each lineage stops with probability 0.05 and becomes a sampled tip.
+Each remaining lineage either splits into two daughter lineages, with probability 0.8, or continues as a single lineage.
+Each resulting lineage then takes one new substitution, drawn independently as above.
+To keep trees to a manageable size, whenever more than 70 lineages remain after a step, randomly chosen lineages stop as tips until 70 remain.
+After 100 steps, all remaining lineages become tips.
+Every branch thus carries exactly one substitution, and the training trees average about 11,000 branches and 5000 tips.
+
+For each of the 950 training ligands, we held out about 10% of the tree's branches as whole clades and 50 of its 1000 trajectories.
+The training corpus combines the tree's remaining branches with 2000 transitions sampled from its remaining trajectories.
+For validation, we further set aside disjoint sub-clades of at least 20 nodes, covering about 10% of the remaining branches, and 10% of the remaining trajectories whole.
+We dropped training branches that share a parent with a held-out branch, so that no parent sequence appears both in
+training and in a held-out clade.
+This gave 10,245,294 training substitutions, 1,197,221 validation substitutions and 1,042,713 substitutions in held-out clades.
+Each of the 50 held-out ligands contributes its 1000 trajectories, all held out.
 
 ## Bespoke transformer architecture
 
-Notes:
-  - Encoder-only transformer over the 18-residue protein. The vocabulary is the 20 amino acids plus a mask token, with learned positional embeddings. The output is a distribution over the 20 amino acids at each position.
-  - 6 layers, width 256, 4 attention heads, feed-forward width 1024; pre-layer-norm, GELU activations, no dropout. 4.9M parameters.
-  - The model never sees the ligand.
-  - Readout from the unmasked parent sequence gives wildtype-marginal log-odds $\ell$, and $\gamma = \kappa \ell$ with one global, learned $\kappa$. 
-  - The mutation head is a separate small nucleotide transformer (2 layers, width 128, 4 heads, about 0.6M parameters). It reads the 54-nt parent and averages over positions to give 12 logits for the directed nucleotide changes, with $\mu = \exp(u - \mathrm{mean}(u))$. The 4.9M parameter count doesn't include it.
-  - Models trained only by MLM ($\lambda = 0$) never train a mutation head. They are scored with the fixed mutation head of the substitution-only ($\lambda = 1$) fine-tune of the 94% base, seed 0.
+For the lattice experiments, we train a small encoder-only transformer from scratch.
+It reads the 18-residue protein through a vocabulary of the 20 amino acids and a mask token, with learned positional embeddings and returns a distribution over the 20 amino acids at each position.
+The model has six layers of width 256, four attention heads and a feed-forward width of 1024, with pre-layer normalization, GELU activations and no dropout, giving 4.9M parameters.
+Both objectives read this output head: masked language modeling at masked positions and the wildtype-marginal log-odds $\ell$ at every position of the unmasked parent.
+A single global scale $\kappa$ gives $\gamma = \kappa\ell$.
+The model receives only the parent sequence and never sees the ligand, so any information about the fitness landscape comes from the sequence itself.
+The mutation spectrum comes from the same nucleotide mutation head used with empirical data, a two-layer transformer of width 128 that reads the 54-nucleotide parent and adds 0.6M parameters beyond the 4.9M of the protein model.
+For the scaling experiments, the smaller and larger models have four layers of width 128 (0.85M parameters) and eight layers of width 512 (26M parameters), keeping 64 dimensions per attention head.
 
 ## Bespoke transformer training
 
-Notes:
-  - Two stages with (1) an MLM base trained from scratch ($\lambda = 0$) for one epoch and then (2) a fine-tune from the base, with a new mutation head and $\kappa$, under $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$ with ($\lambda = 0.4$), for another epoch.
-  - Data consists of 10.2M training DNA substitutions from 950 training ligands (hoist this to Results); one epoch is 5003 steps at batch size 2048. MLM sequences are the training parents themselves, thinned within each ligand at 94% identity to give 2.07M amino acid sequences.
-  - Masking of 15% of positions, at least one per sequence, with the BERT 80/10/10 rule: 80% become the mask token, 10% a random amino acid, 10% stay unchanged.
-  - Optimizer is AdamW at a constant learning rate of $2.8 \times 10^{-3}$ ($10^{-3} \times \sqrt{\mathrm{batch}/256}$), no warmup, weight decay $10^{-4}$, gradients clipped at norm 1. $\kappa$ has its own learning rate, $3 \times 10^{-4}$, with no weight decay. Full fp32 precision.
-  - Replicates and selection. Three seeds per setting (each fine-tune shares its base's seed); the final checkpoint is reported.
-  - Scaling sweep. Sizes: 0.85M (width 128, 4 layers), 4.9M and 26M (width 512, 8 layers). Learning rate per size from a pilot, up to three epochs. The checkpoint with the best validation information gain is reported, from checkpoints saved every 1000 steps.
-  - Compute. One A100 40 GB per run, about 21 minutes per one-epoch run.
+We trained each model in two stages.
+The first stage trained a base model from scratch by masked language modeling alone ($\lambda = 0$).
+The second stage fine-tuned the base under $L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst}$, with a newly initialized
+mutation head, $\kappa$ and optimizer state.
+Each stage ran 5003 steps, one pass over the 10.2M training substitutions at a batch size of 2048, and each step drew a separate batch of 2048 sequences for masked language modeling.
+The masked language modeling corpus consists of the training parent sequences, thinned within each ligand at a given
+protein-identity threshold, giving 2.07M amino acid sequences at 94%.
+In each sequence we selected 15% of positions, and at least one, for masking.
+Unlike empirical training, we followed BERT in replacing 80% of selected positions with the mask token and 10% with a random amino acid, leaving 10% unchanged.
+
+We used AdamW at a constant learning rate of $2.8 \times 10^{-3}$, which scales $10^{-3}$ by $\sqrt{2048/256}$, with no warmup,
+weight decay of $10^{-4}$ and gradients clipped at norm 1.
+$\kappa$ had its own learning rate of $3 \times 10^{-4}$, with no weight decay.
+Training used fp32 precision and no dropout.
+The thinning experiment ([@fig:thinning]) reports base models after the first stage.
+Elsewhere, $\lambda = 0$ is a second stage of continued masked language modeling at matched compute.
+Models trained without substitutions have no signal to fit a mutation head, so we scored them with the fixed mutation head of a single substitution-only ($\lambda = 1$) model fine-tuned from a 94% base.
+We trained three replicates of each setting, and five at three of the thinning thresholds, with each fine-tune sharing its base's seed, and report the final checkpoint.
+Each stage took about 21 minutes on one 40 GB GPU.
+
+For the scaling experiments ([@fig:scaling]), each stage ran up to 15,009 steps, three passes over the 950-ligand corpus, with TF32 matrix multiplication.
+Learning rates for each model size came from a pilot: $5.7 \times 10^{-3}$, $2.8 \times 10^{-3}$ and $7.1 \times 10^{-4}$ for the 0.85M, 4.9M and 26M models.
+We saved checkpoints every 1000 steps and kept the checkpoint from each stage with the highest nonsynonymous information gain on validation substitutions.
