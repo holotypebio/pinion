@@ -301,13 +301,13 @@ Parentheses give 95% confidence intervals.
 |          | Pinion AA-space training        | 3.52 (3.33–3.69) | 91% (90%–93%) |
 |          | antiGen at 32 epochs            | 3.28 (3.07–3.46) | 91% (88%–93%) |
 |          | antiGen at 64 epochs            | 3.38 (3.17–3.56) | 91% (89%–93%) |
-| Spike    | Pinion at 1 epoch               | 2.82 (2.67–2.97) | 93% (92%–94%) |
+| Spike    | Context-free model              | 2.48 (2.37–2.59) | 91% (90%–92%) |
+|          | Pinion at 1 epoch               | 2.82 (2.67–2.97) | 93% (92%–94%) |
 |          | Pinion pure subst $\lambda = 1$ | 2.79 (2.65–2.93) | 93% (91%–94%) |
 |          | Pinion AA-space training        | 2.90 (2.75–3.05) | 94% (92%–95%) |
 |          | antiGen at 32 epochs            | 2.76 (2.55–2.95) | 93% (90%–94%) |
 |          | antiGen at 64 epochs            | 2.82 (2.61–3.02) | 93% (92%–95%) |
 :::
-
 
 The context-free model of per-site preferences from section [3.3](/#context-dependent-adaptive-evolution-in-rubisco) comes close to Pinion and matches or exceeds antiGen on top 10% recall, but trails both on information gain.
 It is a site-wise mutation–selection model in the classical form [@halpern1998evolutionary; @tamuri2012estimating], with one amino acid fitness profile per site shared across the tree (see Methods).
