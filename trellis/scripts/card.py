@@ -250,6 +250,19 @@ def score(scorer: Scorer, ev: dict, *, kappa=None, model_name="", lam=None, chun
         if u is not None:
             u[a:b] = scorer.u(ev["kf_nt"][a:b])
 
+    # A diverged model must not yield a plausible card. ℓ is NaN by construction on synonymous / nonsense candidates
+    # only, so any non-finite ℓ on a nonsynonymous candidate (or any non-finite u) means the weights are broken: the
+    # card says so, with null metrics and no κ fit (which would otherwise collapse to the bottom of its grid).
+    roles_all = torch.as_tensor(ev["roles"], dtype=torch.long, device=dev)
+    live = (roles_all != SYNONYMOUS) & (roles_all != NONSENSE)
+    bad_ell = int((~torch.isfinite(ell[live])).sum())
+    bad_u = 0 if u is None else int((~torch.isfinite(u)).sum())
+    if bad_ell or bad_u:
+        return {"model": model_name, "kappa": None, "lambda": lam,
+                "diverged": {"ell_nonfinite": bad_ell, "ell_live": int(live.sum()), "u_nonfinite": bad_u},
+                "arms": {fam: {arm: None for arm in ARMS} for fam in FAMILIES}, "oracle": {},
+                "recovery_gate": {fam: {a: None for a in ("clade", "ligand")} for fam in FAMILIES}}
+
     if kappa is None:                                           # one global κ on the train rung (§3 protocol)
         rung = [s for s in range(nseg) if str(ev["seg_arm"][s]) in ("train_indep", "train_phylo")
                 and bool(ev["seg_kappa_rung"][s])]

@@ -102,7 +102,7 @@ def sweep_sets(card_dir, sweep):
         path = pathlib.Path(card_dir) / f"{arm['id']}.json"
         if not path.exists():
             continue
-        card = json.loads(path.read_text())
+        card = _load_card(path)
         exp, lv, seed, lam = arm["exp"], arm["level"], int(arm["seed"]), float(arm["lambda"])
         if exp == "A":
             a_cards.append((lv, seed, card))
@@ -126,8 +126,16 @@ def scaling_set(card_dir, sweep):
             continue
         path = pathlib.Path(card_dir) / f"{arm['id']}.json"
         if path.exists():
-            out.append((arm["size"], int(arm["n"]), int(arm["seed"]), json.loads(path.read_text())))
+            out.append((arm["size"], int(arm["n"]), int(arm["seed"]), _load_card(path)))
     return out
+
+
+def _load_card(path):
+    """A committed card; a diverged model's card (trellis/scripts/card.py) stops the build rather than plotting."""
+    card = json.loads(pathlib.Path(path).read_text())
+    if card.get("diverged"):
+        raise SystemExit(f"{path}: the model diverged ({card['diverged']}); retrain or drop the arm")
+    return card
 
 
 def _pool(card, block, fams, arms, key):

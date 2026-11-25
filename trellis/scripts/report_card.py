@@ -51,8 +51,16 @@ def main():
     out["eval"] = json.loads(str(ev["meta"]))["draw"]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, indent=2) + "\n")
+    if out.get("diverged"):                       # written (so the run is on record), and said loudly
+        print(f"{name} | DIVERGED: non-finite model outputs {out['diverged']} -- the card has no metrics", flush=True)
+        return
+
+    def metric(f, a, m):                          # card.agg sets a metric to None when it has no finite values
+        v = ((out["arms"][f][a] or {}).get(m) or {}).get("mean")
+        return "n/a" if v is None else f"{v:.3f}"
+
     print(f"{name} | κ={out['kappa']:.4f} λ={lam:.3f} | " + " ".join(
-        f"{f}/{a}: ig={out['arms'][f][a]['info_gain']['mean']:.3f} ρ={out['arms'][f][a]['spearman']['mean']:.3f}"
+        f"{f}/{a}: ig={metric(f, a, 'info_gain')} ρ={metric(f, a, 'spearman')}"
         for f in card.FAMILIES for a in ("clade", "ligand") if out["arms"][f][a]), flush=True)
 
 
