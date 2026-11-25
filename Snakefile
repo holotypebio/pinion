@@ -2,9 +2,9 @@
 #
 # The lattice figures, the scaling figure and the climb figure (manuscript/viz/metrics: thinning, lambda, interaction,
 # scaling, climb) come from the trellis/ analysis: manifold trains each sweep arm on a GPU host and
-# trellis/scripts/report_card.py scores it; the committed cards (trellis/source-data/cards/trained/, and
-# cards-best/core50/ for the scaling figure) and the climb summary (trellis/source-data/climb-summary.json) are the
-# seam this workflow distills into the render-ready JSON the manuscript/viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
+# trellis/scripts/report_card.py scores its best-validation checkpoint; the committed cards
+# (trellis/source-data/cards/trained/, and cards/core50/ for the scaling figure) and the climb summary
+# (trellis/source-data/climb-summary.json) are the seam this workflow distills into the render-ready JSON the manuscript/viz/metrics component consumes. Run `snakemake` (or `nextstrain build .`) to regenerate the figure data;
 # `snakemake figures` additionally renders the static PNGs the PDF/LaTeX build uses (needs `press`).
 #
 # Per-analysis workflows live in top-level subdirs (`s9/`, `rubisco/`, `trellis/`, `benchmark/`) and are wired in via
@@ -41,14 +41,14 @@ rule metrics_data:
         script="scripts/build_metrics_data.py",
         palette="scripts/palette.py",
         sweep="trellis/source-data/sweep.yaml",
-        cards=glob.glob("trellis/source-data/cards/*/*.json") + glob.glob("trellis/source-data/cards-best/*/*.json"),
+        cards=glob.glob("trellis/source-data/cards/*/*.json"),
         climb="trellis/source-data/climb-summary.json",
     output:
         expand("manuscript/viz/metrics/data/{fig}.json", fig=FIGURES),
         "manuscript/viz/metrics/meta.json",
     shell:
         ("python scripts/build_metrics_data.py --cards-root trellis/source-data/cards"
-         " --best-root trellis/source-data/cards-best --sweep {input.sweep} --climb {input.climb}")
+         " --sweep {input.sweep} --climb {input.climb}")
 
 
 rule s9:

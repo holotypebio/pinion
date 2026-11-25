@@ -46,17 +46,19 @@ manifold:
   torch_index: "https://download.pytorch.org/whl/cu128"
 
 # Trellis: lattice-protein (trellis-v2) next-substitution modeling — the three lattice figures (thinning, lambda,
-# interaction) and the scaling figure: MLM bases trained from scratch, then fine-tuned on top, through manifold's
-# kind=small train-card path.
+# interaction), the scaling figure and the climb figure: MLM bases trained from scratch, then fine-tuned on top,
+# through manifold's kind=small train-card path.
 trellis:
-  manifold_ref: "0248110"                          # manifold branch trellis-small (model.kind: small in train-card, data.lazy,
-                                                   # model.init_from, train.tf32); trellis only — s9/rubisco keep manifold.ref above
+  manifold_ref: "4367325"                          # manifold branch trellis-qknorm (holotypebio/manifold PR #5, two
+                                                   # commits on main 0da19b6): model.kind: small in train-card,
+                                                   # data.lazy, model.init_from, train.tf32, model.qk_norm,
+                                                   # model.mu_qk_norm. The committed cards trained at 85c962c (tag
+                                                   # trellis-v2-85c962c), this branch before its squash: a small CPU
+                                                   # base + fine-tune trains bit-identically under both. Trellis only —
+                                                   # s9 and rubisco keep manifold.ref above
   trellis_ref: "ca3c480"                           # trellis-protein (genetic code + fold oracle) used by data prep
   sweep: "trellis/source-data/sweep.yaml"          # the arms (single source of truth, also read by the figure build)
-  model_pin: "trellis/source-data/model.pin.yaml"  # per-arm selected weights on S3 (written by trellis_publish_weights)
-  weights_s3: "s3://pegasus-model-weights/next-step-prediction/trellis"
   prep_python: "python"                            # env with trellis-protein + numba + zstandard (data prep)
   manifold_python: "python"                        # env with manifold (torch) for the report-card scorer
   manifold_bin: "manifold"
   cores: 8                                         # fold workers for trellis_build_eval / trellis_build_oodval
-  aws_no_sign_request: false

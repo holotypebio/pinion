@@ -54,9 +54,9 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
   identical held-out amino-acid changes. `snakemake benchmark` builds both tables from committed per-fixation
   scores; the GPU workflow scores the pinned primary checkpoints and trains antiGen.
 - [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ,
-  interaction and scaling figures. A 108-arm lattice sweep and a 90-arm scaling sweep trained with manifold
-  `train-card`; the committed report cards (`trellis/source-data/cards/trained/`, `cards-best/core50/`) are what the
-  figures are built from.
+  interaction, scaling and climb figures. A 102-arm lattice sweep and a 90-arm scaling sweep trained with manifold
+  `train-card`; the committed report cards (`trellis/source-data/cards/{trained,core50}/`) and climb summary are what
+  the figures are built from.
 
 Analysis-agnostic helpers shared by the analyses (pin verification, checkpoint selection, the narrow MLM
 corpus builder, γ scoring, Auspice annotation, and the vendored upstream `build_substitutions.py`) live in

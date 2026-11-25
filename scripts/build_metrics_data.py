@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """Distill the trellis lattice report cards into render-ready JSON for the manuscript/viz/metrics component.
 
-Reads the committed cards (``trellis/source-data/cards/<draw>/<arm>.json``; the scaling figure's from
-``cards-best/<draw>/``) and the sweep definition
-(``trellis/source-data/sweep.yaml``: arm -> experiment / thinning level / λ / seed / size / n), and writes one JSON per
+Reads the committed cards (``trellis/source-data/cards/<draw>/<arm>.json``, each of an arm's best-validation
+checkpoint: ``trained`` for the lattice figures, ``scaling.draw`` (core50) for the scaling figure) and the sweep
+definition (``trellis/source-data/sweep.yaml``: arm -> experiment / thinning level / λ / seed / size / n), and writes one JSON per
 figure to ``manuscript/viz/metrics/data/`` plus the component's ``manuscript/viz/metrics/meta.json``. Five figures share the metrics component:
 
   * ``thinning``    — Experiment A: the pure-MLM (λ=0) bases vs the MLM stream's protein-identity thinning. Ordinal x.
@@ -12,7 +12,7 @@ figure to ``manuscript/viz/metrics/data/`` plus the component's ``manuscript/viz
   * ``interaction`` — Experiments B+C: the λ=0 vs λ* (``interaction_lambda``) fine-tunes of every level's bases,
                       across the thinning axis. The series are model × arm.
   * ``scaling``     — Experiment L (``core50`` draw): the ``scaling.lambda`` fine-tunes of the scaling sweep
-                      (up to 15,009 steps per stage, early-stopped) at their best-validation
+                      (25,029 steps per stage, early-stopped) at their best-validation
                       checkpoints vs the number of training ligands (log x), one line per trunk size; the evaluation
                       arm (held-out clade / trajectory / ligand) is a toggle. Both ligand families are pooled (no
                       family toggle).
@@ -389,8 +389,6 @@ def _sanity(data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cards-root", default="trellis/source-data/cards", help="committed cards, one dir per draw")
-    ap.add_argument("--best-root", default="trellis/source-data/cards-best",
-                    help="committed best-validation cards (the scaling figure), one dir per draw")
     ap.add_argument("--sweep", default="trellis/source-data/sweep.yaml")
     ap.add_argument("--climb", default="trellis/source-data/climb-summary.json", help="the committed climb summary")
     ap.add_argument("--out-dir", default="manuscript/viz/metrics/data")
@@ -401,7 +399,7 @@ def main():
     root = pathlib.Path(args.cards_root)
     sets = sweep_sets(root / "trained", sweep)
     if "scaling" in sweep:
-        sets["scaling"] = scaling_set(pathlib.Path(args.best_root) / sweep["scaling"]["best_draws"][0], sweep)
+        sets["scaling"] = scaling_set(root / sweep["scaling"]["draw"], sweep)
     outdir = pathlib.Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
     figs = []
@@ -411,13 +409,14 @@ def main():
                      ("scaling", build_scaling), ("climb", build_climb)):
         data = fn(sets.get(name), sweep)
         if data is None:
-            src = {"scaling": args.best_root, "climb": args.climb}.get(name, root)
+            src = {"scaling": root / sweep["scaling"]["draw"], "climb": args.climb}.get(name, root / "trained")
             print(f"skip {name}: no matching cards under {src}")
             continue
         (outdir / f"{name}.json").write_text(json.dumps(data, separators=(",", ":"), allow_nan=False))
         figs.append({"id": name, "label": data["title"]})
         n_lv = len({r["level"] for r in data["records"]})
-        print(f"wrote {outdir}/{name}.json | {len(data['records'])} records | {n_lv} levels")
+        seeds = sorted({r["n_seeds"] for r in data["records"]})
+        print(f"wrote {outdir}/{name}.json | {len(data['records'])} records | {n_lv} levels | seeds per point {seeds}")
         if name != "climb":
             _sanity(data)
     if figs:
