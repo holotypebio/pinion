@@ -2,11 +2,15 @@
 """Build the trellis training inputs from the fetched trellis-v2 upstream mirror.
 
 Usage:
-    build_corpus.py --upstream <dir> --ligands <ligands.txt> --out-dir <dir> [--n-max 2000] [--val-cap 32000]
+    build_corpus.py --upstream <dir> --ligands <ligands.txt> --out-dir <dir> [--n-max 2000|all] [--n-walks N]
+                    [--val-cap 32000]
 
 For each trained ligand, builds contour's ``--corpus mixed`` substitution table (phylo branches from the
-labeled Auspice tree + a seeded 2000-transition subsample of the indep train shard; whole-clade / whole-
-trajectory validation; train branches sharing a keyframe with a test branch dropped), then writes:
+labeled Auspice tree + a seeded ``--n-max``-transition subsample of the indep train shard, contour's 2000 by
+default, ``all`` for every transition; whole-clade / whole-trajectory validation; train branches sharing a keyframe
+with a test branch dropped). ``--n-walks N`` first keeps each ligand's first N walks of the shard, whole; the
+workflow (rule trellis_build_corpus) builds with ``--n-walks 100 --n-max all``: 100 walks of 100 steps per ligand,
+10 of them held out for validation. Writes:
 
 - ``tables/<q>.npz``                the per-ligand tables (reused by ``build_eval_sets.py`` for the in-sample arms)
 - ``corpus/substitutions.jsonl.zst`` manifold's compact substitutions schema over the train + val instances:
@@ -62,12 +66,19 @@ def sub_nt(parent: str, child: str) -> str:
     return f"{parent[i]}{i + 1}{child[i]}"
 
 
+def n_max_arg(s: str):
+    """``--n-max``: a transition cap per ligand, or ``all`` (no cap)."""
+    return None if s == "all" else int(s)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--upstream", required=True, help="local mirror of trellis-trajectories-v2/")
     ap.add_argument("--ligands", required=True, help="trained ligand keys (q<ID>), one per line")
     ap.add_argument("--out-dir", required=True)
-    ap.add_argument("--n-max", type=int, default=2000)
+    ap.add_argument("--n-max", type=n_max_arg, default=2000, help="indep transitions per ligand, or all")
+    ap.add_argument("--n-walks", type=int, default=None,
+                    help="keep the first N walks of each ligand's train shard, whole (default: every walk)")
     ap.add_argument("--val-frac", type=float, default=0.1)
     ap.add_argument("--val-cap", type=int, default=32000, help="validation rows scored by the card curve")
     ap.add_argument("--seed", type=int, default=0)
@@ -82,7 +93,8 @@ def main():
     for k, key in enumerate(lig_order):
         lp = lt.by_key(man, key)
         assert lp.split == "train", f"{key} is not a train-split ligand"
-        t = lt.mixed_table(args.upstream, lp, n_max=args.n_max, val_frac=args.val_frac, seed=args.seed)
+        t = lt.mixed_table(args.upstream, lp, n_max=args.n_max, n_walks=args.n_walks, val_frac=args.val_frac,
+                           seed=args.seed)
         save_table(t, out / "tables" / f"{key}.npz")
         tables[key] = t
         print(f"  [{k + 1}/{len(lig_order)}] {key}: {t.n} inst | train {int(t.train_mask().sum())} | "
@@ -142,6 +154,8 @@ def main():
                        for k, t in tables.items()},
         "mlm_n_theta": n_theta,
     }
+    if args.n_walks is not None:                  # recorded only when set
+        summary["n_walks"] = args.n_walks
     (out / "corpus" / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps(summary["totals"]), json.dumps(n_theta), flush=True)
 

@@ -375,9 +375,18 @@ def phylo_table(g: Genealogy, key: str, *, val_frac: float = 0.1, seed: int = 0)
         source=np.full(len(pairs), "phylo"))
 
 
-def indep_table(trajs: list, key: str, *, n_max=2000, val_frac: float = 0.1, seed: int = 0) -> Table:
+def indep_table(trajs: list, key: str, *, n_max=2000, n_walks=None, val_frac: float = 0.1,
+                seed: int = 0) -> Table:
     """contour ``substitution._indep_table_from_trajs``: val holds out whole trajectories; ``n_max`` transitions
-    are subsampled (sorted) with the same generator, after the val draw."""
+    are subsampled (sorted) with the same generator, after the val draw.
+
+    ``n_walks`` first keeps only the first N walks (in ``indep_trajectories``' member order; walks are independent
+    simulations, so this is an unbiased, nested subset), each whole: the workflow's 100 walks of 100 steps, with
+    ``n_max=None``. ``None`` keeps every walk."""
+    if n_walks is not None:
+        if len(trajs) < n_walks:
+            raise ValueError(f"{key}: {len(trajs)} walks in the shard, fewer than n_walks={n_walks}")
+        trajs = trajs[:n_walks]
     rng = np.random.default_rng(seed)
     val_traj = set(rng.choice(len(trajs), size=max(1, int(val_frac * len(trajs))), replace=False))
     trans = [(ti, j) for ti, t in enumerate(trajs) for j in range(len(t) - 1)]
@@ -409,10 +418,11 @@ def concat_tables(parts: list) -> Table:
                  source=np.concatenate([p.source for p in parts]))
 
 
-def mixed_table(root, lp: Ligand, *, n_max=2000, val_frac: float = 0.1, seed: int = 0) -> Table:
+def mixed_table(root, lp: Ligand, *, n_max=2000, n_walks=None, val_frac: float = 0.1, seed: int = 0) -> Table:
     """contour ``--corpus mixed``: the phylo table then the indep (train shard) table, concatenated."""
     ph = phylo_table(build_genealogy(load_auspice(root, lp)), lp.key, val_frac=val_frac, seed=seed)
-    ind = indep_table(indep_trajectories(root, lp, "train"), lp.key, n_max=n_max, val_frac=val_frac, seed=seed)
+    ind = indep_table(indep_trajectories(root, lp, "train"), lp.key, n_max=n_max, n_walks=n_walks,
+                      val_frac=val_frac, seed=seed)
     return concat_tables([ph, ind])
 
 
