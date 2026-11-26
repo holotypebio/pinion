@@ -92,7 +92,7 @@ We convert model log-odds into fixation probabilities and normalize across candi
 We introduce a single positive scalar $\kappa$ to calibrate the overall scale of these estimates $\gamma(m) = \kappa \, \ell(m)$.
 Each candidate is then weighted by its fixation probability and these weights are normalized over the potential mutations,
 $$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}} \qquad P(m) = \frac{\phi(\gamma(m))}{\sum_{m'} \phi(\gamma(m'))}.$$
-Beneficial mutations receive weights greater than 1, deleterious mutations receive weights less than 1, and synonymous changes have $\gamma = 0$ and $\phi = 1$.
+Beneficial mutations receive weights greater than 1, deleterious mutations receive weights less than 1, and synonymous changes have $\gamma(m) = 0$ and $\phi(0) = 1$.
 Under weak selection ($|s| \ll 1$), $N_e$ and $s$ enter only through their product $2N_e s$, so $\kappa$ calibrates the model's estimate of this combined quantity.
 
 :::figure{#fig:kappa_calibration_kimura_readout component=kappa-calibration-kimura-readout}

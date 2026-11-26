@@ -67,6 +67,7 @@ Our overall goal is to predict substitutions along evolutionary trajectories.
 We evaluate models by predicting the next substitution from a parent coding sequence $x$, encoding a protein $a$ of $n$ amino acids, where a model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence ([@fig:next_substitution_task]).
 We score the substitution that actually occurred, $m^*$, using information gain and top-10% recall.
 Information gain above uniform baseline is defined as $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$ against a uniform null over all $C = 9n$ possible DNA mutation candidates.
+A gain of $g$ nats means the model placed $e^g$ times more probability on the realized substitution than a uniform guess, so that 0 nats is no better than uniform chance and 2.3 nats is a 10-fold concentration of probability.
 For nonsynonymous substitutions, $P$ is renormalized over the parent's nonsynonymous candidates and compared to a uniform null over that pool.
 Because $P$ is normalized jointly over sites and replacements, information gain scores both where a substitution occurs and which residue it produces.
 Top-10% recall is the fraction of observed substitutions that fall in the model's top 10% of candidates.
@@ -88,7 +89,7 @@ Each candidate is then weighted by its Kimura fixation probability relative to n
 Normalizing across candidates [@specht2026forecasting; @matsen2025netam] yields the next-substitution distribution
 $$P(m \mid x) = \frac{\mu(m) \; \phi(\gamma(m))}{\sum_{m'} \mu(m') \; \phi(\gamma(m'))}.$$
 Since each candidate $m$ is a mutation of a particular parent $x$, its log-odds $\ell(m)$, selection coefficient $\gamma(m)$ and mutation rate $\mu(m)$ all depend on $x$.
-Synonymous mutations have $\ell = 0$, and so $\gamma = 0$ and $\phi = 1$.
+A synonymous mutation has $\ell(m) = 0$ and $\gamma(m) = 0$, and it takes the neutral weight $\phi(0) = 1$, the limit of $\phi(\gamma)$ as $\gamma \to 0$.
 Training minimizes the substitution cross-entropy $L_\mathrm{subst} = -\log P(m^* \mid x)$, averaged over observed transitions (see [Supporting Results](supplement/#next-substitution-prediction)).
 
 :::figure{#fig:next_substitution_model component=next-substitution-model}
@@ -134,7 +135,7 @@ The blue dot marks the primary recipe of a narrow corpus at $\lambda = 0.5$ afte
 :::
 
 We find co-training on a narrow S9 MLM corpus along with realized S9 substitutions produces a capable model of S9 evolution.
-We observe mean information gain for nonsynonymous substitutions of 1.53 ([@fig:s9-fitness-effects]A) and we find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
+We observe mean information gain for nonsynonymous substitutions of 1.53 nats ([@fig:s9-fitness-effects]A) and we find that the top 10% of model candidates represents 73% of realized nonsynonymous substitutions ([@fig:s9-fitness-effects]B).
 We estimate that random mutations are highly deleterious showing a median scaled selective coefficient $\gamma$ of −7.96, but with a tail of nearly neutral mutations available ([@fig:s9-fitness-effects]C).
 It's primarily these nearly neutral mutations that fix as substitutions, with a median $\gamma$ of −0.07.
 This fits our understanding of S9 as a conserved protein under strong purifying selection, where evolution occurs along a high fitness ridge and there is no systematic increase or decline of fitness over the phylogeny.
@@ -175,11 +176,12 @@ Circles mark the 25 strongest couplings at least six residues apart, black when 
 ## Context-dependent adaptive evolution in Rubisco
 
 We repeat the primary Pinion analysis on the Rubisco large subunit rbcL, co-training on taxon sequences and reconstructed substitutions across a Viridiplantae phylogeny of 53,934 green plant taxa comprising 155,173 training substitutions.
-Tested against held-out clades across the Rubisco phylogeny, the co-trained model recovers 2.40 nats of nonsynonymous information gain ([@fig:rubisco-fitness-effects]A) and nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
+Tested against held-out clades across the Rubisco phylogeny, the co-trained model recovers 2.40 nats of nonsynonymous information gain, assigning realized substitutions about 11 times the probability they would have under a uniform baseline ([@fig:rubisco-fitness-effects]A).
+Pinion nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
 Most available mutations are deleterious with a median $\gamma$ of −5.43 ([@fig:rubisco-fitness-effects]C).
 However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma > 10$.
 
-Because synonymous mutations are defined to not change fitness and thus have $\gamma = 0$ and $\phi = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
+Because synonymous mutations are defined to not change fitness and thus have $\gamma(m) = 0$ and $\phi(0) = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
 Thus, for mutations at a given $\gamma$, the model predicts a dN/dS ratio of $\phi(\gamma)$ [@kryazhimskiy2008population].
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
 We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
@@ -452,7 +454,7 @@ The model receives only the parent sequence, with no label for phylum, clade or 
 The scale parameter $\kappa$ is a single positive scalar per protein with learned $\kappa = 0.83$ for S9 and $\kappa = 0.89$ for rbcL.
 
 The mutation spectrum comes from a separate mutation head that reads the parent's nucleotide coding sequence, since the language model sees only amino acids and cannot distinguish synonymous codons.
-The head is a two-layer transformer (width 128, four attention heads, learned positional embeddings) whose output is averaged over positions and projected to 12 logits $u$, one for each type of nucleotide change.
+The head is a two-layer transformer (width 128, four attention heads, learned positional embeddings) whose output is averaged over positions and projected to 12 logits, one for each type of nucleotide change.
 Each candidate's mutation rate $\mu(m)$ is the exponentiated logit for its type of change.
 The spectrum can therefore differ between parents, but not between positions within a parent.
 The mutation head adds 0.6 million parameters to ESMC.
@@ -467,12 +469,12 @@ In each sequence we masked 15% of residues, chosen independently, and replaced e
 We used AdamW with a learning rate of $10^{-4}$ for the ESMC parameters and $2 \times 10^{-3}$ for $\kappa$ and the mutation head, weight decay of 0.05 on all parameters, 100 warmup steps followed by cosine decay to zero, and gradients clipped at norm 1.
 Training used bf16 mixed precision and no dropout.
 Each model trained for 10,000 steps, which is 1.0 epoch of the S9 substitution records and 1.03 epochs of the rbcL records, and we used the final checkpoint of a single run.
-A run took about 1 h for S9 and 2 h for rbcL on one 80 GB GPU.
+A run took about 1 hr for S9 and 2 hr for rbcL on one H100 80 GB GPU.
 
 ## Context-free baseline
 
 As a baseline without epistasis, we fit a classical site-wise mutation–selection model [@halpern1998evolutionary; @tamuri2012estimating].
-Each alignment column $i$ has one amino-acid fitness profile $\beta_i(v)$, shared across the whole tree, so a change from $r$ to $v$ at column $i$ has $\gamma = \beta_i(v) - \beta_i(r)$ in any genetic background.
+Each alignment column $i$ has one amino-acid fitness profile $\beta_i(v)$, shared across the whole tree, so a mutation $m$ from $r$ to $v$ at column $i$ has $\gamma(m) = \beta_i(v) - \beta_i(r)$ in any genetic background.
 Because $\beta$ is fit directly in units of $\gamma$, the baseline needs no $\kappa$.
 Candidates are weighted by $\mu(m)\,\phi(\gamma(m))$ and normalized as in Pinion, with $\mu$ taken from Pinion's trained mutation head and held fixed.
 The two models therefore share the mutation spectrum and the fixation law, and differ only in whether selection depends on the sequence background.
@@ -513,14 +515,13 @@ Related work in antibodies combines nucleotide mutation models with selection sc
 
 DASM uses Thrifty [@sung2025thrifty] to estimate mutation probabilities from out-of-frame antibody sequences and holds this mutation model fixed during selection training.
 We instead learn a parent-specific spectrum of relative nucleotide mutation rates jointly with selection.
-Synonymous changes have $\gamma = 0$ and $\phi = 1$, so their weights depend on the mutation spectrum alone and give the joint fit a neutral reference.
+Synonymous changes have $\gamma(m) = 0$ and $\phi(0) = 1$, so their weights depend on the mutation spectrum alone and give the joint fit a neutral reference.
 
 ## Evaluation metrics
 
-We report information gain as the mean over held-out substitutions of $\log P(m^* \mid x) - \log(1/C)$, in nats.
-The uniform null spreads over all $C = 9n$ candidates, including nonsense candidates.
-Nonsynonymous information gain averages over nonsynonymous substitutions only, with $P$ renormalized over the parent's nonsynonymous candidates and compared with a uniform null over that pool, so that it gives no credit for predicting synonymous changes.
-Top-10% recall is the fraction of held-out substitutions whose observed candidate falls within the model's top 10% of candidates, and its nonsynonymous version ranks within the nonsynonymous pool.
+Information gain and top-10% recall are defined in the [Model](#model) section, and we report both over held-out substitutions, with information gain averaged across them.
+The uniform null over the $C = 9n$ candidates includes nonsense candidates.
+Nonsynonymous information gain averages over nonsynonymous substitutions only, so that it gives no credit for predicting synonymous changes, and nonsynonymous recall likewise ranks within the parent's nonsynonymous candidates.
 Tied candidates, such as a parent's synonymous candidates of one mutation type, share their average rank.
 Intervals are 95% percentile intervals from 2000 bootstrap draws of held-out clades, where each draw resamples whole clades with replacement and keeps all of their substitutions.
 These intervals reflect which clades were held out, not variation between training runs.
@@ -557,7 +558,7 @@ We symmetrized this matrix and applied the average product correction used in co
 ## dN/dS in Rubisco
 
 For [@fig:rubisco-fitness-effects]D and [@fig:rubisco-dnds] we examine dN/dS across the rbcL tree.
-Because synonymous candidates have $\gamma = 0$ and $\phi = 1$, the model implies a dN/dS for each parent, $\omega(x)$, which we tested against substitutions on the rbcL tree.
+Because synonymous candidates have $\gamma(m) = 0$ and $\phi(0) = 1$, the model implies a dN/dS for each parent, $\omega(x)$, which we tested against substitutions on the rbcL tree.
 These comparisons use every branch of the tree, including those above the 10-substitution cap, with $\gamma$ computed from each unmasked parent and $\mu$ from the mutation head.
 A branch's synonymous changes set the expectation for its number of nonsynonymous changes.
 With $k_\mathrm{syn}$ synonymous changes off parent $x$, the expected number of nonsynonymous changes, were they neutral, is $k_\mathrm{syn}$ times the ratio of nonsynonymous to synonymous mutation supply at $x$, each the sum of $\mu(m)$ over the mutations of that kind available from $x$.
