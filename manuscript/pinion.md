@@ -281,7 +281,7 @@ The antiGen transformer model directly predicts logits of next amino acid substi
 Because antiGen operates purely with amino acids we convert our predictions to AA-space and predict the probability of observing each of the $19n$ amino acid mutations on top of a parent amino acid sequence $a$. 
 We compare to antiGen trained at the published 32 epochs as well as 64 epochs as we saw continued improvement in performance on held-out clades with longer training.
 Pinion outperforms antiGen by 0.51 nats of information gain for S9 and 0.21 nats for Rubisco.
-We also compare directly on SARS-CoV-2 spike with a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Pinion and antiGen, finding equivalent performance in the two models.
+We also compare directly on SARS-CoV-2 spike S1 with a large phylogeny of ~2.2 million taxa and 154,268 substitutions to train both Pinion and antiGen, finding equivalent performance in the two models.
 
 :::table{#tbl:model-comparison .small}
 **Next-substitution prediction in amino-acid space.**
@@ -421,6 +421,12 @@ Finally, each tip was labelled C3, C4, C3–C4, or CAM from published rule table
 As with S9, we capped each internal node at four leaf children.
 The rbcL tree contains 53,934 tips.
 
+## SARS-CoV-2 spike phylogeny
+
+We used the Viridian curated SARS-CoV-2 phylogeny [@hunt2026addressing], a mutation-annotated tree of 4,471,579 SARS-CoV-2 genomes collected between 2020 and 2024, restricted to the spike S1 region of 685 amino acids.
+Node sequences were reconstructed from the tree's mutations using matUtils version 0.6.6 [@mcbroome2021daily].
+As with S9 and rbcL, we capped each internal node at four leaf children, which left 2,245,309 tips.
+
 ## Substitutions
 
 We converted each tree into substitution records, each record pairing a parent node's coding sequence with one observed single-nucleotide substitution on the branch to one of its children.
@@ -429,7 +435,7 @@ We dropped insertions and deletions, observed nonsense substitutions, and branch
 We also dropped every branch with more than 10 substitutions, where the parent is a poor stand-in for the background each substitution arose on.
 Dropping substitutions on long branches removes 80% and 50% of potential training substitutions from S9 and rbcL respectively.
 Synonymous substitutions were kept as targets, since they inform the mutation spectrum and the balance between synonymous and nonsynonymous change.
-The S9 training set has 127,671 synonymous and 31,949 nonsynonymous substitutions, while the rbcL training set has 96,137 synonymous and 59,036 nonsynonymous substitutions.
+The S9 training set has 127,671 synonymous and 31,949 nonsynonymous substitutions, the rbcL training set has 96,137 synonymous and 59,036 nonsynonymous substitutions, and the spike training set has 60,302 synonymous and 93,966 nonsynonymous substitutions.
 
 ## Held-out clades
 
