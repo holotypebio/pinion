@@ -287,10 +287,11 @@ Each of the 50 held-out ligands contributes its 1000 trajectories, all held out.
 For the lattice experiments, we train a small encoder-only transformer from scratch.
 It reads the 18-residue protein through a vocabulary of the 20 amino acids and a mask token, with learned positional embeddings and returns a distribution over the 20 amino acids at each position.
 The model has six layers of width 256, four attention heads and a feed-forward width of 1024, with pre-layer normalization, GELU activations and no dropout, giving 4.9M parameters.
+Each attention layer applies layer normalization to its queries and keys before the dot product (QK-LayerNorm [@dehghani2023scaling]), which bounds the attention logits.
 Both objectives read this output head: masked language modeling at masked positions and the wildtype-marginal log-odds $\ell$ at every position of the unmasked parent.
 A single global scale $\kappa$ gives $\gamma = \kappa\ell$.
 The model receives only the parent sequence and never sees the ligand, so any information about the fitness landscape comes from the sequence itself.
-The mutation spectrum comes from the same nucleotide mutation head used with empirical data, a two-layer transformer of width 128 that reads the 54-nucleotide parent and adds 0.6M parameters beyond the 4.9M of the protein model.
+The mutation spectrum comes from the same nucleotide mutation head used with empirical data, a two-layer transformer of width 128 that reads the 54-nucleotide parent and adds 0.6M parameters beyond the 4.9M of the protein model, here also with QK-LayerNorm.
 For the scaling experiments, the smaller and larger models have four layers of width 128 (0.85M parameters) and eight layers of width 512 (26M parameters), keeping 64 dimensions per attention head.
 
 ## Bespoke transformer training
@@ -304,15 +305,15 @@ The masked language modeling corpus consists of the training parent sequences, t
 In each sequence we selected each position for masking independently with probability 0.15, plus one position chosen at random so that at least one was always selected, or 3.55 of the 18 positions on average, about 20%.
 Unlike empirical training, we followed BERT in replacing 80% of selected positions with the mask token and 10% with a random amino acid, leaving 10% unchanged.
 
-We used AdamW at a constant learning rate of $2.8 \times 10^{-3}$, which scales $10^{-3}$ by $\sqrt{2048/256}$, with no warmup, weight decay of $10^{-4}$ and gradients clipped at norm 1.
+We used AdamW at a constant learning rate of $1.1 \times 10^{-2}$, chosen by a one-epoch pilot over multiples of $10^{-3}\sqrt{2048/256}$, with no warmup, weight decay of $10^{-4}$ and gradients clipped at norm 1.
 $\kappa$ had its own learning rate of $3 \times 10^{-4}$, with no weight decay.
-Training used fp32 precision and no dropout.
+Training used fp32 weights with TF32 matrix multiplication and no dropout.
 The thinning experiment ([@fig:thinning]) reports base models after the first stage.
 Elsewhere, $\lambda = 0$ is a second stage of continued masked language modeling at matched compute.
 Models trained without substitutions have no signal to fit a mutation head, so we scored them with the fixed mutation head of a single substitution-only ($\lambda = 1$) model fine-tuned from a 94% base.
-We trained three replicates of each setting, and five at three of the thinning thresholds, with each fine-tune sharing its base's seed, and report the final checkpoint.
-Each stage took about 21 minutes on one 40 GB GPU.
+We trained three replicates of each setting, with each fine-tune sharing its base's seed and starting from the base's final checkpoint.
+We saved checkpoints every 1000 steps and report each model at the checkpoint with the highest nonsynonymous information gain on validation substitutions.
+Each stage took about 45 minutes with two runs sharing a 40 GB GPU.
 
-For the scaling experiments ([@fig:scaling]), each stage ran up to 15,009 steps, three passes over the 950-ligand corpus, with TF32 matrix multiplication.
-Learning rates for each model size came from a pilot: $5.7 \times 10^{-3}$, $2.8 \times 10^{-3}$ and $7.1 \times 10^{-4}$ for the 0.85M, 4.9M and 26M models.
-We saved checkpoints every 1000 steps and kept the checkpoint from each stage with the highest nonsynonymous information gain on validation substitutions.
+For the scaling experiments ([@fig:scaling]), each stage ran 25,029 steps, three passes over the 950-ligand corpus, and each fine-tune started from its base's best-validation checkpoint.
+Learning rates for each model size came from the same pilot: $1.1 \times 10^{-2}$ for the 4.9M and 26M models and $5.7 \times 10^{-3}$ for the 0.85M model, whose fine-tunes ran at half that rate for stability.
