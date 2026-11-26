@@ -42,6 +42,7 @@ scripts/
   climb_summary.py          # truth vs model per arm and step                    (rule trellis_climb_summary)
   adopt_prepared.sh         # mark copied-in prepared data up to date on a GPU host
   promote_cards.sh          # GPU-host cards -> source-data/cards/ (the seam; by hand)
+  publish_weights.py        # the published checkpoints -> S3 + model.pin.yaml  (rule trellis_publish_weights)
 source-data/                # VERSIONED
   ligands.txt               # the 950 training ligands (every train-split ligand of the v2 manifest)
   eval-ligands.txt          # the 100 eval ligands (contour's 100-ligand subset; 50 simple + 50 complex)
@@ -58,6 +59,7 @@ source-data/                # VERSIONED
   cards/core50/             # the scaling fine-tunes' cards (the scaling figure; same seam)
   best-checkpoints.tsv      # every arm's best-validation step and validation value (promote_cards.sh)
   climb-summary.json        # the climb figure's summary (same seam)
+  model.pin.yaml            # the published checkpoints on S3 (sha256 + bytes)
 data/                       # GITIGNORED: upstream mirror, tables, corpus, MLM streams, eval sets, runs, weights, cards
 ```
 
@@ -343,6 +345,17 @@ ligands) are not drawn. Differences between arms below are ± 1 s.e., clustered 
     sequence by 1/(ω(x) + S/N), where S/N is the ratio of synonymous to nonsynonymous mutational opportunity. It
     therefore runs below the mean expected dN/dS early in the climb (held-out trajectory, steps 1–10: 4.0 vs 6.0).
 
+## Published weights
+
+Seven best-validation checkpoints are public, listed with what each is in `sweep.yaml` `publish` and pinned in
+`model.pin.yaml` (sha256 + bytes, verified on download): the primary model (m5, λ\* = 0.4, seeds 0–2), its MLM
+base, the MLM-only comparator (λ = 0), the reference μ head (λ = 1) and the largest scaling model (m26, n = 950).
+Each is at `s3://holotypebio-pinion/trellis/weights/<run>/` with its `config.json`, `select.json` and
+`card_curve.jsonl`; loading needs the manifold pinned in `config.yaml` (`model.qk_norm`, `model.mu_qk_norm`). The
+other checkpoints are not kept: the committed cards are what the figures read. With `retrain=false`, a published
+run's weights are fetched instead of trained (rule `trellis_fetch_best_weights`); that is how the climb host gets
+its three models.
+
 ## Reproduce
 
 **Laptop (figure data from the committed cards):**
@@ -385,10 +398,12 @@ rsync -a HOST:pinion/trellis/data/cards/ trellis/data/cards/
 rsync -a --include='*/' --include='select.json' --exclude='*' HOST:pinion/trellis/data/weights-best/ \
     trellis/data/weights-best/
 bash trellis/scripts/promote_cards.sh && snakemake
+snakemake trellis_publish_weights --config retrain=false     # the `publish` runs' weights + training curves too
 ```
 
 **The climb figure (CPU host).** It needs the upstream mirror (the fetch rules only verify objects already present)
-and the three `climb.models` best-validation weights (`weights-best/<run>/`, `model.safetensors` + `config.json`).
+and the three `climb.models` best-validation weights, which `retrain=false` fetches from S3 (pre-placed copies in
+`weights-best/<run>/` are kept).
 The host overlay sets `trellis.{prep_python, manifold_python, cores}` and, to share folds across checkouts,
 `trellis.climb_folds`:
 

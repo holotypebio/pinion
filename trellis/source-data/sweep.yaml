@@ -80,6 +80,17 @@ climb:                                        # the climb figure: the model alon
   heldout_splits: [ood_test, ood_val]         # each held-out ligand matched by a training ligand (family, Ne)
   seed: 0
   min_ligands: 25                             # the figure draws a step when at least this many ligands contribute
+publish:                                      # the checkpoints kept on S3 (trellis_publish_weights -> model.pin.yaml)
+  ft-id94-lam-0p4-s0: "The primary model: m5 (4.9M parameters), λ* = 0.4, fine-tuned for 1 epoch from the id94 MLM
+    base. Seeds 0-2 are the λ, interaction and climb figures' λ* cells."
+  ft-id94-lam-0p4-s1: "The primary model, seed 1."
+  ft-id94-lam-0p4-s2: "The primary model, seed 2."
+  mlm-id94-s0: "The primary model's MLM base (id94 stream, 1 epoch, λ = 0) at its best-validation checkpoint (step
+    8,000; the thinning figure's model). The id94 fine-tunes started from its final step-8,343 weights, not kept."
+  ft-id94-lam-0-s0: "The MLM-only comparator: the same base continued for 1 epoch at λ = 0 (the λ figure's 0 cell)."
+  ft-id94-lam-1-s0: "The reference μ head (reference_mu_arm): every λ = 0 arm is carded through its μ head."
+  sl-m26-n950-lam-0p4-s0: "The largest scaling model: m26 (26M parameters), n = 950 training ligands, λ = 0.4 (the
+    scaling figure's top cell)."
 
 arms:
   - {id: mlm-full-s0, exp: A, size: m5, n: 950, steps: 8343, lr: 0.011313708498984762, level: full, lambda: 0, mu_head: global, seed: 0, draws: [trained]}

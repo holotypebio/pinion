@@ -58,7 +58,10 @@ trellis:
                                                    # s9 and rubisco keep manifold.ref above
   trellis_ref: "ca3c480"                           # trellis-protein (genetic code + fold oracle) used by data prep
   sweep: "trellis/source-data/sweep.yaml"          # the arms (single source of truth, also read by the figure build)
+  model_pin: "trellis/source-data/model.pin.yaml"  # the published checkpoints (written by trellis_publish_weights)
+  weights_s3: "s3://holotypebio-pinion/trellis/weights"
   prep_python: "python"                            # env with trellis-protein + numba + zstandard (data prep)
   manifold_python: "python"                        # env with manifold (torch) for the report-card scorer
   manifold_bin: "manifold"
   cores: 8                                         # fold workers for trellis_build_eval / trellis_build_oodval
+  aws_no_sign_request: false

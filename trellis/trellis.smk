@@ -27,6 +27,7 @@ TRELLIS_PREP_PY = TRELLIS.get("prep_python", "python")          # numpy + numba 
 TRELLIS_MANIFOLD_PY = TRELLIS.get("manifold_python", "python")  # the manifold env (torch), for report_card.py
 TRELLIS_MANIFOLD = TRELLIS.get("manifold_bin", "manifold")
 TRELLIS_CORES = int(TRELLIS.get("cores", 8))
+TRELLIS_AWS_FLAG = "--no-sign-request" if TRELLIS.get("aws_no_sign_request") else ""
 TRELLIS_GPU = f"bash {os.path.abspath('trellis/scripts/with_gpu.sh')}"  # a command on a free GPU slot (NGPU x GPU_SLOTS)
 TRELLIS_GPU_WHOLE = f"bash {os.path.abspath('trellis/scripts/with_gpu_whole.sh')}"  # ... holding every slot of one GPU
 
@@ -35,9 +36,12 @@ with open(TRELLIS["sweep"]) as _fh:
 TRELLIS_ARMS = {a["id"]: a for a in _TRELLIS_SWEEP["arms"]}
 # Fine-tune arms carry `init` (the MLM base they start from). retrain=true trains every arm (bases first); with
 # trellis.train_exps (e.g. [B, C] or [L]) only those experiments' arms train, and every other arm's weights must
-# already be on the host (copied in; the published checkpoints can be fetched, see trellis_fetch_best_weights).
+# already be on the host (copied in), or be published: the runs in sweep.yaml `publish` (model.pin.yaml) are fetched
+# from S3 when not trained here (trellis_fetch_best_weights).
 TRELLIS_TRAINED = sorted(r for r, a in TRELLIS_ARMS.items() if TRELLIS_RETRAIN and
                          (TRELLIS_TRAIN_EXPS is None or str(a["exp"]) in TRELLIS_TRAIN_EXPS))
+TRELLIS_PUBLISHED = list(_TRELLIS_SWEEP.get("publish") or {})
+TRELLIS_FETCHED = sorted(set(TRELLIS_PUBLISHED) - set(TRELLIS_TRAINED))
 # Arms whose trunk needs a whole GPU (`whole_gpu_sizes`: m26 peaks at ~26-28 GiB on a 40 GB A100) train through
 # trellis_train_whole (scripts/with_gpu_whole.sh; GPU_SLOTS against --resources gpu); the rest one slot each.
 TRELLIS_WHOLE = sorted(r for r in TRELLIS_TRAINED
@@ -454,6 +458,35 @@ if set(TRELLIS_BEST_WEIGHTS) & set(TRELLIS_TRAINED):
         shell:
             "python3 {input.script} --run {params.rundir} --out $(dirname {output.weights})"
 
+if TRELLIS_FETCHED:
+
+    rule trellis_fetch_best_weights:
+        """Download a published run's best-validation checkpoint (model.safetensors, config.json, select.json) from S3
+        and verify its sha against model.pin.yaml (retrain=false, or a run outside trellis.train_exps). Weights
+        already present (e.g. copied onto a host) are kept."""
+        wildcard_constraints:
+            run="|".join(TRELLIS_FETCHED),
+        output:
+            weights="trellis/data/weights-best/{run}/model.safetensors",
+            config="trellis/data/weights-best/{run}/config.json",
+            select="trellis/data/weights-best/{run}/select.json",
+        params:
+            prefix=lambda wc: f"{TRELLIS['weights_s3']}/{wc.run}",
+            pin=TRELLIS["model_pin"],
+        log:
+            "logs/trellis/fetch_best_weights/{run}.txt",
+        shell:
+            """
+            set -euo pipefail
+            mkdir -p "$(dirname {log})" "$(dirname {output.weights})"
+            (
+              for f in model.safetensors config.json select.json; do
+                aws s3 cp {TRELLIS_AWS_FLAG} {params.prefix}/$f "$(dirname {output.weights})/$f"
+              done
+              python scripts/verify_pin.py {params.pin} {wildcards.run} {output.weights}
+            ) > {log} 2>&1
+            """
+
 
 # ---- report cards (GPU host) --------------------------------------------------------------------------------
 
@@ -588,7 +621,32 @@ if TRELLIS_CLIMB:
             """
 
     rule trellis_climb:
-        """The climb figure's host target (CPU only). Run with `--config retrain=false`: the scored models'
-        best-validation weights must already be on the host."""
+        """The climb figure's host target (CPU only). Run with `--config retrain=false`, so the scored models'
+        best-validation weights take the fetch path (published on S3, or already on the host)."""
         input:
             "trellis/data/climb/summary.json",
+
+
+rule trellis_publish_weights:
+    """Upload the published runs (sweep.yaml `publish`) to S3 and regenerate model.pin.yaml: each run's
+    best-validation checkpoint (model.safetensors, config.json, select.json) and its card_curve.jsonl at <s3>/<run>/
+    (scripts/publish_weights.py; objects S3 already holds unchanged are skipped). Laptop (creds), after the GPU
+    outputs are synced back: `snakemake trellis_publish_weights --config retrain=false`."""
+    input:
+        weights=[f"trellis/data/weights-best/{r}/model.safetensors" for r in TRELLIS_PUBLISHED],
+        curves=[f"trellis/data/runs/{r}/card_curve.jsonl" for r in TRELLIS_PUBLISHED],
+        sweep=TRELLIS["sweep"],
+        script="trellis/scripts/publish_weights.py",
+    output:
+        "trellis/data/weights-best/.published",
+    params:
+        s3=TRELLIS["weights_s3"], pin=TRELLIS["model_pin"],
+    log:
+        "logs/trellis/publish_weights.txt",
+    shell:
+        """
+        set -euo pipefail
+        mkdir -p logs/trellis
+        ( python {input.script} --weights trellis/data/weights-best --runs-dir trellis/data/runs --s3 {params.s3} \
+            --pin {params.pin} --sweep {input.sweep} {TRELLIS_AWS_FLAG} && touch {output} ) 2>&1 | tee {log}
+        """
