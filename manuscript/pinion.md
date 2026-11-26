@@ -107,10 +107,10 @@ where $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ pure s
 ## Recovering known fitness landscapes in lattice proteins
 
 We first test Pinion on synthetic lattice proteins [@lau1989lattice; @bloom2004stability], where both the fitness landscape and the evolutionary history are known exactly ([@fig:lattice]).
-We simulate DNA-level evolution with selection for ligand binding and evolve lattice proteins against 950 different ligands to construct a corpus of 10.2 million training substitutions.
+We simulate DNA-level evolution with selection for ligand binding and evolve lattice proteins against 950 different ligands, each contributing a phylogeny and 100 independent trajectories, to construct a corpus of 17.1 million training substitutions.
 We train a small 4.9M parameter transformer from scratch and evaluate on increasingly distant held-out data comprising unseen clades, independent trajectories and new ligands ([@fig:evaluation]).
 As a baseline, we train the same model by masked language modeling alone with $\lambda = 0$, which is sensitive to how the sequence corpus is thinned ([@fig:thinning]).
-Taking each objective at its best thinning threshold, co-training at $\lambda = 0.4$ raises nonsynonymous information gain on held-out clades from 1.0 to 1.8 nats, and on held-out trajectories from 0.7 to 1.1 nats ([@fig:interaction]).
+Co-training at $\lambda = 0.4$ on the unthinned corpus raises nonsynonymous information gain over masked language modeling at its best thinning threshold, from 1.2 to 1.9 nats on held-out clades and from 0.7 to 1.1 nats on held-out trajectories ([@fig:interaction]).
 Performance scales with the log of the size of the substitutions corpus ([@fig:scaling]) and we recover adaptive dynamics with initial substitutions climbing in fitness and later substitutions circling fitness peaks ([@fig:climb]).
 
 ## Purifying selection in ribosomal protein S9

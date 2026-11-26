@@ -160,8 +160,8 @@ Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives 
 
 With the MLM corpus thinned at 94%, we find clear evidence that training on substitution signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
 However, we find that intermediate $\lambda$ weights give higher information gain, higher top-10% recall and higher Spearman correlation than pure substitution training as well.
-Information gain generally peaks with $\lambda \approx 0.2$–$0.4$.
-We use $\lambda = 0.4$ in subsequent experiments based on optimizing information gain in held-out clades.
+Information gain generally peaks with $\lambda \approx 0.4$–$0.6$.
+On held-out clades, information gain is flat between $\lambda = 0.4$ and $0.6$ and we use $\lambda = 0.4$ in subsequent experiments as it gives higher information gain on held-out trajectories and higher Spearman correlation on every held-out evaluation.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
 **Co-training improves next-substitution prediction.**
@@ -176,8 +176,8 @@ Controls switch between showing combined, simple or complex ligands, and between
 We then repeat the thinning experiment under co-training at $\lambda = 0.4$ ([@fig:interaction]).
 Here we thin the sequences used for MLM while retaining the full set of substitution training examples.
 Performance is less sensitive to thinning than under pure MLM, and co-training on the unthinned corpus outperforms the best-thinned MLM on the held-out evaluations.
-For held-out clades, nonsynonymous information gain is 1.79 under co-training on the unthinned corpus, compared with 1.02 for the best MLM.
-Similarly for held-out trajectories, nonsynonymous information gain is 1.06 under co-training and 0.68 under MLM.
+For held-out clades, nonsynonymous information gain is 1.88 under co-training on the unthinned corpus, compared with 1.18 for the best MLM.
+Similarly for held-out trajectories, nonsynonymous information gain is 1.11 under co-training and 0.72 under MLM.
 
 :::figure{#fig:interaction component=metrics dataset=interaction}
 **Co-training reduces the dependence on corpus thinning.**
@@ -191,17 +191,17 @@ Controls switch between showing combined, simple or complex ligands, and between
 ## Scaling with data and model size
 
 We repeat model training and evaluation on nested subsets of 50 to 950 training ligands and with smaller (0.85M) and larger (26M parameter) transformer models ([@fig:scaling]).
-The 4.9M parameter model is largely sufficient for the full 10.2M substitution / 950 ligand corpus. 
-At 950 ligands, the 26M model adds 0.02 nats of nonsynonymous information gain on held-out trajectories and ligands, while the 0.85M model falls 0.15 nats short.
-Performance scales log-linearly with corpus size, with each doubling of training ligands adding about 0.1 nats of nonsynonymous information gain on held-out trajectories and ligands.
-Scaling shows little sign of saturating by 950 ligands.
+The 4.9M parameter model is largely sufficient for the full 17.1M substitution / 950 ligand corpus. 
+At 950 ligands, the 26M model adds 0.06 nats of nonsynonymous information gain on held-out trajectories and ligands, while the 0.85M model falls 0.11–0.13 nats short.
+Performance scales log-linearly with corpus size, with each doubling of training ligands adding 0.11–0.16 nats of nonsynonymous information gain on held-out trajectories and ligands, more for larger models.
+The 26M model shows no sign of saturating by 950 ligands, while the 0.85M and 4.9M models begin to level off over the last doubling.
 Held-out clades are the exception, rewarding capacity to retain each training landscape in detail.
-With a fixed number of training steps, the 0.85M model loses ground beyond 200 ligands and the 4.9M model levels off, while the 26M model continues to improve.
+With a fixed number of training steps, the 0.85M model loses ground beyond 200 ligands and the 4.9M model peaks at 476 ligands, while the 26M model continues to improve.
 
 :::figure{#fig:scaling component=metrics dataset=scaling}
 **Scaling of model performance with training data and model size at fixed compute.**
 Held-out performance of the $\lambda = 0.4$ co-training runs as a function of the number of training ligands and model size measured as parameter count.
-Training ligands are nested subsets scaling from 50 to 950, where 950 ligands represents 3.1M distinct amino acid sequences and 10.2M realized DNA substitutions.
+Training ligands are nested subsets scaling from 50 to 950, where 950 ligands represents 4.9M distinct amino acid sequences and 17.1M realized DNA substitutions.
 Every training stage runs for the same number of steps at each ligand count, and each run is scored at its best-validation checkpoint.
 Held-out clades and trajectories are evaluated on the 50 ligands shared by every subset.
 Held-out ligands are evaluated on 50 ligands never seen during training.
@@ -216,7 +216,7 @@ The lattice protein simulations start from a random initial sequence and then cl
 We compare selective effects, dN/dS and the ranking of mutations between an oracle that knows the true landscape and the trained model.
 Initial substitutions are strongly beneficial and level off to slightly beneficial with median $\gamma$ of 1.3 by  step 70.
 Expected dN/dS starts well above 1, falls below 1 at step 24 as evolution shifts from adaptation to purifying selection, and declines below 0.1 by step 70.
-The model shows the same dynamics, placing the dN/dS crossing at step 15, but its early estimates of $\gamma$ and dN/dS are attenuated toward neutrality.
+The model shows the same dynamics, placing the dN/dS crossing at step 16, but its early estimates of $\gamma$ and dN/dS are attenuated toward neutrality.
 Early in the climb the model lacks information about the target ligand and this only emerges organically as evolution refines the sequence towards its target as demonstrated by the rising Spearman correlation.
 
 :::figure{#fig:climb component=metrics dataset=climb arm=trajectory}
@@ -265,7 +265,7 @@ Transitions exceed transversions by a factor drawn log-uniformly between 2 and 9
 Rates are normalized to a geometric mean of 1, since only their ratios matter.
 Each trajectory and each tree starts from its own sequence of random sense codons, redrawn if its fitness is negative.
 
-On each landscape, we ran 1000 independent trajectories of 100 substitutions each.
+On each landscape, we generated 1000 independent trajectories of 100 substitutions each.
 We also grew one tree per landscape for 100 steps under the same dynamics, using a branching process similar to a Yule process.
 At each step, each lineage stops with probability 0.05 and becomes a sampled tip.
 Each remaining lineage either splits into two daughter lineages, with probability 0.8, or continues as a single lineage.
@@ -274,12 +274,12 @@ To keep trees to a manageable size, whenever more than 70 lineages remain after 
 After 100 steps, all remaining lineages become tips.
 Every branch thus carries exactly one substitution, and the training trees average about 11,000 branches and 5000 tips.
 
-For each of the 950 training ligands, we held out about 10% of the tree's branches as whole clades and 50 of its 1000 trajectories.
-The training corpus combines the tree's remaining branches with 2000 transitions sampled from its remaining trajectories.
-For validation, we further set aside disjoint sub-clades of at least 20 nodes, covering about 10% of the remaining branches, and 10% of the remaining trajectories whole.
+For each of the 950 training ligands, we held out about 10% of the tree's branches as whole clades and 50 of its trajectories.
+The training corpus combines the tree's remaining branches with 100 of its remaining trajectories, kept whole.
+For validation, we further set aside disjoint sub-clades of at least 20 nodes, covering about 10% of the remaining branches, and 10 of those 100 trajectories whole.
 We dropped training branches that share a parent with a held-out branch, so that no parent sequence appears both in
 training and in a held-out clade.
-This gave 10,245,294 training substitutions, 1,197,221 validation substitutions and 1,042,713 substitutions in held-out clades.
+This gave 17,087,194 training substitutions, about 9000 per ligand from its tree and 9000 from its trajectories, along with 1,955,321 validation substitutions and 1,042,713 substitutions in held-out clades.
 Each of the 50 held-out ligands contributes its 1000 trajectories, all held out.
 
 ## Bespoke transformer architecture
@@ -299,14 +299,12 @@ We trained each model in two stages.
 The first stage trained a base model from scratch by masked language modeling alone ($\lambda = 0$).
 The second stage fine-tuned the base under $L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst}$, with a newly initialized
 mutation head, $\kappa$ and optimizer state.
-Each stage ran 5003 steps, one pass over the 10.2M training substitutions at a batch size of 2048, and each step drew a separate batch of 2048 sequences for masked language modeling.
-The masked language modeling corpus consists of the training parent sequences, thinned within each ligand at a given
-protein-identity threshold, giving 2.07M amino acid sequences at 94%.
-In each sequence we selected 15% of positions, and at least one, for masking.
+Each stage ran 8343 steps, one pass over the 17.1M training substitutions at a batch size of 2048, and each step drew a separate batch of 2048 sequences for masked language modeling.
+The masked language modeling corpus consists of the training parent sequences, thinned within each ligand at a given protein-identity threshold, giving 2.06M amino acid sequences at 94%.
+In each sequence we selected each position for masking independently with probability 0.15, plus one position chosen at random so that at least one was always selected, or 3.55 of the 18 positions on average, about 20%.
 Unlike empirical training, we followed BERT in replacing 80% of selected positions with the mask token and 10% with a random amino acid, leaving 10% unchanged.
 
-We used AdamW at a constant learning rate of $2.8 \times 10^{-3}$, which scales $10^{-3}$ by $\sqrt{2048/256}$, with no warmup,
-weight decay of $10^{-4}$ and gradients clipped at norm 1.
+We used AdamW at a constant learning rate of $2.8 \times 10^{-3}$, which scales $10^{-3}$ by $\sqrt{2048/256}$, with no warmup, weight decay of $10^{-4}$ and gradients clipped at norm 1.
 $\kappa$ had its own learning rate of $3 \times 10^{-4}$, with no weight decay.
 Training used fp32 precision and no dropout.
 The thinning experiment ([@fig:thinning]) reports base models after the first stage.
