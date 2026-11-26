@@ -119,7 +119,7 @@ Performance of models trained solely by masked language modeling as a function o
 The x-axis ranges from the unthinned corpus to representatives clustered at 50% identity.
 Panels show information gain over a uniform baseline, top-10% recall and Spearman correlation between model log-odds and true selective effects.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
+Results are for simple and complex ligands combined, with information gain and top-10% recall scored on nonsynonymous substitutions.
 :::
 
 ## Next-substitution prediction
@@ -170,7 +170,7 @@ Performance as a function of the substitution weight $\lambda$ in the combined o
 The training corpus is thinned at 94%.
 Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
+Results are for simple and complex ligands combined, with information gain and top-10% recall scored on nonsynonymous substitutions.
 :::
 
 We then repeat the thinning experiment under co-training at $\lambda = 0.4$ ([@fig:interaction]).
@@ -185,7 +185,7 @@ Performance across the protein-identity thresholds in [@fig:thinning], comparing
 The MLM sequence corpus is thinned, while the substitution training examples are retained in full.
 Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
+Results are for simple and complex ligands combined, with information gain and top-10% recall scored on nonsynonymous substitutions.
 :::
 
 ## Scaling with data and model size
@@ -207,7 +207,7 @@ Held-out clades and trajectories are evaluated on the 50 ligands shared by every
 Held-out ligands are evaluated on 50 ligands never seen during training.
 Panels show information gain over a uniform baseline and Spearman correlation to true fitness of nonsynonymous mutations.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
-Controls switch between evaluation groups and between showing nonsynonymous or all substitutions.
+Results are for held-out trajectories, with information gain scored on nonsynonymous substitutions.
 :::
 
 ## Modeling adaptive trajectories
@@ -226,7 +226,7 @@ At each step, we summarize substitutions that occurred, including scaled selecti
 Black lines show an oracle that knows the exact folded fitness landscape, the mutation spectrum and the fixation law.
 Blue lines show the $\lambda = 0.4$ co-trained model from above (4.9M parameters, MLM corpus thinned at 94% identity), with bands giving $\pm 1$ s.d. over three training seeds.
 Each step pools 8 lineages per ligand over 50 ligands per evaluation group.
-Controls switch between evaluation groups.
+Results are for held-out trajectories.
 :::
 
 # Supporting Methods

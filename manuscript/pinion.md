@@ -32,7 +32,7 @@ In the conserved ribosomal protein S9, most mutations are strongly deleterious a
 In Rubisco, Pinion identifies a subset of highly adaptive substitutions and maps the shifting fitness landscape over the evolution of green plants, revealing convergence in fitness effects across 36 independent C3 to C4 transitions.
 This approach could become a general addition to training protein language models, providing a complementary training signal and calibration to evolutionary outcomes.
 
-_This page [holotype.org/posts/pinion/](https://holotype.org/posts/pinion/) is the intended reading experience of this paper, providing responsive layout and interactive figures._
+_The website [holotype.org/posts/pinion/](https://holotype.org/posts/pinion/) is the intended reading experience of this paper, providing responsive layout and interactive figures._
 
 # Introduction
 
@@ -203,7 +203,6 @@ We find that dN/dS follows $\phi(\gamma)$ without rescaling, from 0.003 at $-10 
 Blue points are all branches, with 95% family-bootstrap CIs; yellow rings are held-out branches.
 The dashed curve is the Kimura fixation probability $\phi(\gamma)$, unscaled.
 The dotted line at 1 is the synonymous rate.
-A _Model_ toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline (see Methods), which keeps the mutation supply and Kimura fixation law but gives each site one fixed fitness profile.
 :::
 
 Gene-wide dN/dS then follows by averaging $\phi$ over the distribution of fitness effects [@spielman2015relationship].
@@ -226,7 +225,6 @@ Each tile closes at 200 or more synonymous changes and dot area is proportional 
 Dots are colored by major clade as in (B), and the dashed line is 1:1.
 (B) Distribution of scaled selection coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade with black ticks marking medians.
 Alongside are each clade's empirical dN/dS and median $\gamma$.
-A _Model_ toggle switches both panels between the context-dependent full model (default) and the context-free additive baseline (see Methods).
 :::
 
 Adaptive substitution also varies across the tree ([@fig:rubisco-dnds]B).
@@ -247,7 +245,6 @@ Much of this comes from immediate sequence neighbors, but non-local structural c
 (A) In an example single substitution, A228S, the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in `8RUC`.
 Outlined cells are reachable by a single nucleotide change.
 Small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
-A selector steps through six prespecified cases.
 (B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB `8RUC`).
 Shown in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
 :::
@@ -266,7 +263,6 @@ The plane is rotated 135° so the tree fits the panel, with both axes on one sca
 Lines join each node to its nearest sampled ancestor.
 (B) Fitness profiles for angiosperms alone.
 The same plane is colored by photosynthetic pathway, so C3→C4 transitions show as changes in branch color.
-A toggle draws each of the 36 C3→C4 origins as an arrow from its last non-C4 ancestor to the mean of its internal C4 descendants.
 (C) Convergence of C3→C4 shifts.
 Each point is one of 36 independent origins in 10 families, placed at the cosine between its shift in fitness profile (from the last non-C4 ancestor to its internal C4 nodes) and the mean shift of origins in other families.
 Blue bands show matched C3 placebo branches (light, 5–95%; dark, 25–75%), and the top row gives the mean over origins against the placebo sets.
@@ -495,7 +491,7 @@ The two models therefore share the mutation spectrum and the fixation law, and d
 The profiles, centered within each column, minimize $L_\mathrm{subst}$ on the training substitutions plus an L2 penalty, and were fit by L-BFGS.
 We chose the L2 penalty of 0.01 based on the likelihood of about 15% of training substitutions held out by taxonomic group, and then refit on all training substitutions.
 rbcL and spike each have one set of profiles and S9 has one per phylum, since each S9 phylum has its own alignment.
-This baseline supplies the context-free row of [@tbl:model-comparison] and the context-free views of [@fig:rubisco-fitness-effects] and [@fig:rubisco-dnds].
+This baseline supplies the context-free row of [@tbl:model-comparison] and the context-free comparisons in the Rubisco results.
 
 ## Related modeling approaches
 
