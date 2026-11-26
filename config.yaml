@@ -29,10 +29,9 @@ retrain: true
 # synced back from the host, are plain inputs that a laptop build can never schedule or delete.
 gpu: false
 
-# Set true to fetch without AWS credentials (passes --no-sign-request to every aws s3 cp). That only reaches public
-# assets: everything rubisco's laptop steps need (input tree, labeled tree, corpus, weights, card curve and the
-# per-node dump) is in holotypebio-pinion.
-# S9's corpora and weights are still in private buckets.
+# Set true to fetch without AWS credentials (passes --no-sign-request to every aws s3 cp). Everything the laptop
+# steps fetch is public, in holotypebio-pinion: the input trees, labeled trees, corpora, weights, card curves and
+# per-node dumps of rubisco and S9, and trellis's upstream lattice data and published checkpoints.
 aws_no_sign_request: false
 
 # manifold is the GPU-host tool that runs train-card / eval-card for the model stage. It is NOT needed on a laptop
@@ -56,7 +55,10 @@ trellis:
                                                    # trellis-v2-85c962c), this branch before its squash: a small CPU
                                                    # base + fine-tune trains bit-identically under both. Trellis only —
                                                    # s9 and rubisco keep manifold.ref above
-  trellis_ref: "ca3c480"                           # trellis-protein (genetic code + fold oracle) used by data prep
+  trellis_version: "1.0.0"                         # trellis-protein on PyPI (genetic code + fold oracle), used by
+                                                   # data prep: pip install trellis-protein==1.0.0
+  upstream_s3: "s3://holotypebio-pinion/trellis/upstream"  # the public trellis-v2 release (holotypebio/trellis
+                                                   # DATA-V2.md): shards + labeled trees, pinned in upstream*.sha256
   sweep: "trellis/source-data/sweep.yaml"          # the arms (single source of truth, also read by the figure build)
   model_pin: "trellis/source-data/model.pin.yaml"  # the published checkpoints (written by trellis_publish_weights)
   weights_s3: "s3://holotypebio-pinion/trellis/weights"

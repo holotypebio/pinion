@@ -2,7 +2,7 @@
 # train-card path. The three lattice figures (#fig:thinning, #fig:lambda, #fig:interaction; exps A/B/C), the scaling
 # figure (#fig:scaling; exp L) and the climb figure (#fig:climb).
 #
-# Data prep (CPU; trellis package + AWS creds for the fetch): fetch the pinned trellis-v2 upstream objects -> build
+# Data prep (CPU; trellis package; the fetch is from the public bucket): fetch the pinned trellis-v2 objects -> build
 # the 950-ligand mixed substitution corpus (each ligand's tree plus its first 100 whole walks) + the full / thinned
 # MLM streams -> build the report-card eval sets (folded Δg + exact ceiling: `trained`, the 100 eval ligands + every
 # ood_test ligand; `oodval`, every ood_val ligand; `core50`, derived from both) -> the scaling sweep's
@@ -27,7 +27,10 @@ TRELLIS_PREP_PY = TRELLIS.get("prep_python", "python")          # numpy + numba 
 TRELLIS_MANIFOLD_PY = TRELLIS.get("manifold_python", "python")  # the manifold env (torch), for report_card.py
 TRELLIS_MANIFOLD = TRELLIS.get("manifold_bin", "manifold")
 TRELLIS_CORES = int(TRELLIS.get("cores", 8))
-TRELLIS_AWS_FLAG = "--no-sign-request" if TRELLIS.get("aws_no_sign_request") else ""
+# --no-sign-request for the public bucket: the top-level `aws_no_sign_request` (settable with --config), or the
+# same key in the trellis block.
+TRELLIS_AWS_FLAG = ("--no-sign-request" if any(str(v).lower() in ("true", "1", "yes") for v in (
+    config.get("aws_no_sign_request", False), TRELLIS.get("aws_no_sign_request", False))) else "")
 TRELLIS_GPU = f"bash {os.path.abspath('trellis/scripts/with_gpu.sh')}"  # a command on a free GPU slot (NGPU x GPU_SLOTS)
 TRELLIS_GPU_WHOLE = f"bash {os.path.abspath('trellis/scripts/with_gpu_whole.sh')}"  # ... holding every slot of one GPU
 
@@ -79,6 +82,7 @@ TRELLIS_EVAL_LIGANDS = f"trellis/{_TRELLIS_SWEEP['eval_ligands']}"
 TRELLIS_CONFIG = f"trellis/{_TRELLIS_SWEEP['base_config']}"
 
 TRELLIS_UPSTREAM = "trellis/data/upstream"
+TRELLIS_UPSTREAM_S3 = TRELLIS["upstream_s3"]                     # the public trellis-v2 release
 TRELLIS_UPSTREAM_PIN = "trellis/source-data/upstream.sha256"
 TRELLIS_DERIVED_PIN = "trellis/source-data/derived.sha256"      # corpus + MLM streams (training)
 TRELLIS_EVAL_PIN = "trellis/source-data/derived-eval.sha256"    # built eval draws (cards)
@@ -113,8 +117,9 @@ rule trellis_fetch_upstream:
         """
         set -euo pipefail
         mkdir -p logs/trellis
-        ( {TRELLIS_PREP_PY} trellis/scripts/fetch_upstream.py --ligands {input.ligands} \
-            --root {TRELLIS_UPSTREAM} --pin {input.pin} && touch {output.stamp} ) 2>&1 | tee {log}
+        ( {TRELLIS_PREP_PY} trellis/scripts/fetch_upstream.py --s3 {TRELLIS_UPSTREAM_S3} {TRELLIS_AWS_FLAG} \
+            --ligands {input.ligands} --root {TRELLIS_UPSTREAM} --pin {input.pin} \
+            && touch {output.stamp} ) 2>&1 | tee {log}
         """
 
 
@@ -217,7 +222,7 @@ TRELLIS_OODVAL_DERIVED_PIN = "trellis/source-data/derived-oodval.sha256"
 
 rule trellis_fetch_oodval:
     """Mirror every ood_val ligand's indep test shard (+ parameters.json) and verify them against their own pin
-    (laptop, AWS creds; on a GPU host the copied-in shards are only verified)."""
+    (laptop; on a GPU host the copied-in shards are only verified)."""
     input:
         pin=TRELLIS_OODVAL_PIN,
     output:
@@ -228,8 +233,9 @@ rule trellis_fetch_oodval:
         """
         set -euo pipefail
         mkdir -p logs/trellis
-        ( {TRELLIS_PREP_PY} trellis/scripts/fetch_upstream.py --split ood_val --root {TRELLIS_UPSTREAM} \
-            --pin {input.pin} && touch {output.stamp} ) 2>&1 | tee {log}
+        ( {TRELLIS_PREP_PY} trellis/scripts/fetch_upstream.py --s3 {TRELLIS_UPSTREAM_S3} {TRELLIS_AWS_FLAG} \
+            --split ood_val --root {TRELLIS_UPSTREAM} --pin {input.pin} \
+            && touch {output.stamp} ) 2>&1 | tee {log}
         """
 
 

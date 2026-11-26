@@ -2,13 +2,14 @@
 """Fetch the trellis-v2 upstream objects the trellis/ analysis reads, and pin them (trust-on-first-use).
 
 Usage:
-    fetch_upstream.py --ligands <ligands.txt> --root <dir> --pin <upstream.sha256> [--jobs 16]
-    fetch_upstream.py --split ood_val --root <dir> --pin <upstream-oodval.sha256>
+    fetch_upstream.py --s3 <s3://bucket/prefix> --ligands <ligands.txt> --root <dir> --pin <upstream.sha256>
+    fetch_upstream.py --s3 <s3://bucket/prefix> --split ood_val --root <dir> --pin <upstream-oodval.sha256>
 
-Mirrors ``s3://$S3_BUCKET/trellis-trajectories-v2/`` into ``--root`` for exactly the ligands the analysis
-needs, resolved from ``parameters.json``:
+Mirrors ``--s3`` (the public release of the trellis-v2 corpus, github.com/holotypebio/trellis DATA-V2.md) into
+``--root`` for exactly the ligands the analysis needs, resolved from ``parameters.json``:
 
-- the trained ligands (``ligands.txt``): ``<q>-indep/forwards-{train,test}-000.tar.zst`` + ``<q>-phylo/auspice.json``
+- the trained ligands (``ligands.txt``): ``<q>-indep/forwards-{train,test}-000.tar.zst`` + ``<q>-phylo/auspice.json``.
+  The released train shard holds the ligand's first 100 training walks, the ones the corpus uses.
 - every ood_test ligand: ``<q>-indep/forwards-test-000.tar.zst`` (ood ligands have no train shard or tree)
 
 ``--split`` instead mirrors only that split's test shards (+ ``parameters.json``) against its own pin: the 15
@@ -16,7 +17,7 @@ ood_val ligands, which join the ood_test ligands in the scaling figure's held-ou
 
 Every file's sha256 is checked against ``--pin`` (``shasum -a 256`` format, paths relative to ``--root``). A
 missing pin is written on first fetch; afterwards any mismatch, or an unpinned file, fails. Needs the AWS CLI
-(``$AWS_CLI``, default ``aws``) with credentials.
+(``$AWS_CLI``, default ``aws``); with ``--no-sign-request`` it needs no credentials, since the release is public.
 """
 from __future__ import annotations
 
@@ -30,9 +31,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lattice as lt  # noqa: E402
-
-PREFIX = "trellis-trajectories-v2"
-
 
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -61,6 +59,8 @@ def needed_split(man: dict, split: str) -> list:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--s3", required=True, help="s3://bucket/prefix of the trellis-v2 release")
+    ap.add_argument("--no-sign-request", action="store_true", help="fetch without AWS credentials")
     ap.add_argument("--ligands", help="the trained ligands (default mode)")
     ap.add_argument("--split", help="mirror only this split's test shards (e.g. ood_val)")
     ap.add_argument("--root", required=True)
@@ -68,8 +68,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=16)
     args = ap.parse_args()
 
-    aws = os.environ.get("AWS_CLI", "aws")
-    bucket = os.environ.get("S3_BUCKET", "pegasus-training-data")
+    aws = [os.environ.get("AWS_CLI", "aws"), "s3", "cp", "--quiet"]
+    if args.no_sign_request:
+        aws.append("--no-sign-request")
+    s3 = args.s3.rstrip("/")
     root = Path(args.root)
 
     def cp(rel: str) -> None:
@@ -77,8 +79,8 @@ def main():
         if dest.exists():
             return
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(dest.name + ".tmp")
-        subprocess.run([aws, "s3", "cp", "--quiet", f"s3://{bucket}/{PREFIX}/{rel}", str(tmp)], check=True)
+        tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")     # two fetch rules may run at once
+        subprocess.run(aws + [f"{s3}/{rel}", str(tmp)], check=True)
         tmp.rename(dest)
 
     cp("parameters.json")
