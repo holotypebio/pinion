@@ -7,13 +7,14 @@ authors:
   - name: Rayan Chikhi
   - name: Zehui Li
   - name: Sanjay Srivatsan
-date: 2026-11-22
+date: 2026-11-27
 kind: paper
 links:
   - name: holotype.org
     url: https://holotype.org/posts/pinion
   - name: github.com
     url: https://github.com/holotypebio/pinion
+citation: "Holotype. 2026. Next-substitution prediction maps protein fitness landscapes. bioRxiv."  
 visibility: public
 ---
 
@@ -23,23 +24,25 @@ Fitness scores from existing protein language models broadly correlate with expe
 Here, we develop next-substitution prediction as a population genetic training objective for protein language models, using substitutions inferred by ancestral state reconstruction on large phylogenies.
 We implement this as Pinion, a neural mutation–selection model that weights each possible mutation by its rate and by the Kimura fixation probability of its fitness effect.
 In Pinion, we co-train the next-substitution objective alongside standard masked language modeling, improving on either objective alone for synthetic lattice proteins and empirical proteins.
-In training to predict substitutions, Pinion estimates a fitness landscape for each parent sequence and yields the fitness effect of observed substitutions.
+In training to predict substitutions, Pinion estimates the fitness effect of every potential mutation from each parent sequence, mapping the local fitness landscape around it.
 In the conserved ribosomal protein S9, most mutations are strongly deleterious and the realized walk is nearly neutral.
-In Rubisco, Pinion identifies a subset of highly adaptive substitutions and maps changes in fitness landscapes over the evolution of green plants, revealing convergence in fitness effects across 36 independent C3 to C4 transitions.
+In Rubisco, Pinion identifies a subset of highly adaptive substitutions and maps the shifting fitness landscape over the evolution of green plants, revealing convergence in fitness effects across 36 independent C3 to C4 transitions.
 This approach could become a general addition to training protein language models, providing a complementary training signal and calibration to evolutionary outcomes.
+
+_This page [holotype.org/posts/pinion/](https://holotype.org/posts/pinion/) is the intended reading experience of this paper, providing responsive layout and interactive figures._
 
 # Introduction
 
 Gould's classic thought experiment of "replaying the tape of life" emphasized the role of historical contingency in shaping evolutionary outcomes [@gould1989wonderful].
 Yet at the molecular scale, adaptation often follows constrained or repeated paths.
-Experiments on β-lactamase show that natural selection follows a small subset of mutational paths to increased antibiotic resistance [@weinreich2006darwinian], and distantly related insects independently evolved parallel amino acid changes in ATPα associated with resistance to plant toxins [@zhen2012parallel].
+Experiments on β-lactamase show that natural selection follows a small subset of mutational paths to increased antibiotic resistance [@weinreich2006darwinian], and distantly related insects that feed on cardenolide-producing plants have repeatedly evolved the same amino acid changes in ATPα [@zhen2012parallel].
 However, repeated functional adaptation does not always involve the same molecular changes.
 In high-altitude birds, increases in hemoglobin oxygen affinity evolved repeatedly through different amino acid substitutions with effects dependent on genetic background [@natarajan2016predictable].
 These observations suggest that evolutionary change may be predictable, but that predictability depends on the genetic and environmental context in which mutations arise.
 
 Fitness landscapes provide a conceptual basis for evolutionary prediction by describing how genetic variation affects fitness in a given environment [@wright1932roles; @devisser2014empirical].
 Epistasis makes these effects dependent on genetic background, so the same mutation can be favored in one background and disfavored in another [@starr2016epistasis].
-Under a model of successive fixations, the probability of each next substitution is proportional to its mutation rate multiplied by its fixation probability, which depends on its selective effect and effective population size [@kimura1962probability; @mccandlish2014modeling].
+Under a model of successive fixations, the probability of each substitution is proportional to its mutation rate multiplied by its fixation probability, which depends on its selective effect and effective population size [@kimura1962probability; @mccandlish2014modeling].
 This defines a concrete forecasting task: given a current sequence, assign probabilities to its possible next substitutions.
 The challenge is to infer context-dependent fitness effects and translate them into next substitution probabilities.
 
@@ -52,7 +55,8 @@ Language models also absorb the mutation process itself, conflating mutation acc
 Connecting these scores to evolutionary forecasts requires separating selection from mutation, a population genetic interpretation of the selective effects and evaluation against substitutions that actually occur.
 
 Extending DASM [@matsen2026separating], a neural mutation–selection model of antibody evolution trained on reconstructed phylogenies, we develop a framework grounded in population genetics for next-substitution prediction, by analogy with the next-token prediction used to train language models.
-We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood, normalized over the possible substitutions of a parent sequence as in antiGen [@specht2026forecasting] and the whichmut objective of the netam software [@matsen2025netam].
+We connect context-dependent protein-model scores to scaled selective effects and combine these effects with mutation rates and fixation probabilities to define a next-substitution likelihood.
+This is normalized over the possible mutations of a parent sequence as in antiGen [@specht2026forecasting], the whichmut objective of the netam software [@matsen2025netam] and Haddox et al [@haddox2026using].
 This likelihood provides both a forecasting criterion and a training objective, without requiring experimental fitness labels.
 Because masked language modeling estimates the same scaled selective effects when sequences are sampled at stationarity [@halpern1998evolutionary; @sella2005application], the two objectives share one fitness scale and can be co-trained.
 
@@ -64,7 +68,7 @@ Applications to ribosomal protein S9 and Rubisco demonstrate improved prediction
 # Model
 
 Our overall goal is to predict substitutions along evolutionary trajectories.
-We evaluate models by predicting the next substitution from a parent coding sequence $x$, encoding a protein $a$ of $n$ amino acids, where a model places a probability distribution $P(m)$ over the candidate substitutions $m$, the single-nucleotide neighbors of the parent sequence ([@fig:next_substitution_task]).
+We evaluate models by predicting the next substitution from a parent coding sequence $x$, encoding a protein $a$ of $n$ amino acids, where a model places a probability distribution $P(m)$ over the candidate mutations $m$, the single-nucleotide neighbors of the parent sequence ([@fig:next_substitution_task]).
 We score the substitution that actually occurred, $m^*$, using information gain and top-10% recall.
 Information gain above uniform baseline is defined as $\log P(m^* \mid x) - \log(1/C)$ in nats for the observed substitution $m^*$ against a uniform null over all $C = 9n$ possible DNA mutation candidates.
 A gain of $g$ nats means the model placed $e^g$ times more probability on the realized substitution than a uniform guess, so that 0 nats is no better than uniform chance and 2.3 nats is a 10-fold concentration of probability.
@@ -119,11 +123,11 @@ Performance scales with the log of the size of the substitutions corpus ([@fig:s
 We next apply Pinion to empirical protein evolution by adapting the ESMC 600M protein language base model [@candido2026language].
 We first examine ribosomal protein S9, which is a 130–170 amino acid protein of the small ribosomal subunit.
 We reconstruct large phylogenies from 5 bacterial phyla, comprising 53,594 taxa and 159,620 training substitutions (see [Methods](#ribosomal-protein-s9-phylogenies)).
-We first co-train on a broad ESMC rehearsal corpus, where an MLM-only objective ($\lambda = 0$) stays matched to ESMC base, while adding S9 substitutions improves nonsynonymous information gain on held-out clades ([@fig:s9-sweep]A).
+We first co-train on a broad ESMC rehearsal corpus, where an MLM-only objective with $\lambda = 0$ stays matched to ESMC base, while adding S9 substitutions improves nonsynonymous information gain on held-out clades ([@fig:s9-sweep]A).
 We then switch to a narrow MLM corpus of just S9 sequences, where co-training with $\lambda = 0.5$ outperforms either pure-MLM or pure-substitution objectives ([@fig:s9-sweep]B).
 Nonsynonymous information gain peaks for held-out clades at 1 epoch of training (dashed line at 10k steps), after which time memorization of the training data degrades generalization.
 Comparing co-training with $\lambda =0.5$ between corpus types, we observe improved performance on the narrow S9-specific corpus ([@fig:s9-sweep]C).
-We treat this $\lambda = 0.5$, one epoch, narrow corpus model as our primary model in subsequent analyses and highlight it in [@fig:s9-sweep] with a blue dot. 
+We treat this $\lambda = 0.5$, one epoch, narrow corpus model as our primary model in subsequent analyses. 
 
 :::figure{#fig:s9-sweep component=card-curve dataset=s9-sweep metrics="train_nonsyn_ig,test_nonsyn_ig"}
 **S9 recipe sweep over co-train weight and MLM rehearsal corpus.**
@@ -139,7 +143,7 @@ We observe mean information gain for nonsynonymous substitutions of 1.53 nats ([
 We estimate that random mutations are highly deleterious showing a median scaled selective coefficient $\gamma$ of −7.96, but with a tail of nearly neutral mutations available ([@fig:s9-fitness-effects]C).
 It's primarily these nearly neutral mutations that fix as substitutions, with a median $\gamma$ of −0.07.
 This fits our understanding of S9 as a conserved protein under strong purifying selection, where evolution occurs along a high fitness ridge and there is no systematic increase or decline of fitness over the phylogeny.
-The ratio of fixed substitutions to available mutations closely follows the Kimura expectation $\phi$, with an exponential decay in fixation probability of deleterious mutations and a linear increase for advantageous mutations ([D]).
+The ratio of fixed substitutions to available mutations closely follows the Kimura expectation $\phi$, with an exponential decay in fixation probability of deleterious mutations and a linear increase for advantageous mutations ([@fig:s9-fitness-effects]D).
 
 :::figure{#fig:s9-fitness-effects component=fitness-effects dataset=s9}
 **Ribosomal protein S9 substitution forecast and fitness effects.**
@@ -147,16 +151,17 @@ The ratio of fixed substitutions to available mutations closely follows the Kimu
 (B) Fraction of realized substitutions recovered against the fraction of candidates nominated, versus the random diagonal; the dashed line marks the model's top 10% of candidates.
 (C) Distribution of fitness effects measured as scaled selective coefficient $\gamma$ for available mutations (filled) versus realized substitutions (blue).
 Vertical dotted lines indicate nearly neutral threshold.
-(D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$; dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
+(D) Fixation propensity (fixed substitutions / available mutations) versus the Kimura fixation expectation $\phi(\gamma)$.
+Dotted lines indicate the drift barrier $|\gamma|=1$ of near neutrality.
 :::
 
 We use this learned model to interrogate molecular evolution of S9 ([@fig:s9-hillside]).
-S9 evolution in Actinomycetota follows a nearly neutral walk along a consistent fitness contour that lies 25 $\gamma$ below its fitness peak ([@fig:s9-hillside]A).
+S9 evolution in Actinomycetota follows a nearly neutral walk along a consistent fitness contour that lies 25 $\gamma$ below its peak ([@fig:s9-hillside]A).
 This 25 $\gamma$ reduction in fitness is expected from the interplay of selection pulling towards the single optimal genotype and drift spreading across the far more numerous less fit genotypes [@sella2005application].
 The median tip has 115 amino acid sites at peak and 13 off peak, with these off-peak sites on average 1.86 $\gamma$ below optimum ([@fig:s9-hillside]B, C).
 Evolution proceeds by flipping one of the 115 peak sites off or one of the 13 off-peak sites back on at roughly equal rates, so that fixed substitutions are as often beneficial as deleterious ([@fig:s9-fitness-effects]C).
-At any given moment roughly 50 mutations are allowed, where allowed mutations are those with $\gamma > -1$.
-Each fixation opens an average of 0.95 allowed mutations at other sites, but closes 0.92 allowed mutations to keep a dynamic equilibrium.
+At any given moment roughly 50 amino acid changes are allowed, about half of them reachable by a single nucleotide change, where allowed changes are those with $\gamma > -1$.
+Each fixation opens an average of 0.95 allowed changes at other sites, but closes 0.92 allowed changes to keep a dynamic equilibrium.
 These fixation-driven openings and closings are geometrically distributed ([@fig:s9-hillside]D).
 These epistatic shifts tend to be close in 3D distance ([@fig:s9-hillside]E), and 20 of the 25 strongest epistatic couplings are structural contacts, compared to 2.8% of site pairs overall ([@fig:s9-hillside]F).
 
@@ -166,10 +171,10 @@ These epistatic shifts tend to be close in 3D distance ([@fig:s9-hillside]E), an
 (B) Share of tips off peak at each site, with residues numbered as in *Mycobacterium smegmatis*, shaded by the mean gap when off.
 (C) Total fitness gap from peak split into the number of sites off peak and their mean gap, for all tips (gray density) and GTDB families with at least 30 tips (blue, sized by tips).
 Dashed curves mark equal altitude, the ring the median tip and the cross the drift–selection expectation.
-(D) Share of 3129 single-substitution fixations that close (mauve) or open (teal) a given number of allowed mutations at other sites, where allowed mutations are those with $\gamma > -1$.
+(D) Share of 3129 single-substitution fixations that close (mauve) or open (teal) a given number of allowed changes at other sites, where allowed changes are those with $\gamma > -1$.
 This is compared to a geometric distribution (dashed gray).
-(E) Mutations closed (mauve) and opened (teal) per unchanged site and fixation by 3D distance from the fixed site in 8FR8, against sites placed by a random other site (gray).
-(F) Coupling between sites estimated from fixations (upper triangle) against 8FR8 contacts within 5 Å (lower), numbered as in B.
+(E) Allowed changes closed (mauve) and opened (teal) per unchanged site and fixation by 3D distance from the fixed site in `8FR8`, against sites placed by a random other site (gray).
+(F) Coupling between sites estimated from fixations (upper triangle) against `8FR8` contacts within 5 Å (lower), numbered as in B.
 Circles mark the 25 strongest couplings at least six residues apart, black when the pair is in contact.
 :::
 
@@ -179,12 +184,12 @@ We repeat the primary Pinion analysis on the Rubisco large subunit rbcL, co-trai
 Tested against held-out clades across the Rubisco phylogeny, the co-trained model recovers 2.40 nats of nonsynonymous information gain, assigning realized substitutions about 11 times the probability they would have under a uniform baseline ([@fig:rubisco-fitness-effects]A).
 Pinion nominates the realized substitution within its top 10% of candidates for 83% of nonsynonymous substitutions ([@fig:rubisco-fitness-effects]B).
 Most available mutations are deleterious with a median $\gamma$ of −5.43 ([@fig:rubisco-fitness-effects]C).
-However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma > 10$.
+However, we observe abundant adaptive evolution with fixed substitutions showing median $\gamma$ of 4.55 and 34% of substitutions with $\gamma >$ 10.
 
 Because synonymous mutations are defined to not change fitness and thus have $\gamma(m) = 0$ and $\phi(0) = 1$, Pinion predicts that a nonsynonymous mutation with scaled selective coefficient $\gamma$ substitutes at $\phi(\gamma)$ times the rate of a synonymous mutation.
 Thus, for mutations at a given $\gamma$, the model predicts a dN/dS ratio of $\phi(\gamma)$ [@kryazhimskiy2008population].
 We test this by binning nonsynonymous candidates based on $\gamma$ and compare the substitutions observed in each bin to the number expected based on mutation rates and neutrality ([@fig:rubisco-fitness-effects]D).
-We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, from 0.003 at $\gamma \approx -9$ to 1.19 at $0 \le \gamma < 1$ to 34 at $\gamma > 25$.
+We find that dN/dS follows $\phi(\gamma)$ without rescaling, from 0.003 at $-10 \le \gamma < -9$, to 0.90 at $-1 \le \gamma < 1$, to 34 at $\gamma \ge 25$.
 
 :::figure{#fig:rubisco-fitness-effects component=fitness-effects dataset=rubisco panels=metrics+dfe letters=true xmin=-10 xmax=20}
 **Rubisco large subunit rbcL substitution forecast and fitness effects.**
@@ -194,7 +199,7 @@ We find that the dN/dS of each bin follows $\phi(\gamma)$ without rescaling, fro
 (D) dN/dS of nonsynonymous substitutions per unit-$\gamma$ class.
 Blue points are all branches, with 95% family-bootstrap CIs; yellow rings are held-out branches.
 The dashed curve is the Kimura fixation probability $\phi(\gamma)$, unscaled.
-The dotted line at 1 is the synonymous rate: classes with $\gamma > 0$ substitute faster than synonymous changes, and classes with $\gamma < 0$ more slowly.
+The dotted line at 1 is the synonymous rate.
 A _Model_ toggle switches all four panels between the context-dependent full model (default) and the context-free additive baseline (see Methods), which keeps the mutation supply and Kimura fixation law but gives each site one fixed fitness profile.
 :::
 
@@ -214,9 +219,10 @@ Pooled within major clades, empirical dN/dS is 0.050 in chlorophytes (model 0.06
 :::figure{#fig:rubisco-dnds component=fitness-effects dataset=rubisco panels=dnds letters=true xmin=-10 xmax=20}
 **Rubisco dN/dS across the tree.**
 (A) The empirical dN/dS of 886 disjoint tree tiles against the model's expectation from their nodes' fitness-effect distributions.
-Each tile closes at 200 or more synonymous changes; dot area is proportional to its synonymous changes, dots are colored by major clade as in (B), and the dashed line is 1:1.
-(B) Distribution of scaled selective coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade (the substitutions of [@fig:rubisco-fitness-effects]C, smoothed with a Gaussian kernel of bandwidth 0.75), with the median marked (black tick).
-Right: each clade's empirical dN/dS and median $\gamma$.
+Each tile closes at 200 or more synonymous changes and dot area is proportional to its synonymous changes.
+Dots are colored by major clade as in (B), and the dashed line is 1:1.
+(B) Distribution of scaled selective coefficient $\gamma$ for realized nonsynonymous substitutions within each major clade with black ticks marking medians.
+Alongside are each clade's empirical dN/dS and median $\gamma$.
 A _Model_ toggle switches both panels between the context-dependent full model (default) and the context-free additive baseline (see Methods).
 :::
 
@@ -224,7 +230,6 @@ Adaptive substitution also varies across the tree ([@fig:rubisco-dnds]B).
 Algal clades show less adaptive evolution, with median $\gamma$ of −1.94 and 22% of substitutions adaptive ($\gamma > 1$) in chlorophytes and −0.34 and 43% in streptophyte algae.
 Every land-plant clade has a positive median $\gamma$ (1.95 to 5.60) and a majority of adaptive substitutions (54% to 71%), while dN/dS remains well below 1 throughout (0.067 to 0.201).
 Angiosperms show the largest degree of positive selection with median $\gamma$ of 5.60 and 71% of substitutions adaptive.
-Within each land-plant clade, the number of realized substitutions in $\gamma > 1$ classes is close to the model's expectation (observed/expected 0.81 to 1.08), but it is lower in chlorophytes (0.56) and streptophyte algae (0.60).
 This adaptive signal depends on genetic background.
 If we compare to a context-free model, median $\gamma$ falls to between −2.64 and 0.23 and the adaptive share to between 18% and 38%.
 
@@ -236,39 +241,39 @@ Much of this comes from immediate sequence neighbors, but non-local structural c
 
 :::figure{#fig:rubisco-context-proximity component=context-dependence dataset=rubisco panels=shift letters=true}
 **Single substitutions reshape fitness effects at structurally nearby sites.**
-(A) An example single substitution, A228S: the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in 8RUC as in (B).
-Outlined cells are reachable by a single nucleotide change; small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
+(A) In an example single substitution, A228S, the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ at its 12 most-reshaped unchanged sites, ordered by their distance to the substitution in `8RUC`.
+Outlined cells are reachable by a single nucleotide change.
+Small black dots mark the reference residue, filled dots later occurrences in the subtree and hollow dots occurrences in the sister lineage.
 A selector steps through six prespecified cases.
-(B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB 8RUC), in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
+(B) Mean shift at unchanged sites (RMS $\Delta\gamma$) against the minimum heavy-atom distance to the substitution in spinach Rubisco (PDB `8RUC`).
+Shown in 2 Å bins over 13,269 confident single-substitution branches, against a permuted-substitution null.
 :::
 
-Over many substitutions these local shifts accumulate, so the fitness landscape itself changes along each lineage.
-To view this across the whole tree, we represent each node's landscape by the fitness effect of every amino acid at each of 475 sites.
-Projecting these profiles onto their first two principal components places nodes with similar landscapes close together ([@fig:rubisco-context-pca]A).
-We find that fitness landscapes shift over the course of green plant evolution, with major clades occupying distinct regions of landscape space.
+Over many substitutions these shifts accumulate, so the terrain around a lineage changes as it moves.
+To view this across the whole tree, we represent each node's terrain by its fitness profile, the fitness effect of every amino acid at each of 475 sites.
+Projecting these profiles onto their first two principal components places nodes with similar terrain close together ([@fig:rubisco-context-pca]A).
+We find that the terrain shifts over the course of green plant evolution, with major clades occupying distinct regions of the landscape.
 The first two principal components capture 39% of the variance in fitness effects across phylogeny nodes and clade membership accounts for 75% of the variation along these two components.
 
 :::figure{#fig:rubisco-context-pca component=context-dependence dataset=rubisco panels=embedding letters=true}
-**Shifts in the Rubisco fitness landscape across the tree and at C3→C4 transitions.**
-(A) Fitness landscapes across the tree embedded by PCA.
-Each node's within-site-centered selective-effect profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_{i}})$ over 475 confident sites $\times$ 20 amino acids, is projected onto its first two principal components, for a clade- and pathway-balanced sample of nodes colored by clade.
-The plane of the two components is rotated 135° so the tree fits the panel, which leaves distances unchanged. 
-Both axes share one scale, and the compass shows the PC1 and PC2 directions with the variance each captures.
-Branches embed phylogenetic relationships within the plot.
-(B) Fitness landscapes for angiosperms alone.
-The PCA plot shows the same rotated plane colored by photosynthetic pathway, so C3→C4 transitions show as changes in branch color.
+**Shifts in fitness profiles across the Rubisco tree and at C3→C4 transitions.**
+(A) Fitness profiles across the tree embedded by PCA.
+Each node's fitness profile over 475 confident sites $\times$ 20 amino acids is projected onto the first two principal components, for a clade- and pathway-balanced sample of nodes colored by clade (see Methods).
+The plane is rotated 135° so the tree fits the panel, with both axes on one scale, and the compass shows the PC1 and PC2 directions with the variance each captures.
+Lines join each node to its nearest sampled ancestor.
+(B) Fitness profiles for angiosperms alone.
+The same plane is colored by photosynthetic pathway, so C3→C4 transitions show as changes in branch color.
 A toggle draws each of the 36 C3→C4 origins as an arrow from its last non-C4 ancestor to the mean of its internal C4 descendants.
-(C) Convergence of C3→C4 landscapes.
-Points represent 36 independent origins in 10 families, and mark the cosine between each origin's landscape shift (from the last non-C4 ancestor to its internal C4 nodes, over all sites) and the mean shift of origins in other families.
-Light blue bands show matched pure-C3 placebo branches (light, 5–95%; dark, 25–75%).
-The top row gives the mean over origins against the placebo sets.
-(D) Sites with the largest mean landscape shift across C4 origins.
-Points show the RMS over amino acids of $\Delta\tilde\gamma$ averaged across origins, weighting each family equally.
-Light blue bands run from 0 to the 95th percentile of the same statistic for matched placebo branches.
+(C) Convergence of C3→C4 shifts.
+Each point is one of 36 independent origins in 10 families, placed at the cosine between its shift in fitness profile (from the last non-C4 ancestor to its internal C4 nodes) and the mean shift of origins in other families.
+Blue bands show matched C3 placebo branches (light, 5–95%; dark, 25–75%), and the top row gives the mean over origins against the placebo sets.
+(D) Sites with the largest mean shift across C4 origins.
+Points show the RMS shift over amino acids at each site, averaged across origins with each family weighted equally.
+Bars run to the 95th percentile of the same statistic for matched placebo branches.
 :::
 
 A clear pattern in these shifts is convergence after transitions from C3 to C4 photosynthesis ([@fig:rubisco-context-pca]B).
-Across 36 independent C4 origins in 10 families, the landscape shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI 0.35–0.70) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-pca]C).
+Across 36 independent C4 origins in 10 families, the profile shift at each origin points in the same direction as the mean shift across families with mean cosine similarity of 0.57 (95% CI 0.35–0.70) compared with 0.09 for matched C3 placebo branches ([@fig:rubisco-context-pca]C).
 We observe positive cosine alignment for 34 of 36 origins.
 Convergence holds at sites that kept their ancestral residue (mean cosine similarity 0.54), so it does not simply reflect shared substitutions.
 The mean shift across C4 origins is largest at the known C4 substitutions A281S and A328S [@studer2014stability; @parto2018molecular], which arose in 29 and 21 of the 36 origins respectively ([@fig:rubisco-context-pca]D).
@@ -311,8 +316,8 @@ Parentheses give 95% confidence intervals.
 |          | antiGen at 64 epochs            | 2.82 (2.61–3.02) | 93% (92%–95%) |
 :::
 
-The context-free model of per-site preferences from section [3.3](/#context-dependent-adaptive-evolution-in-rubisco) comes close to Pinion and matches or exceeds antiGen on top 10% recall, but trails both on information gain.
-It is a site-wise mutation–selection model in the classical form [@halpern1998evolutionary; @tamuri2012estimating], with one amino acid fitness profile per site shared across the tree (see Methods).
+The context-free model of per-site preferences (see [Methods](#context-free-baseline)) comes close to Pinion and matches or exceeds antiGen on top 10% recall, but trails both on information gain.
+It is a site-wise mutation–selection model in the classical form [@halpern1998evolutionary; @tamuri2012estimating], with one amino acid fitness profile per site shared across the tree.
 Across models, recall varies much less than information gain, where for Rubisco, every model ranks 91–92% of realized substitutions in its top 10%, while information gain ranges from 2.91 to 3.59 nats.
 The 0.68-nat gap between the context-free model and Pinion means Pinion assigns the realized substitution about twice the probability.
 Per-site preferences are thus enough to place most realized substitutions among a site's tolerated changes, and what separates the models is how much probability they concentrate on the substitution that actually occurs.
@@ -320,9 +325,9 @@ Per-site preferences are thus enough to place most realized substitutions among 
 Beyond model size and pretraining, Pinion differs from antiGen in three ways.
 First, it co-trains with the $L_\mathrm{MLM}$ objective rather than solely training under a substitution-based objective.
 Moving the primary Pinion model to a pure substitution objective changes AA-space information gain by −0.15 nats for S9, −0.07 nats for Rubisco and −0.03 nats for SARS-CoV-2 spike.
-This suggests a spectrum in degree of adaptation and non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
+This suggests an effect from the degree of adaptation and non-equilibrium dynamics where including MLM signal is more beneficial for proteins under more purifying selection.
 Second, Pinion is formulated in DNA-space, which constrains single-step mutations by the genetic code and allows estimation of nucleotide mutation rate differences. 
-We find that an ablated model trained in amino acid space degrades performance with changes in AA-space information gain of −0.21 nats for S9 and −0.07 nats for Rubisco, but improves performance with +0.08 nats for SARS-CoV-2 spike.
+We find that an ablated model trained in amino acid space has lower AA-space information gain for S9 (−0.21 nats) and Rubisco (−0.07 nats), but higher information gain for SARS-CoV-2 spike (+0.08 nats).
 
 Third, Pinion weights each mutation by its Kimura fixation probability, which suits long timescales, where a substitution on a reconstructed phylogeny must both arise and fix.
 antiGen omits a fixation law, a reasonable choice for densely sampled viral phylogenies in which many branches carry mutations that have not yet fixed, and DASM likewise uses a non-Kimura selection factor ([@tbl:model-approaches]).
@@ -334,14 +339,14 @@ Beyond performance comparisons, our direct representation of fitness allows for 
 # Discussion
 
 Here, we present an approach to training protein language models on substitutions occurring over evolutionary time.
-Like DASM [@matsen2026separating], Pinion is a mutation–selection model of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating] in which a neural network supplies the selective effects.
+Like DASM [@matsen2026separating; @haddox2026using], Pinion is a mutation–selection model of codon substitution [@halpern1998evolutionary; @yang2008mutation; @rodrigue2010mutation; @tamuri2012estimating] in which a neural network supplies the selective effects.
 In Pinion, the selective effects are the scaled log-odds of a co-trained protein language model.
 Like the classical models, it weights each mutation by its rate and its Kimura fixation probability, and so assumes weak mutation, in which each substitution fixes before the next arises [@mccandlish2014modeling].
 This assumption may fail in large, rapidly adapting populations where beneficial mutations compete [@desai2007beneficial].
 Classical mutation–selection models give each site a fixed amino acid fitness profile that is shared across the whole tree, and their extensions couple sites only through protein structure or pairwise potentials [@robinson2003protein; @kleinman2010statistical].
 Neural mutation–selection models such as DASM and Pinion instead learn a function that maps sequence to landscape, so a single network scores every possible mutation in any genetic background, including backgrounds never seen in training, such as held-out clades.
 
-DASM [@matsen2026separating] and antiGen [@specht2026forecasting] also learn from reconstructed evolutionary histories, of antibodies and viruses respectively, but Pinion differs in expressing selection in population genetic units through the fixation probability and in co-training with masked language modeling.
+DASM [@matsen2026separating; @haddox2026using] and antiGen [@specht2026forecasting] also learn from reconstructed evolutionary histories of antibodies and viruses, but Pinion differs in expressing selection in population genetic units through the fixation probability and in co-training with masked language modeling.
 As such models multiply, we recommend comparing them by information gain on held-out substitutions.
 Information gain is the log probability of the realized substitution relative to a uniform null, or $\log P(m^* \mid x) - \log(1/C)$.
 This is a strictly proper scoring rule whose expected value is highest only when predicted probabilities match the true distribution [@gneiting2007strictly].
@@ -353,7 +358,7 @@ Looking forwards, a shared set of held-out substitutions could serve evolutionar
 Next-substitution prediction gives protein language models a training signal that complements masked language modeling, and co-training outperformed either objective alone in both lattice proteins and S9 ([@fig:lambda; @fig:s9-sweep]).
 Interpreting masked language model scores as fitness assumes that sequences are sampled from the stationary distribution on a fixed fitness landscape (see [Supporting Results](supplement/#sequence-frequencies-at-equilibrium) and [@weinstein2022nonidentifiability]).
 By conditioning on each parent sequence, the substitution objective doesn't require stationarity and permits training on sequences actively climbing in fitness ([@fig:climb]).
-Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:thinning; @fig:interaction]).
+Unlike masked language modeling, substitution training also does not require thinning, as closely related sequences add short, well-resolved branches rather than redundant samples ([@fig:interaction]).
 However, substitution training depends on accurate phylogenetic reconstruction, and long branches with multiple hits will necessarily be an imperfect proxy.
 Phylogenies can be built from existing collections of coding sequences, so substitution training draws additional signal from data already in hand.
 We expect that protein and genome foundation models could benefit from adding it alongside their standard language modeling objectives.
@@ -370,7 +375,7 @@ We demonstrate that estimating fitness landscapes allows next-substitution predi
 Because our trees are sampled at a single time point, substitutions occurring repeatedly between training and held-out test clades can inform predictions across the split, so this evaluation tests generalization across contemporaneous lineages rather than forecasting forward in time.
 Future work should test forward-in-time-prediction in application areas including pathogen surveillance of viruses like seasonal influenza and SARS-CoV-2, antibiotic resistance evolution and antibody affinity maturation.
 
-Pinion also serves as an evolutionary microscope, showing how fitness landscapes change across a phylogeny.
+Pinion also serves as an evolutionary microscope, showing how fitness effects change across a phylogeny.
 On a fixed landscape at equilibrium, uphill and downhill substitutions balance [@mustonen2010fitness], and a context-free model with one fitness profile per site finds little adaptive evolution in Rubisco.
 With genetic background included, most fixed substitutions in land plants are adaptive, consistent with lineages tracking a landscape that shifts beneath them.
 These shifts bear on the question of predictability and contingency raised at the outset [@gould1989wonderful].
@@ -389,10 +394,10 @@ Models trained on this record at scale and conditioned on environment could char
 We downloaded all NCBI RefSeq [@oleary2015refseq] genome assemblies from five bacterial phyla (Actinomycetota, Bacillota, Bacteroidota, Cyanobacteriota and Pseudomonadota) using the NCBI Datasets command-line tool [@oleary2024datasets].
 The 120 bacterial marker genes of GTDB (bac120) were identified using GTDB-Tk [@chaumeil2022gtdbtk] version 2.6.1, subcommand `identify`, reference data r226 [@parks2025gtdb], which runs Prodigal version 2.6.3 [@hyatt2010prodigal] internally.
 In total 450,770 assemblies had at least one bac120 marker.
-We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam PF00380.20 [@mistry2021pfam]), keeping one copy per genome.
+We retained the nucleotide coding sequences of ribosomal protein S9 (Pfam `PF00380.20` [@mistry2021pfam]), keeping one copy per genome.
 When several copies were found, the one closest in length to the median single-copy length was kept.
-This yielded 2475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota, and 248,781 for Pseudomonadota.
-Sequences were translated and aligned to the PF00380.20 profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
+This yielded 2475 sequences for Cyanobacteriota, 22,574 for Bacteroidota, 53,232 for Actinomycetota, 122,009 for Bacillota and 248,781 for Pseudomonadota.
+Sequences were translated and aligned to the `PF00380.20` profile HMM using hmmalign from HMMER version 3.4 [@eddy2011hmmer]. 
 
 A tree was then inferred using VeryFastTree version 4.0.5 [@pineiro2024veryfasttree] with parameter `-lg`.
 Full-length proteins were aligned using FAMSA version 2.4.1 [@deorowicz2016famsa] and back-translated into a codon alignment.
@@ -406,9 +411,9 @@ The final S9 trees contain 53,594 tips (1112 to 21,818 per phylum).
 
 ## Rubisco large subunit phylogeny
 
-The rbcL dataset follows the S9 procedure above, with the following differences. 
+The Rubisco rbcL dataset follows the S9 procedure above, with the following differences. 
 Sequences were retrieved from NCBI Nucleotide [@sayers2025genbank] (query `rbcL[Gene Name] AND txid33090[Organism:exp]`, 2026-10-09, 332,600 records) and the annotated rbcL CDS was extracted from each record (326,483 candidates).
-We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL, NP_054944.1), masked 1902 codons with reviewed frame-shifting read errors, collapsed identical sequences within a species, and manually excluded 222 misplaced, chimeric, misidentified or contaminated sequences, which yielded 61,193 sequences. 
+We kept complete and near-complete sequences (≥ 90% coverage of spinach rbcL `NP_054944.1`), masked 1902 codons with reviewed frame-shifting read errors, collapsed identical sequences within a species and manually excluded 222 misplaced, chimeric, misidentified or contaminated sequences, which yielded 61,193 sequences. 
 
 Codon alignment (FAMSA version 2.4.1) was performed as for S9, but with a 0.1% occupancy floor instead of 2%, to retain more insertions. 
 The tree was inferred from the 492-codon alignment rather than from proteins, as rbcL is much less divergent than S9.
@@ -443,21 +448,21 @@ We evaluated models on held-out clades, whole subtrees whose branches and sequen
 To demarcate each clade, we walked from a randomly chosen tip back toward the root until the branches traversed at least five nucleotide substitutions, and held out the node reached together with all of its descendants.
 Clades containing more than 1% of a tree's tips were skipped, and seed tips were drawn until 10% of tips were held out.
 Each branch takes the label of its child, so the stem branch leading into a held-out clade is held out with it.
-We split each of the five S9 trees and the rbcL tree separately, which gave 778 held-out S9 clades and 273 rbcL clades.
-After applying the long branch threshold described above, these clades hold 13,975 S9 substitutions and 10,833 rbcL substitutions.
+We split each of the five S9 trees, the rbcL tree and the spike tree separately, which gave 778 held-out S9 clades, 273 rbcL clades and 81 spike clades.
+After applying the long branch threshold described above, these clades hold 13,975 S9 substitutions, 10,833 rbcL substitutions and 34,710 spike substitutions.
 
 Held-out nodes, both tips and reconstructed ancestors, were excluded from the masked language modeling corpus as well as from the training substitutions.
 The trees and ancestral sequences themselves were inferred once from all sequences, before the split.
 We did not set aside a separate validation set.
 In the S9 training sweep, held-out clades were used to choose $\lambda$, the masked language modeling corpus and the training length.
-The rbcL model used the S9 recipe unchanged, so its held-out clades were not used to choose any setting.
+The rbcL and spike models used the S9 recipe unchanged, so their held-out clades were not used to choose any setting.
 
 ## Model architecture
 
 Pinion's protein language model is fine-tuned from ESMC 600M [@candido2026language], a 36-layer transformer of width 1152.
 Both objectives read ESMC's own output head: masked language modeling at masked positions, and the log-odds $\ell$ at every position of the unmasked parent, so the two objectives share every parameter of the language model.
 The model receives only the parent sequence, with no label for phylum, clade or position in the tree.
-The scale parameter $\kappa$ is a single positive scalar per protein with learned $\kappa = 0.83$ for S9 and $\kappa = 0.89$ for rbcL.
+The scale parameter $\kappa$ is a single positive scalar per protein with learned $\kappa = 0.83$ for S9, $\kappa = 0.89$ for rbcL and $\kappa = 0.92$ for spike.
 
 The mutation spectrum comes from a separate mutation head that reads the parent's nucleotide coding sequence, since the language model sees only amino acids and cannot distinguish synonymous codons.
 The head is a two-layer transformer (width 128, four attention heads, learned positional embeddings) whose output is averaged over positions and projected to 12 logits, one for each type of nucleotide change.
@@ -472,29 +477,29 @@ Each step drew a batch of 16 substitution records and a separate batch of 16 seq
 The masked language modeling corpus contains the amino-acid sequences of all training nodes, tips and reconstructed ancestors, with duplicates removed.
 In each sequence we masked 15% of residues, chosen independently, and replaced every masked residue with the mask token.
 
-We used AdamW with a learning rate of $10^{-4}$ for the ESMC parameters and $2 \times 10^{-3}$ for $\kappa$ and the mutation head, weight decay of 0.05 on all parameters, 100 warmup steps followed by cosine decay to zero, and gradients clipped at norm 1.
+We used AdamW with a learning rate of $10^{-4}$ for the ESMC parameters and $2 \times 10^{-3}$ for $\kappa$ and the mutation head, weight decay of 0.05 on all parameters, 100 warmup steps followed by cosine decay to zero and gradients clipped at norm 1.
 Training used bf16 mixed precision and no dropout.
-Each model trained for 10,000 steps, which is 1.0 epoch of the S9 substitution records and 1.03 epochs of the rbcL records, and we used the final checkpoint of a single run.
+Each model trained for 10,000 steps, which is 1.0 epoch of the S9 substitution records, 1.03 epochs of the rbcL records and 1.04 epochs of the spike records, and we used the final checkpoint of a single run.
 A run took about 1 hr for S9 and 2 hr for rbcL on one H100 80 GB GPU.
 
 ## Context-free baseline
 
-As a baseline without epistasis, we fit a classical site-wise mutation–selection model [@halpern1998evolutionary; @tamuri2012estimating].
+As a baseline without epistasis, we fit a classical site-wise mutation–selection model [@halpern1998evolutionary; @yang2008mutation; @tamuri2012estimating].
 Each alignment column $i$ has one amino-acid fitness profile $\beta_i(v)$, shared across the whole tree, so a mutation $m$ from $r$ to $v$ at column $i$ has $\gamma(m) = \beta_i(v) - \beta_i(r)$ in any genetic background.
 Because $\beta$ is fit directly in units of $\gamma$, the baseline needs no $\kappa$.
 Candidates are weighted by $\mu(m)\,\phi(\gamma(m))$ and normalized as in Pinion, with $\mu$ taken from Pinion's trained mutation head and held fixed.
 The two models therefore share the mutation spectrum and the fixation law, and differ only in whether selection depends on the sequence background.
 The profiles, centered within each column, minimize $L_\mathrm{subst}$ on the training substitutions plus an L2 penalty, and were fit by L-BFGS.
 We chose the L2 penalty of 0.01 based on the likelihood of about 15% of training substitutions held out by taxonomic group, and then refit on all training substitutions.
-rbcL has one set of profiles and S9 has one per phylum, since each S9 phylum has its own alignment.
-It supplies the context-free row of [@tbl:model-comparison] and the context-free views of [@fig:rubisco-fitness-effects] and [@fig:rubisco-dnds].
+rbcL and spike each have one set of profiles and S9 has one per phylum, since each S9 phylum has its own alignment.
+This baseline supplies the context-free row of [@tbl:model-comparison] and the context-free views of [@fig:rubisco-fitness-effects] and [@fig:rubisco-dnds].
 
 ## Related modeling approaches
 
 Pinion builds on recent models that learn protein evolution from phylogenetic data ([@tbl:model-approaches]).
 DASM [@matsen2026separating] combines a neutral nucleotide mutation model with learned amino-acid selection factors to predict a child antibody sequence, given its parent and a fitted branch length.
-A DASM-style model trained with whichmut objective of the netam implementation of DASM [@matsen2025netam] instead normalizes mutation–selection weights over the parent's single-nucleotide neighbors, as Pinion does.
-Forthcoming work uses this objective to extend DASM to SARS-CoV-2 evolution.
+A DASM-style model trained with the whichmut objective of the netam implementation of DASM [@matsen2025netam] instead normalizes mutation–selection weights over the parent's single-nucleotide neighbors, as Pinion does.
+Haddox et al [@haddox2026using] uses this objective to extend DASM to SARS-CoV-2 evolution.
 antiGen [@specht2026forecasting], trained on viral phylogenies, normalizes scores jointly over positions and amino-acid replacements, without an explicit mutation model.
 PEINT [@koehl2026peint] predicts a related protein sequence conditional on an input sequence and evolutionary distance, using pairs of observed sequences from phylogenetic trees.
 MutaGAN [@berman2023mutagan] likewise generates descendant sequences, using a sequence-to-sequence generative adversarial network trained on parent–child pairs from an influenza hemagglutinin phylogeny.
@@ -532,7 +537,7 @@ Tied candidates, such as a parent's synonymous candidates of one mutation type, 
 Intervals are 95% percentile intervals from 2000 bootstrap draws of held-out clades, where each draw resamples whole clades with replacement and keeps all of their substitutions.
 These intervals reflect which clades were held out, not variation between training runs.
 
-To compare with models that operate on proteins ([@tbl:model-comparison]), we also scored held-out nonsynonymous substitutions over the $19n$ single amino-acid changes of the parent protein, against a uniform null of $1/(19n)$.
+To compare with models that operate only in amino acids ([@tbl:model-comparison]), we also scored held-out nonsynonymous substitutions over the $19n$ single amino-acid changes of the parent protein, against a uniform null of $1/(19n)$.
 For Pinion, its codon-level ablations and the context-free model, the probability of an amino-acid change is the sum of $P$ over the nonsynonymous candidates that produce it, renormalized over the nonsynonymous pool, so a change that no single-nucleotide mutation reaches receives zero probability.
 antiGen and the amino-acid-space ablation of Pinion score the $19n$ changes directly.
 Recall in this space ranks the observed change among all $19n$.
@@ -551,12 +556,13 @@ We restricted the analysis to the 128 alignment columns occupied in at least 99%
 At each site, a node's deficit is the largest $\gamma$ among the 20 amino acids, which is zero when the node already carries the best one, and the site is off peak when its deficit is positive.
 A node's peak is the genotype with the best amino acid at every site, which treats its landscape as additive, and its altitude is the sum of its deficits, in units of $\gamma$ below the peak.
 For the drift–selection expectation [@sella2005application], Kimura fixation probability gives $\phi(\gamma)/\phi(-\gamma) = e^{\gamma}$, so that at stationarity on a fixed landscape each site carries amino acid $v$ with probability proportional to $\pi(v)\,e^{\gamma(v)}$.
-We took $\pi$ as the neutral amino-acid frequencies of a codon model at the GC content of S9 sequences, and summed over sites on each tip's own landscape to give its expected altitude, the variance of that altitude and its expected number of sites off peak.
+We took $\pi$ as the neutral amino-acid frequencies of a codon model at the GC content of S9 sequences, and summed over sites on each tip's own fitness profile to give its expected altitude, the variance of that altitude and its expected number of sites off peak.
 
-A mutation is demarcated as 'allowed' when its $\gamma$ exceeds −1, counting all 19 alternative amino acids at a site whether or not a single nucleotide change reaches them.
+An amino acid change is demarcated as 'allowed' when its $\gamma$ exceeds −1, counting all 19 alternative amino acids at a site whether or not a single nucleotide change reaches them.
+A median of 24 of a tip's 52 allowed changes are one nucleotide change away.
 We took as fixations the 3129 branches between eligible nodes that change exactly one amino acid, with no change in gaps.
-At each site that a fixation leaves unchanged, a mutation closes when it is allowed in the parent but not in the child, and opens in the reverse case, and we compared the numbers closed and opened per fixation with a geometric distribution at their pooled mean.
-For 3D distance we used the minimum heavy-atom distance between residues of S9 in the *M. smegmatis* 70S ribosome structure (PDB 8FR8) [@li2023starvation], mapped onto alignment columns through the strain MC2 155 sequence.
+At each site that a fixation leaves unchanged, a change closes when it is allowed in the parent but not in the child, and opens in the reverse case, and we compared the numbers closed and opened per fixation with a geometric distribution at their pooled mean.
+For 3D distance we used the minimum heavy-atom distance between residues of S9 in the *M. smegmatis* 70S ribosome structure (PDB `8FR8`) [@li2023starvation], mapped onto alignment columns through the strain MC2 155 sequence.
 We compared closings and openings by distance from the fixed site with the same counts by distance from a randomly chosen other site.
 For coupling, a site's shift is the root-mean-square change in $\gamma$ over its 19 alternatives, and we averaged the shift that fixations at site $j$ cause at site $i$, over sites with at least 3 fixations and pairs with at least 3 fixations.
 We symmetrized this matrix and applied the average product correction used in contact prediction [@dunn2008mutual], then measured precision against contacts within 5 Å over pairs at least six residues apart in sequence.
@@ -582,16 +588,18 @@ These analyses use $\gamma$ for every amino acid at each of the 475 alignment co
 For [@fig:rubisco-context-proximity], we measured how a substitution changes fitness effects elsewhere.
 We took branches that change exactly one amino acid and computed the shift $\Delta\gamma = \gamma_\mathrm{child} - \gamma_\mathrm{parent}$ for each alternative amino acid at every site that kept its residue, summarizing each site by the root-mean-square shift over its 19 alternatives.
 Under an additive landscape, every such shift would be zero.
-We kept the 13,666 of 21,110 such branches that are confidently reconstructed, where at least 80% of descendant tips carry the derived residue, at least 80% of sister tips carry the ancestral one, and branch support is at least 0.8.
-Distance is the minimum heavy-atom distance between residues in activated spinach Rubisco (PDB 8RUC) [@andersson1996large], taken over all pairs of large subunits so that contacts across subunit interfaces count.
+We kept the 13,666 of 21,110 such branches that are confidently reconstructed, where at least 80% of descendant tips carry the derived residue, at least 80% of sister tips carry the ancestral one and branch support is at least 0.8.
+Distance is the minimum heavy-atom distance between residues in activated spinach Rubisco (PDB `8RUC`) [@andersson1996large], taken over all pairs of large subunits so that contacts across subunit interfaces count.
 For each branch we computed the share of its total squared shift at sites within 5 Å of the substituted site, and at such contacts more than three positions away in sequence, and compared both with a null that measures each branch's shifts from another branch's substituted site.
 
-To compare landscapes across the tree in [@fig:rubisco-context-pca], we represented each node by its within-site-centered profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_i})$, the effect of each amino acid at site $i$ relative to the site's mean over all 20.
-We fit a principal component analysis, without scaling the features, to up to 400 nodes from each major clade, and projected every node onto it.
+To compare fitness profiles across the tree in [@fig:rubisco-context-pca], we represented each node by its within-site-centered profile $\tilde\gamma_{i,v} = \kappa\,(\ell_{i,v} - \overline{\ell_i})$, the effect of each amino acid at site $i$ relative to the site's mean over all 20.
+We fit a principal component analysis, without scaling the features, to up to 400 nodes from each major clade so that no clade dominates the components, and projected every node onto it.
 The variation explained by clade is the between-clade share of variance in the first two components.
+[@fig:rubisco-context-pca]A shows up to 600 nodes from each combination of major clade and photosynthetic pathway (6411 of 88,332 nodes).
+To draw the tree through them, we added the common ancestors of the sampled nodes and joined each node to its nearest retained ancestor, so branching order is exact and runs of unsampled nodes along a lineage are drawn as one segment.
 
 We identified C3→C4 origins as C4 nodes whose parent is C3 or C3–C4, with pathway confidence of at least 0.9 at both and at least two C4 tips, which gave 36 origins in 10 families, assigning each origin the majority family of its C4 tips.
-An origin's landscape shift is the mean landscape of its internal C4 descendants minus that of its parent.
+An origin's profile shift is the mean profile of its internal C4 descendants minus that of its parent.
 Its convergence is the cosine between this shift and the mean shift of origins in other families, with each family weighted equally, so that history shared within a family cannot count as convergence.
 We repeated this at sites where descendants still carry the ancestral residue.
 Placebos are pure-C3 internal branches matched to each origin by taxonomy, size and depth, and intervals come from a hierarchical bootstrap over families and then origins.
@@ -600,7 +608,7 @@ Placebos are pure-C3 internal branches matched to each origin by taxonomy, size 
 
 ### Data
 
-Code for lattice protein generation is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis).
+Code for lattice protein generation is available in [github.com/holotypebio/trellis](https://github.com/holotypebio/trellis) and synthetic phylogeneis viewable at [nextstrain.org/groups/holotypebio?filter=trellis-v2](https://nextstrain.org/groups/holotypebio?filter=trellis-v2).
 Code for data ingest and phylogenetics of S9 is available at [github.com/holotypebio/s9](https://github.com/holotypebio/s9) and resulting phylogenies viewable at [nextstrain.org/groups/holotypebio?filter=PF00380.20](https://nextstrain.org/groups/holotypebio?filter=PF00380.20).
 Code for data ingest and phylogenetics of Rubisco is available at [github.com/holotypebio/rubisco](https://github.com/holotypebio/rubisco) and the resulting phylogeny viewable at [nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL](https://nextstrain.org/groups/holotypebio/rubisco-nt-full/rbcL).
 
@@ -608,12 +616,12 @@ Code for data ingest and phylogenetics of Rubisco is available at [github.com/ho
 
 All data, analysis workflows and figure generation code are available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).
+Training and evaluation corpora and model checkpoints are available from [s3://holotypebio-pinion](s3://holotypebio-pinion) as detailed in the Pinion repo.
 
 # Acknowledgements
 
 We thank Garyk Brixi, Brian Hie, Erick Matsen and Ivan Specht for feedback on this work.
-This work was supported by Starfish Neuroscience, Triggerfish Inc and Maracot Inc.
-Most writing is human and most code is AI.
+This research was supported by Starfish Neuroscience, Triggerfish Inc and Maracot Inc.
 
 # Author Contributions
 
