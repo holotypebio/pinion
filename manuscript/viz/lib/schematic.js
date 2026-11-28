@@ -7,9 +7,11 @@
 // the PNG `press figures` renders for print and LaTeX. Narrow is 320 units with the stages stacked, used below 600 px
 // of column (phones) and capped at 400 px wide, so its text lands near the desktop size (about 11-13 px).
 //
-// Text is IBM Plex Sans for labels and IBM Plex Mono for residues and nucleotides, from the page: press's holotype
-// theme loads both, and ../lib/fonts.css does for standalone previews. Every coordinate is fixed by the figure, never
-// measured at render time, since `press figures` doesn't wait for fonts; checkFit() catches overflow in preview.
+// Fonts come from the page, never by family: labels inherit the host's figure font (press sets --figure-font on the
+// figure, ../lib/fonts.css does for standalone previews), and residues and nucleotides take var(--mono). The layouts
+// were drawn in IBM Plex Sans and Mono, the holotype theme's. Every coordinate is fixed by the figure, never measured
+// at render time, since `press figures` doesn't wait for fonts; checkFit() catches overflow in preview, the way to
+// check a theme with wider faces.
 //
 // Text takes a small markup: _{sub} ^{sup} *{italic} @{blue} !{red}, nesting freely.
 //
@@ -59,8 +61,9 @@ export const FOC = 2;
 export const REF = RES[FOC];
 export const ALT = "F";
 
-export const SANS = '"IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif';
-export const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+// Residues and nucleotides: the host's mono. A style rather than an attribute, since SVG presentation attributes
+// don't resolve var(). Labels name no font and inherit.
+export const MONO = "var(--mono, ui-monospace, Menlo, Consolas, monospace)";
 
 // ----------------------------------------------------------------- pen ------
 function el(tag, attrs) {
@@ -129,9 +132,10 @@ export function pen(parent) {
         },
         txt(x, y, s, { size = F_BODY, fill = TEXT, anchor = "start", cls = "sans", weight = null } = {}) {
             const t = add("text", {
-                x: r1(x), y: r1(y), "font-family": cls === "mono" ? MONO : SANS, "font-size": size, fill,
+                x: r1(x), y: r1(y), "font-size": size, fill,
                 "text-anchor": anchor === "start" ? null : anchor, "font-weight": weight,
             });
+            if (cls === "mono") t.style.fontFamily = MONO;
             markup(t, s, size);
             return t;
         },
@@ -208,7 +212,7 @@ export function mountSchematic(container, opts, compositions) {
         layout = name;
         const c = compositions[name];
         const svg = el("svg", {
-            viewBox: `0 ${c.y0} ${c.w} ${c.h}`, "font-family": SANS, "aria-hidden": "true",
+            viewBox: `0 ${c.y0} ${c.w} ${c.h}`, "aria-hidden": "true",
         });
         Object.assign(svg.style, {
             display: "block", width: "100%", height: "auto", margin: "0 auto",

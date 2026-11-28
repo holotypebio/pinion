@@ -12,8 +12,8 @@
 //
 // Styled to the palette / "direct perception" visual system (../palette): color
 // belongs to data only (residue class + ligand); all chrome is achromatic ink;
-// IBM Plex Mono for residues and readouts, the host's figure font (else mono)
-// for labels; emphasis via ink contrast, never hue. Pure SVG, no
+// the host's mono (var(--mono)) for residues and readouts, the host's figure
+// font for labels; emphasis via ink contrast, never hue. Pure SVG, no
 // dependencies.
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -27,10 +27,11 @@ const INK_FILL = "var(--ink-fill, #3e4144)";
 const INK_MUTED = "var(--ink-muted, #686b6e)";
 const LINE = "var(--line, #d3d4d6)";
 const WASH = "var(--wash, #eaebec)";
-const MONO = "var(--mono, 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace)";
+const MONO = "var(--mono, ui-monospace, Menlo, Consolas, monospace)";
 // Captions and labels take the host theme's figure font when it sets one,
-// else mono; residue letters and the f readouts stay MONO as data.
-const FIGURE = `var(--figure-font, ${MONO})`;
+// else whatever the host gives the figure; residue letters and the f readouts
+// stay MONO as data. Fonts are never named by family.
+const FIGURE = "var(--figure-font, inherit)";
 
 // Categorical data colors (picked from the palette spectrum).
 const HYDROPHOBIC_COLOR = "#ebbc00";

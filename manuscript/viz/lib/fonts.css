@@ -3,11 +3,13 @@
  *
  * Link this from a component's index.html:
  *     <link rel="stylesheet" href="../lib/fonts.css" />
- * to both load the fonts and set --mono for standalone previews. In the
- * manuscript, press's holotype theme loads IBM Plex Mono and Sans and sets
- * --mono to IBM Plex Mono as well, so components that read var(--mono), and
- * the schematics (../lib/schematic.js), which name both families, look the
- * same there.
+ * to load the fonts and set the font tokens for standalone previews, as a
+ * host page would. Components never name a family: data readouts read
+ * var(--mono), and labels inherit the figure font the host sets (a preview's
+ * own #fig or body rule, from --figure-font). In the manuscript, press's
+ * holotype theme binds the same tokens to IBM Plex Mono and Sans, so a
+ * preview looks as the paper does; under another theme the components take
+ * that theme's fonts.
  *
  * url()s resolve relative to this file, so the woff2 live in ./fonts/ next to it.
  */
@@ -42,4 +44,6 @@
 
 :root {
     --mono: "IBM Plex Mono", "SF Mono", ui-monospace, "Menlo", Consolas, monospace;
+    --sans: "IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --figure-font: var(--sans);
 }
