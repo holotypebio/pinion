@@ -8,6 +8,9 @@ authors:
   - name: Zehui Li
   - name: Sanjay Srivatsan
 date: 2026-11-27
+version:
+  name: v1.0.0
+  url: https://github.com/holotypebio/pinion/releases/tag/v1.0.0
 kind: paper
 links:
   - name: holotype.org
