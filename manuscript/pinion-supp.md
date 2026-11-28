@@ -17,7 +17,7 @@ Panels show representative conformations drawn from the Boltzmann ensemble at te
 Fitness combines fold stability and ligand binding as $f = \mathrm{EQ} \times (-\mathrm{BE})$, where $\mathrm{EQ}$ is the equilibrium fraction of the ensemble in the native (lowest-energy) fold and $-\mathrm{BE}$ is the negative binding energy of that native fold to the ligand.
 :::
 
-We evolve these proteins at the DNA level under origin–fixation dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears [@mccandlish2014modeling].
+We evolve these proteins at the DNA level under origin-fixation dynamics, where mutations arise rarely enough that each fixes or is lost before the next appears [@mccandlish2014modeling].
 At each step, we evaluate the fitness effects of all single-nucleotide mutations and sample the next substitution in proportion to its mutation rate and Kimura fixation probability [@kimura1962probability], which depends on its fitness effect and the effective population size. 
 Synonymous mutations are neutral and mutations introducing stop codons are lethal.
 We generate distinct fitness landscapes for 1000 ligands, divided equally between simple four-residue ligands and more complex bent shapes.
@@ -28,7 +28,7 @@ Because lattice protein fitness is exactly computable, we also measure the Spear
 We evaluate each metric on the training sequences themselves, unseen clades from the training trees, independent trajectories on training landscapes and entirely new ligands, a progression of increasing distribution shift ([@fig:evaluation]).
 
 :::figure{#fig:evaluation component=eval-levels dataset=levels}
-**Lattice protein evaluation uses increasing levels of held out data.**
+**Lattice protein evaluation uses increasing levels of held-out data.**
 Within a training landscape (defined by one ligand), *train* is the parent sequences and substitutions the model saw, *held-out clade* is unseen branches of the same phylogenetic tree, *held-out trajectory* is independent evolutionary walks on the same landscape, and *held-out ligand* uses branches and trajectories for an entirely new landscape.
 :::
 
@@ -214,7 +214,7 @@ Controls switch between evaluation groups and between showing nonsynonymous or a
 
 The lattice protein simulations start from a random initial sequence and then climb towards a high fitness conformation over the course of 100 steps, with most of the climb completed within the first 30 to 50 steps ([@fig:climb]).
 We compare selective effects, dN/dS and the ranking of mutations between an oracle that knows the true landscape and the trained model.
-Initial substitutions are strongly beneficial and level off to slightly beneficial with median $\gamma$ of 1.3 by  step 70.
+Initial substitutions are strongly beneficial and level off to slightly beneficial with median $\gamma$ of 1.3 by step 70.
 Expected dN/dS starts well above 1, falls below 1 at step 24 as evolution shifts from adaptation to purifying selection, and declines below 0.1 by step 70.
 The model shows the same dynamics, placing the dN/dS crossing at step 16, but its early estimates of $\gamma$ and dN/dS are attenuated toward neutrality.
 Early in the climb the model lacks information about the target ligand and this only emerges organically as evolution refines the sequence towards its target as demonstrated by the rising Spearman correlation.
@@ -236,20 +236,20 @@ Controls switch between evaluation groups.
 The folding and evolutionary models follow the lattice protein literature [@lau1989lattice; @bloom2004stability].
 Each protein folds in the presence of a fixed ligand, a short chain of amino acids occupying sites of the same lattice [@miller1997ligand; @williams2001evolution].
 The protein's first residue is fixed at the origin, directly above the ligand, so binding depends on the shape of the fold rather than on diffusion.
-A conformation's energy sums Miyazawa–Jernigan contact energies [@miyazawa1985estimation] over pairs of non-bonded protein residues on adjacent lattice sites, and over protein residues adjacent to ligand residues.
+A conformation's energy sums Miyazawa-Jernigan contact energies [@miyazawa1985estimation] over pairs of non-bonded protein residues on adjacent lattice sites, and over protein residues adjacent to ligand residues.
 
 We enumerated every self-avoiding walk of the 18-residue chain that avoids the ligand's sites, from 22.6 to 28.5 million conformations depending on the ligand's shape.
 The native fold is the lowest-energy conformation, and $\mathrm{EQ} = \frac{1}{Z} \, e^{-E_\mathrm{native}/T}$ is its share of the Boltzmann ensemble, where $Z$ sums $e^{-E/T}$ over all conformations.
 Conformations with fewer than four contacts within the protein, about 77% of the total, enter $Z$ through a mean-field approximation [@bloom2005thermodynamic].
 Fitness is $f = \mathrm{EQ} \times (-\mathrm{BE})$, where the binding energy $\mathrm{BE}$ sums the contact energies between the native fold and the ligand.
 
-Each of the 1000 ligands defines its own fitness landscape, and each has an amino-acid sequence drawn uniformly at random.
+Each of the 1000 ligands defines its own fitness landscape, and each has an amino acid sequence drawn uniformly at random.
 The 500 simple ligands are straight chains of four residues in the row beneath the protein's first residue.
 The 500 complex ligands, 125 of four residues and 375 of six, take shapes drawn at random from all lattice walks of their length, placed with their widest row directly beneath the protein's first residue.
 
 ## Lattice protein evolution
 
-Proteins evolve at the DNA level under origin–fixation dynamics [@mccandlish2014modeling].
+Proteins evolve at the DNA level under origin-fixation dynamics [@mccandlish2014modeling].
 At each step, we evaluate all 162 single-nucleotide mutations of the 54-nucleotide sequence, each with selection coefficient $s = f_\mathrm{mutant} - f_\mathrm{parent}$.
 Mutations to stop codons are lethal.
 A mutation fixes with the haploid Kimura probability [@kimura1962probability]
@@ -277,8 +277,7 @@ Every branch thus carries exactly one substitution, and the training trees avera
 For each of the 950 training ligands, we held out about 10% of the tree's branches as whole clades and 50 of its trajectories.
 The training corpus combines the tree's remaining branches with 100 of its remaining trajectories, kept whole.
 For validation, we further set aside disjoint sub-clades of at least 20 nodes, covering about 10% of the remaining branches, and 10 of those 100 trajectories whole.
-We dropped training branches that share a parent with a held-out branch, so that no parent sequence appears both in
-training and in a held-out clade.
+We dropped training branches that share a parent with a held-out branch, so that no parent sequence appears both in training and in a held-out clade.
 This gave 17,087,194 training substitutions, about 9000 per ligand from its tree and 9000 from its trajectories, along with 1,955,321 validation substitutions and 1,042,713 substitutions in held-out clades.
 Each of the 50 held-out ligands contributes its 1000 trajectories, all held out.
 
@@ -298,8 +297,7 @@ For the scaling experiments, the smaller and larger models have four layers of w
 
 We trained each model in two stages.
 The first stage trained a base model from scratch by masked language modeling alone ($\lambda = 0$).
-The second stage fine-tuned the base under $L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst}$, with a newly initialized
-mutation head, $\kappa$ and optimizer state.
+The second stage fine-tuned the base under $L = (1-\lambda) \, L_\mathrm{MLM} + \lambda \, L_\mathrm{subst}$, with a newly initialized mutation head, $\kappa$ and optimizer state.
 Each stage ran 8343 steps, one pass over the 17.1M training substitutions at a batch size of 2048, and each step drew a separate batch of 2048 sequences for masked language modeling.
 The masked language modeling corpus consists of the training parent sequences, thinned within each ligand at a given protein-identity threshold, giving 2.06M amino acid sequences at 94%.
 In each sequence we selected each position for masking independently with probability 0.15, plus one position chosen at random so that at least one was always selected, or 3.55 of the 18 positions on average, about 20%.
