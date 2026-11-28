@@ -45,7 +45,7 @@ $$\phi(\gamma) = \frac{\gamma}{1 - e^{-\gamma}}.$$
 To isolate selection, we assume a reversible mutation process with a uniform reference distribution over amino acid sequences.
 
 At stationarity, the probability of finding the population fixed for sequence $a$ at a randomly sampled time is
-$$\pi(a) \propto e^{\,2 N_e^\star f(a)}$$
+$$\pi(a) \propto e^{\,2 N_e^\star f(a)},$$
 where $f(a)$ is its fitness, $N_e$ is the haploid effective population size and $N_e^\star = N_e - 1$ under the haploid Kimura convention used here [@sella2005application].
 For large populations, $N_e^\star \approx N_e$ and we write $N_e$ in the following.
 This is a statistical energy function with inverse temperature $2 N_e$, where large populations concentrate on fitness peaks and small populations are more dispersed by drift.
@@ -58,7 +58,7 @@ Because the comparison holds the rest of the sequence fixed, it includes the eff
 
 :::figure{#fig:mlm_logodds_selection_coefficient component=mlm-logodds-selection-coefficient}
 **Equilibrium residue frequencies encode fitness differences.**
-For a fixed sequence background, log-frequency odds gives the scaled selection coefficient.
+For a fixed sequence context, log-frequency odds gives the scaled selection coefficient.
 :::
 
 ## Masked language modeling
@@ -77,7 +77,8 @@ A perfectly calibrated model would give $\ell_\mathrm{mask} = \gamma$ exactly.
 In practice, neural classifiers are often miscalibrated [@guo2017calibration], so $\ell_\mathrm{mask}$ tracks $\gamma$ only up to an unknown overall scale.
 
 :::figure{#fig:plm_site_conditional_frequencies component=plm-site-conditional-frequencies}
-A masked model reconstructs a masked residue from its background, estimating the site-conditional frequency $p(\text{residue} \mid \text{background})$; its log-odds against the reference residue is $\ell_\mathrm{mask}$.
+A masked model reconstructs a masked residue from its context, estimating the site-conditional frequency $p(\text{residue} \mid \text{context})$.
+Its log-odds against the reference residue is $\ell_\mathrm{mask}$.
 :::
 
 Masked log-odds require a separate forward pass for each site.
@@ -160,13 +161,12 @@ Here, $\lambda = 0$ gives pure masked language modeling and $\lambda = 1$ gives 
 
 With the MLM corpus thinned at 94%, we find clear evidence that training on substitution signal improves task performance over pure masked language modeling for both held-out clades and held-out trajectories ([@fig:lambda]).
 However, we find that intermediate $\lambda$ weights give higher information gain, higher top-10% recall and higher Spearman correlation than pure substitution training as well.
-Information gain generally peaks with $\lambda \approx 0.4$–$0.6$.
-On held-out clades, information gain is flat between $\lambda = 0.4$ and $0.6$ and we use $\lambda = 0.4$ in subsequent experiments as it gives higher information gain on held-out trajectories and higher Spearman correlation on every held-out evaluation.
+Information gain plateaus between $\lambda = 0.4$ and $0.6$, while Spearman correlation peaks at $\lambda = 0.4$ and declines as the substitution weight increases further.
+We use $\lambda = 0.4$ in subsequent experiments to balance information gain against Spearman correlation.
 
 :::figure{#fig:lambda component=metrics dataset=lambda}
 **Co-training improves next-substitution prediction.**
-Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$.
-$\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
+Performance as a function of the substitution weight $\lambda$ in the combined objective $L = (1-\lambda)\,L_\mathrm{MLM} + \lambda\,L_\mathrm{subst}$, where $\lambda = 0$ is pure masked language modeling and $\lambda = 1$ is pure substitution training.
 The training corpus is thinned at 94%.
 Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
@@ -182,7 +182,7 @@ Similarly for held-out trajectories, nonsynonymous information gain is 1.11 unde
 :::figure{#fig:interaction component=metrics dataset=interaction}
 **Co-training reduces the dependence on corpus thinning.**
 Performance across the protein-identity thresholds in [@fig:thinning], comparing pure masked language modeling ($\lambda = 0$) with co-training at $\lambda = 0.4$.
-Only the MLM sequence corpus is thinned; the substitution training examples are retained in full.
+The MLM sequence corpus is thinned, while the substitution training examples are retained in full.
 Panels show information gain over a uniform baseline, top-10% recall and nonsynonymous fitness Spearman.
 Points show means over training seeds, with error bars giving $\pm 1$ s.d.
 Controls switch between showing combined, simple or complex ligands, and between showing nonsynonymous or all substitutions.
@@ -212,7 +212,7 @@ Controls switch between evaluation groups and between showing nonsynonymous or a
 
 ## Modeling adaptive trajectories
 
-The lattice protein simulations start from a random initial sequence and then climb towards a high fitness conformation over the course of 100 steps, with most of the climb completed within the first 30 to 50 ([@fig:climb]).
+The lattice protein simulations start from a random initial sequence and then climb towards a high fitness conformation over the course of 100 steps, with most of the climb completed within the first 30 to 50 steps ([@fig:climb]).
 We compare selective effects, dN/dS and the ranking of mutations between an oracle that knows the true landscape and the trained model.
 Initial substitutions are strongly beneficial and level off to slightly beneficial with median $\gamma$ of 1.3 by  step 70.
 Expected dN/dS starts well above 1, falls below 1 at step 24 as evolution shifts from adaptation to purifying selection, and declines below 0.1 by step 70.
@@ -222,7 +222,7 @@ Early in the climb the model lacks information about the target ligand and this 
 :::figure{#fig:climb component=metrics dataset=climb arm=trajectory}
 **Selection along lineages climbing to a fitness peak.**
 Each lattice protein lineage starts from a random sequence and evolves to bind to a fixed ligand.
-At each step, we summarize substitutions that occurred, including scaled selection coefficient $\gamma$ of nonsynonymous substitutions (left), expected dN/dS based on distribution of selective effects (middle), and the mean Spearman correlation between the model's $\gamma$ and the true fitness effects across each sequence's nonsynonymous mutations (right).
+At each step, we summarize substitutions that occurred, including scaled selection coefficient $\gamma$ of nonsynonymous substitutions (left), expected dN/dS based on distribution of selective effects (middle) and the mean Spearman correlation between the model's $\gamma$ and the true fitness effects across each sequence's nonsynonymous mutations (right).
 Black lines show an oracle that knows the exact folded fitness landscape, the mutation spectrum and the fixation law.
 Blue lines show the $\lambda = 0.4$ co-trained model from above (4.9M parameters, MLM corpus thinned at 94% identity), with bands giving $\pm 1$ s.d. over three training seeds.
 Each step pools 8 lineages per ligand over 50 ligands per evaluation group.
@@ -253,10 +253,10 @@ Proteins evolve at the DNA level under origin–fixation dynamics [@mccandlish20
 At each step, we evaluate all 162 single-nucleotide mutations of the 54-nucleotide sequence, each with selection coefficient $s = f_\mathrm{mutant} - f_\mathrm{parent}$.
 Mutations to stop codons are lethal.
 A mutation fixes with the haploid Kimura probability [@kimura1962probability]
-$$P_\mathrm{fix}(s) = \frac{1 - e^{-2s}}{1 - e^{-2 N_e s}},$$
+$$u(s) = \frac{1 - e^{-2s}}{1 - e^{-2 N_e s}},$$
 which tends to $1/N_e$ as $s \to 0$, so synonymous mutations fix at the neutral rate and neutral dN/dS is 1.
-For small $s$, $N_e \, P_\mathrm{fix}(s) \approx \phi(\gamma)$ with $\gamma = 2 N_e s$.
-The next substitution is drawn in proportion to $q(m)\,P_\mathrm{fix}(s)$, where $q(m)$ is the relative rate of the mutation's type of nucleotide change.
+For small $s$, $N_e \, u(s) \approx \phi(\gamma)$ with $\gamma = 2 N_e s$.
+The next substitution is drawn in proportion to $q(m)\,u(s)$, where $q(m)$ is the relative rate of the mutation's type of nucleotide change.
 
 Each ligand has its own effective population size and mutation spectrum, drawn independently of its landscape.
 $N_e$ is drawn uniformly from $\{10, 15, \ldots, 50\}$.
@@ -313,7 +313,7 @@ Elsewhere, $\lambda = 0$ is a second stage of continued masked language modeling
 Models trained without substitutions have no signal to fit a mutation head, so we scored them with the fixed mutation head of a single substitution-only ($\lambda = 1$) model fine-tuned from a 94% base.
 We trained three replicates of each setting, with each fine-tune sharing its base's seed and starting from the base's final checkpoint.
 We saved checkpoints every 1000 steps and report each model at the checkpoint with the highest nonsynonymous information gain on validation substitutions.
-Each stage took about 45 minutes with two runs sharing a 40 GB GPU.
+Each stage took about 45 minutes with two runs sharing an A100 40 GB GPU.
 
 For the scaling experiments ([@fig:scaling]), each stage ran 25,029 steps, three passes over the 950-ligand corpus, and each fine-tune started from its base's best-validation checkpoint.
 Learning rates for each model size came from the same pilot: $1.1 \times 10^{-2}$ for the 4.9M and 26M models and $5.7 \times 10^{-3}$ for the 0.85M model, whose fine-tunes ran at half that rate for stability.
