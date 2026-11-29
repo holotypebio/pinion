@@ -24,6 +24,10 @@
 // opts = { mode?: "inline"|"slide", width?, height?, origins?: boolean, case?: number, panels?, letters? }
 //   Defaults (no origin arrows in B, data.default_case, else the first case) are the print state.
 //   origins: true (or "true") opens B with its C3->C4 origin arrows on (a toggle in B's header flips them).
+//   Pointing at an origin in C shows its arrow in B: alone when the arrows are off, and picked out among them
+//   (the others grayed) when they are on. It also draws the nodes the arrow stands for, in A and in B (the origin's
+//   last non-C4 ancestor, ringed, its internal C4 descendants and the branches joining them), over the other
+//   nodes faded.
 //   panels: row groups to show, as steps (cf. zoetrope's report-card; ../lib/steps.js): a comma sequence of steps,
 //   each a "+"-joined set of groups or "all". Groups are the rows: embedding (A-D) and shift (E, F). E.g.
 //   panels="embedding,all" reveals the second row on the next Reveal step. The figure lays out every group any
@@ -38,6 +42,7 @@ import * as Plot from "../lib/plot.js";
 import { backdrop, buildLegend, colorScale } from "../lib/colors.js";
 import { BLUE, BLUE_GRAY, DIVERGING_BLUE_RED, GRAY, RED } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
+import { tipsOverflow } from "../lib/tips.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
@@ -50,6 +55,11 @@ const C4 = RED;          // C3->C4 origins and their mean shift (C, D): the pale
 // Δγ heatmap: the palette's blue <-> red diverging ramp in its own orientation, negative blue, positive red.
 const DELTA_RANGE = DIVERGING_BLUE_RED;
 const AAS = "ACDEFGHIKLMNPQRSTVWY".split("");
+const svgEl = (tag, attrs = {}) => {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+};
 const fmt = (x, d = 2) => (x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d));
 
 export function render(container, data, opts = {}) {
@@ -171,10 +181,62 @@ export function render(container, data, opts = {}) {
         const a = at(...o.from), b = at(...o.to);
         return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, family: o.family, tips: o.n_c4_tips };
     });
+    // C's points and B's arrows are the same origins. The two lists carry no shared id, so they are linked by
+    // position, and only when they agree along their length (the export writes both from one list of origins).
+    const CO = data.convergence?.origins ?? [];
+    const LINKED = arrows.length > 0 && arrows.length === CO.length
+        && arrows.every((d, i) => d.family === CO[i].family && d.tips === CO[i].n_c4_tips);
+    // The nodes each arrow stands for: the origin's last non-C4 ancestor (first) and its internal C4 descendants,
+    // each joined to its nearest ancestor among them. All of them, where A and B draw a sample.
+    const subtrees = (E.origins ?? []).map((o) => (o.sub ? {
+        nodes: o.sub.nodes.map(([pc1, pc2, p]) => ({ ...at(pc1, pc2), pathway: E.pathways[p] })),
+        parent: o.sub.parent,
+    } : null));
+    // The origin pointed at in C (its index), and what shows it: its nodes in A (tree) and in B (zoom), B's arrow and
+    // C's own point. Each plot sets its own when it is drawn, so a redrawn B (the toggle, a resize) picks the
+    // pointer up where it is.
+    let hoverOrigin = null;
+    const hoverShow = { tree: () => {}, zoom: () => {}, arrow: () => {}, dot: () => {} };
+    function setHoverOrigin(i) {
+        if (i === hoverOrigin) return;
+        hoverOrigin = i;
+        for (const show of Object.values(hoverShow)) show(i);
+    }
+    // A layer over a plot's nodes for the pointed-at origin's: a mark that draws nothing until show(i), which fills
+    // it (`g`) with origin i's branches and nodes in the C4 red, the ancestor larger, in its own pathway's color and
+    // ringed, and fades the plot's own nodes and branches behind them (unless they are faded already: `faded`).
+    function subtreeLayer({ r, width, faded = false }) {
+        // its own opacities: B moves it in among the arrows (linkArrows), whose group sets theirs
+        const g = svgEl("g", { "pointer-events": "none", "stroke-opacity": 1, "fill-opacity": 1 });
+        let s = null;
+        const mark = (_index, scales) => { s = scales; return g; };
+        const show = (i) => {
+            const sub = i == null ? null : subtrees[i];
+            g.replaceChildren();
+            if (!faded) {
+                const own = g.ownerSVGElement?.querySelectorAll('[data-layer="branches"], g[aria-label="dot"]');
+                for (const el of own ?? []) {
+                    el.style.transition = "opacity 0.12s";
+                    el.style.opacity = sub ? SUBTREE.fade : "";
+                }
+            }
+            if (!sub || !s) return;
+            const px = sub.nodes.map((d) => [s.x(d.x).toFixed(1), s.y(d.y).toFixed(1)]);
+            g.append(svgEl("path", { d: sub.parent.map((pj, j) => (pj < 0 ? "" : `M${px[pj]}L${px[j]}`)).join(""),
+                fill: "none", stroke: scales.pathway.color("C4"), "stroke-width": width, "stroke-linecap": "round" }));
+            for (let j = px.length - 1; j >= 0; j--) {                   // the ancestor last, over the rest
+                const first = j === 0;
+                g.append(svgEl("circle", { cx: px[j][0], cy: px[j][1], r: first ? r + 1 : r,
+                    fill: scales.pathway.color(sub.nodes[j].pathway), stroke: first ? INK : bg,
+                    "stroke-width": first ? 1.2 : 0.4 }));
+            }
+        };
+        return { g, mark, show };
+    }
     function branchesMark(list, key, opacity = 0.4) {
         const sc = scales[key], order = key === "pathway" ? E.pathways : E.clades;   // C3 / early clades underneath
         return (_index, s) => {
-            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            const g = svgEl("g", { "data-layer": "branches" });       // found by subtreeLayer, to fade it
             const d = new Map(order.map((k) => [k, []]));
             for (const { a, b } of list) {
                 d.get(b[key])?.push(`M${s.x(a.x).toFixed(1)},${s.y(a.y).toFixed(1)}`
@@ -211,6 +273,11 @@ export function render(container, data, opts = {}) {
     // column would otherwise give it all); A takes the rest of the column. B's header has a fixed height so that A's
     // can be solved for when the column is fit to its neighbour (alignRows).
     const ZOOM_HEAD = 20, ZOOM_GAP = 6, ZOOM_TOP = 8, ZOOM_SHARE = 0.45;
+    // B's origin arrows: at rest, pointed at from C (heavy), and beside one that is (dimmed)
+    const ARROW = { opacity: 0.65, width: 1.2, heavy: 1.8, casing: 1, dimmed: 0.15 };   // casing: px each side
+    const PICK_RADIUS = 12;                                         // px within which C's pointer picks an origin
+    // the pointed-at origin's nodes: the opacity of the rest behind them (B's with its arrows on: 0.6 x 0.3 = 0.18)
+    const SUBTREE = { fade: 0.3 };
     function zoomLayout(width, ahMax = Infinity) {
         const b = base(width), aw = width - b.marginLeft - b.marginRight;
         const ah = Math.round(Math.min(ahMax, aw * (ZOOM_EXT.y[1] - ZOOM_EXT.y[0]) / (ZOOM_EXT.x[1] - ZOOM_EXT.x[0])));
@@ -241,6 +308,7 @@ export function render(container, data, opts = {}) {
         const b = base(width, { height, marginTop });
         const aw = width - b.marginLeft - b.marginRight, ah = height - b.marginTop - b.marginBottom;
         const dom = equalDomains(TREE_EXT, aw, ah, 0.62);       // the tree a little right of center, clear of the legend
+        const sub = subtreeLayer({ r: 1.5, width: 0.8 });
         const svg = Plot.plot({ ...b,
             x: ax({ label: AXES.x, domain: dom.x, grid: true }),
             y: ax({ label: AXES.y, domain: dom.y, grid: true }),
@@ -248,9 +316,12 @@ export function render(container, data, opts = {}) {
                 ...axisFrame(),
                 branchesMark(segs, "clade"),
                 Plot.dot(pts, { x: "x", y: "y", r: 1.5, fillOpacity: 0.6, fill: (d) => scales.clade.color(d.clade) }),
+                sub.mark,
             ],
         });
         svg.style.display = "block";
+        hoverShow.tree = sub.show;
+        sub.show(hoverOrigin);
         // The rotated tree is an L (the earlier lineages up the middle, the seed plants across the bottom): the legend
         // (set compact to fit) and the compass sit in the two empty upper corners.
         compass(svg, width - b.marginRight - 10, b.marginTop + 30);
@@ -266,6 +337,7 @@ export function render(container, data, opts = {}) {
         return wrap;
     }
     function plotZoom(width, z) {
+        const sub = subtreeLayer({ r: 2.3, width: 1, faded: showOrigins });
         const svg = Plot.plot(base(width, {
             height: z.height, marginTop: ZOOM_TOP,
             x: ax({ label: AXES.x, domain: z.dom.x, grid: true }),
@@ -276,14 +348,54 @@ export function render(container, data, opts = {}) {
                 branchesMark(zoomSegs, "pathway", showOrigins ? 0.12 : 0.4),
                 Plot.dot(zoomPts, { x: "x", y: "y", r: 1.5, fillOpacity: showOrigins ? 0.18 : 0.6,
                     fill: (d) => scales.pathway.color(d.pathway) }),
-                ...(showOrigins ? [Plot.arrow(arrows, { x1: "x1", y1: "y1", x2: "x2", y2: "y2", stroke: INK,
-                    strokeOpacity: 0.65, strokeWidth: 1.2, headLength: 6, title: (d) => `${d.family} origin (${d.tips} C4 tips)` })] : []),
+                sub.mark,
+                // drawn with the arrows off too, hidden, so that pointing at an origin in C can show its one
+                ...(showOrigins || LINKED ? [Plot.arrow(arrows, { x1: "x1", y1: "y1", x2: "x2", y2: "y2", stroke: INK,
+                    strokeOpacity: ARROW.opacity, strokeWidth: ARROW.width, headLength: 6,
+                    ...(showOrigins ? { tip: { maxRadius: PICK_RADIUS },
+                        title: (d) => `${d.family} origin\n${d.tips} C4 tips` } : {}) })] : []),
                 Plot.text(["Angiosperms"], { frameAnchor: "top-left", dx: 6, dy: 0, fill: INK, stroke: bg,
                     strokeWidth: 3, fontSize: axisFont }),
             ],
         }));
         svg.style.display = "block";
+        hoverShow.zoom = sub.show;
+        sub.show(hoverOrigin);
+        linkArrows(svg, sub.g);
         return svg;
+    }
+    // B's arrows as C's pointer has them. At rest they are as the toggle says: all drawn, or all hidden. With an
+    // origin pointed at, its arrow is a little heavier and in full ink, over a thin casing in the page color so it
+    // reads across the nodes, and the others are grayed (toggle on) or stay hidden (toggle off). The origin's own
+    // nodes (`subtree`, B's subtreeLayer) go between the casing and the arrow: a lone C4 node sits under the
+    // arrow's tip, and would be lost under the casing.
+    function linkArrows(svg, subtree) {
+        // B's one arrow mark: a path for each origin, in their order
+        const group = svg.querySelector('g[aria-label="arrow"]');
+        const paths = [...(group?.querySelectorAll("path") ?? [])];
+        if (!LINKED || paths.length !== arrows.length) {
+            if (group && !showOrigins) group.style.display = "none";   // not to be linked: just as the toggle says
+            return;
+        }
+        let casing = null;
+        hoverShow.arrow = (i) => {
+            casing?.remove();
+            casing = null;
+            paths.forEach((path, j) => {
+                const on = j === i;
+                path.style.visibility = showOrigins || on ? "visible" : "hidden";
+                path.setAttribute("stroke-opacity", on ? 1 : i == null ? ARROW.opacity : ARROW.dimmed);
+                path.setAttribute("stroke-width", on ? ARROW.heavy : ARROW.width);
+            });
+            if (i == null) return;
+            const path = paths[i];
+            casing = path.cloneNode(false);
+            casing.setAttribute("stroke", bg);
+            casing.setAttribute("stroke-opacity", 0.9);
+            casing.setAttribute("stroke-width", ARROW.heavy + 2 * ARROW.casing);
+            path.parentNode.append(casing, subtree, path);          // the pointed-at arrow over the rest
+        };
+        hoverShow.arrow(hoverOrigin);
     }
     // A over B in one column; B gets its own header (letter + pathway legend). Called with the column's full height
     // when fit to its neighbour, else A takes the default panel height.
@@ -297,7 +409,7 @@ export function render(container, data, opts = {}) {
         const toggle = arrows.length ? switchControl("C3→C4 origins", showOrigins, () => {
             showOrigins = !showOrigins;
             toggle.set(showOrigins);
-            zoom.slot.replaceChildren(plotZoom(width, z));
+            zoom.slot.replaceChildren(tipsOverflow(plotZoom(width, z)));
         }) : null;
         const zoom = cell(LETTER.zoom, toggle?.el, legend(scales.pathway.majorVariants.map((k) => ({ key: k,
             color: scales.pathway.color(k), label: scales.pathway.name(k) }))));
@@ -310,7 +422,7 @@ export function render(container, data, opts = {}) {
             else toggle.el.style.marginLeft = `${lead}px`;
         }
         Object.assign(zoom.head.style, { height: `${ZOOM_HEAD - 2}px`, minHeight: "0", boxSizing: "border-box" });
-        zoom.slot.append(plotZoom(width, z));
+        zoom.slot.append(tipsOverflow(plotZoom(width, z)));
         wrap.append(tree, zoom.el);
         return wrap;
     }
@@ -334,15 +446,22 @@ export function render(container, data, opts = {}) {
         const ALL = "All origins";
         const rows = [ALL, ...CV.families.map((f) => f.family)];
         const seen = {};
-        const dots = CV.origins.filter((o) => o.alignment != null).map((o) => {
+        const fmtc = (x) => fmt(x, 2);
+        const dots = CV.origins.map((o, i) => ({ ...o, i })).filter((o) => o.alignment != null).map((o) => {
             const k = (seen[o.family] = (seen[o.family] ?? -1) + 1);
-            return { y: o.family, x: o.alignment, dy: ((k % 5) - 2) * 2.4, tips: o.n_c4_tips };
+            return { y: o.family, x: o.alignment, dy: ((k % 5) - 2) * 2.4, i: o.i,
+                tip: `${o.family} origin\n${o.n_c4_tips} C4 tips\nalignment ${fmtc(o.alignment)}` };
         });
+        const layers = [...new Set(dots.map((d) => d.dy))].map((dy) => dots.filter((d) => d.dy === dy));
+        // the two means of the top row, as one-point layers
+        const placebo = [{ y: ALL, x: S.placebo, dy: 4,
+            tip: `placebo sets\nmean ${fmtc(S.placebo)} [${fmtc(S.placebo_lo)}, ${fmtc(S.placebo_hi)}]` }];
+        const mean = [{ y: ALL, x: S.mean, dy: -4,
+            tip: `all origins\nmean ${fmtc(S.mean)} [${fmtc(S.lo)}, ${fmtc(S.hi)}]\nfamily bootstrap` }];
         const band = CV.families.map((f) => ({ y: f.family, ...f.placebo }));
         const xs = [...dots.map((d) => d.x), ...band.map((b) => b.q05), S.placebo_lo, S.lo];
         const lo = Math.min(-0.2, ...xs) - 0.05;
-        const fmtc = (x) => fmt(x, 2);
-        return Plot.plot(base(width, {
+        const svg = Plot.plot(base(width, {
             height: Math.max(panelHeight - 40, 30 + 21 * rows.length + 42), marginLeft: labelMargin(rows),
             // right-anchored, as in F: the family labels leave the plot narrower than this label
             x: ax({ label: "Alignment with other families (cosine)", labelAnchor: "right", domain: [lo, 1], grid: true }),
@@ -355,18 +474,74 @@ export function render(container, data, opts = {}) {
                 Plot.tickX(band, { y: "y", x: "q50", stroke: bg, strokeWidth: 1.5 }),
                 Plot.ruleY([{ y: ALL, x1: S.placebo_lo, x2: S.placebo_hi }], { y: "y", x1: "x1", x2: "x2",
                     stroke: C3, strokeWidth: 2.5, dy: 4 }),
-                Plot.dot([{ y: ALL, x: S.placebo }], { y: "y", x: "x", fill: C3, r: 3.5, dy: 4,
-                    title: () => `placebo sets: mean ${fmtc(S.placebo)} [${fmtc(S.placebo_lo)}, ${fmtc(S.placebo_hi)}]` }),
+                Plot.dot(placebo, { y: "y", x: "x", fill: C3, r: 3.5, dy: placebo[0].dy }),
                 Plot.ruleY([{ y: ALL, x1: S.lo, x2: S.hi }], { y: "y", x1: "x1", x2: "x2", stroke: C4,
                     strokeWidth: 2.5, dy: -4 }),
-                Plot.dot([{ y: ALL, x: S.mean }], { y: "y", x: "x", fill: C4, r: 4, symbol: "diamond", dy: -4,
-                    title: () => `all origins: mean ${fmtc(S.mean)} [${fmtc(S.lo)}, ${fmtc(S.hi)}] (family bootstrap)` }),
+                Plot.dot(mean, { y: "y", x: "x", fill: C4, r: 4, symbol: "diamond", dy: mean[0].dy }),
                 // Plot's dy is a per-mark constant, not a channel: one dot layer per within-family stagger offset.
-                ...[...new Set(dots.map((d) => d.dy))].map((dy) => Plot.dot(dots.filter((d) => d.dy === dy), {
-                    y: "y", x: "x", dy, fill: C4, fillOpacity: 0.85, r: 3,
-                    title: (d) => `${d.y} origin (${d.tips} C4 tips): ${fmtc(d.x)}` })),
+                ...layers.map((layer) => Plot.dot(layer, {
+                    y: "y", x: "x", dy: layer[0].dy, fill: C4, fillOpacity: 0.85, r: 3 })),
+                // a tip for every point, each drawn at its point's own offset; linkDots shows the one pointed at
+                ...[placebo, mean, ...layers].map((layer) => Plot.tip(layer, {
+                    y: "y", x: "x", dy: layer[0].dy, title: "tip" })),
             ],
         }));
+        linkDots(svg, [placebo, mean, ...layers]);
+        return svg;
+    }
+    // C's points as the pointer has them: the nearest within PICK_RADIUS is the one pointed at (so close points in a
+    // family can each be reached) and shows its tip. Plot's own pointer would not do: it takes a point to be where
+    // it is before its layer's offset, so it cannot tell a family's stacked origins apart. An origin pointed at is
+    // also ringed in ink, and A and B show its nodes and arrow (subtreeLayer, linkArrows). A tap picks a point
+    // too, and a tap elsewhere in the panel lets it go.
+    function linkDots(svg, layers) {
+        // C's dot marks and tip marks are these layers', in order: an element for each point of the layer
+        const kids = (label) => [...svg.querySelectorAll(`g[aria-label="${label}"]`)].map((g) => [...g.children]);
+        const dotEls = kids("dot"), tipEls = kids("tip");
+        const fits = (els) => els.length === layers.length && els.every((e, k) => e.length === layers[k].length);
+        if (!fits(dotEls) || !fits(tipEls)) {
+            for (const el of tipEls.flat()) el.remove();               // no tip rather than one left showing
+            return;
+        }
+        const points = layers.flatMap((layer, k) => layer.map((d, j) => ({ el: dotEls[k][j], tip: tipEls[k][j],
+            i: LINKED ? d.i ?? null : null })));
+        for (const p of points) p.tip.style.visibility = "hidden";
+        let tipped = null;
+        const showTip = (p) => {
+            if (p === tipped) return;
+            if (tipped) tipped.tip.style.visibility = "hidden";
+            if (p) p.tip.style.visibility = "visible";
+            tipped = p;
+        };
+        const origins = points.filter((p) => p.i != null);
+        hoverShow.dot = (i) => {
+            for (const m of origins) {
+                const on = m.i === i;
+                m.el.setAttribute("stroke", on ? INK : "none");
+                m.el.setAttribute("stroke-width", on ? 1.5 : 0);
+                m.el.setAttribute("fill-opacity", on || i == null ? 0.85 : 0.35);
+                if (on) m.el.parentNode.append(m.el);               // over its neighbours
+            }
+        };
+        const pick = (e) => {
+            let best = null, bestD = PICK_RADIUS;
+            for (const p of points) {
+                const r = p.el.getBoundingClientRect();
+                const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+                if (d < bestD) { best = p; bestD = d; }
+            }
+            showTip(best);
+            setHoverOrigin(best?.i ?? null);
+        };
+        svg.addEventListener("pointermove", pick);
+        svg.addEventListener("pointerdown", pick);
+        svg.addEventListener("pointerleave", (e) => {
+            if (e.pointerType !== "mouse") return;
+            showTip(null);
+            setHoverOrigin(null);
+        });
+        hoverShow.dot(hoverOrigin);
+        showTip(origins.find((p) => p.i === hoverOrigin) ?? null);      // a redrawn C keeps a held origin's tip
     }
     function plotConvergenceSites(width) {
         // name the derived residue only where it is common among the origins (>= a quarter of them)
@@ -387,10 +562,12 @@ export function render(container, data, opts = {}) {
                 ...axisFrame(),
                 Plot.ruleX(rows, { x: "lab", y1: 0, y2: "placebo_q95", stroke: C3, strokeOpacity: 0.6,
                     strokeWidth: 7 }),
-                Plot.dot(rows, { x: "lab", y: "rms", fill: C4, r: 4,
-                    title: (r) => `${r.lab}: mean C4 shift ${r.rms} RMS Δγ (placebo 95th pct ${r.placebo_q95})`
-                        + (r.der ? ` · →${r.der} in ${r.n_origins_der}/${CV.summary.n_origins} origins` : " · no change")
-                        + (r.c4_literature ? " · known C4 site" : "") }),
+                Plot.dot(rows, { x: "lab", y: "rms", fill: C4, r: 4, tip: "x",
+                    title: (r) => `${r.lab}\nmean C4 shift ${r.rms} RMS Δγ\n`
+                        + `placebo 95th percentile ${r.placebo_q95}\n`
+                        + (r.der ? `→${r.der} in ${r.n_origins_der} of ${CV.summary.n_origins} origins`
+                            : "unchanged in all origins")
+                        + (r.c4_literature ? "\nknown C4 site" : "") }),
             ],
         }));
         // "known C4 sites": a bracket under the known sites' tick labels (adjacent here, the top two), its label
@@ -479,7 +656,8 @@ export function render(container, data, opts = {}) {
                 const y = ylabs[ri];
                 const dv = r.delta[ai];
                 if (dv != null) m = Math.max(m, Math.abs(dv));
-                cells.push({ x: a, y, v: dv, gp: r.g_parent[ai], gc: r.g_child[ai] });
+                cells.push({ x: a, y, v: dv, gp: r.g_parent[ai], gc: r.g_child[ai], site: `${r.ref}${r.col}`,
+                    sub: r.later_sub[ai], sis: r.later_sis[ai] });
                 if (r.accessible[ai]) acc.push({ x: a, y });
                 if (a === r.ref) refs.push({ x: a, y });
                 if (r.later_sub[ai]) sub.push({ x: a, y, n: r.later_sub[ai] });
@@ -498,14 +676,15 @@ export function render(container, data, opts = {}) {
             color: { type: "linear", domain: DELTA_RANGE.map((_, k) => -m + (2 * m * k) / (DELTA_RANGE.length - 1)),
                 range: DELTA_RANGE, interpolate: "lab", clamp: true },
             marks: [
-                Plot.cell(cells, { x: "x", y: "y", fill: "v",
-                    title: (d) => `${d.y.split(" ")[0]}→${d.x}: Δγ ${fmt(d.v)} (γ ${fmt(d.gp)} → ${fmt(d.gc)})` }),
+                Plot.cell(cells, { x: "x", y: "y", fill: "v", tip: true,
+                    title: (d) => `${d.site}→${d.x}\nΔγ ${fmt(d.v)}\nγ ${fmt(d.gp)} → ${fmt(d.gc)}`
+                        + (d.sub ? `\nlater in subtree: ${d.sub}×` : "")
+                        + (d.sis ? `\nin sister lineage: ${d.sis}×` : "") }),
                 Plot.cell(acc, { x: "x", y: "y", fill: "none", stroke: INK, strokeWidth: 1, inset: 0.5 }),
                 Plot.dot(refs, { x: "x", y: "y", r: 1.6, fill: INK }),
-                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: GRAY.ink, stroke: bg, strokeWidth: 0.8, dx: -3,
-                    title: (d) => `later in subtree: ${d.n}×` }),
-                Plot.dot(sis, { x: "x", y: "y", r: 3.2, fill: "none", stroke: GRAY.ink, strokeWidth: 1.2, dx: 3,
-                    title: (d) => `in sister lineage: ${d.n}×` }),
+                // their counts are on the cell's tip
+                Plot.dot(sub, { x: "x", y: "y", r: 3.2, fill: GRAY.ink, stroke: bg, strokeWidth: 0.8, dx: -3 }),
+                Plot.dot(sis, { x: "x", y: "y", r: 3.2, fill: "none", stroke: GRAY.ink, strokeWidth: 1.2, dx: 3 }),
             ],
         }));
         heat.style.display = "block";
@@ -559,15 +738,18 @@ export function render(container, data, opts = {}) {
             { key: "null_all", color: MUTED, dash: "4,3", label: "permuted substitution" },
         ];
         const marks = [...axisFrame()];
-        const ys = [];
+        const ys = [], tips = [];
         for (const s of series) {
             const d = D.bins.filter((b) => b.hi != null).map((b) => ({ x: (b.lo + b.hi) / 2, bin: binLab(b),
                 y: b[s.key], n: b[`n_${s.key}`] })).filter((e) => e.y != null && e.n >= 50);
             ys.push(...d.map((e) => e.y));
             marks.push(Plot.line(d, { x: "x", y: "y", stroke: s.color, strokeWidth: 1.9, strokeDasharray: s.dash }),
-                Plot.dot(d, { x: "x", y: "y", fill: s.color, r: 3,
-                    title: (e) => `${s.label}, ${e.bin} Å: ${e.y.toFixed(3)} (n=${e.n.toLocaleString()})` }));
+                Plot.dot(d, { x: "x", y: "y", fill: s.color, r: 3 }));
+            tips.push(...d.map((e) => ({ ...e, tip: `${s.label}\n${e.bin} Å\nshift ${e.y.toFixed(3)} RMS Δγ\n`
+                + `n = ${e.n.toLocaleString("en-US")}` })));
         }
+        // one tip mark over both series: a mark's own tip does not give way to another mark's
+        marks.push(Plot.tip(tips, Plot.pointer({ x: "x", y: "y", title: "tip" })));
         return Plot.plot(base(width, {
             height, marginTop,
             // right-anchored: the label is wider than this narrow panel, so it runs left under the y ticks
@@ -627,7 +809,7 @@ export function render(container, data, opts = {}) {
             const cells = row.map((p, k) => {
                 const width = Math.floor((avail * ws[k]) / tot);
                 const c = cell(LETTER[p.key], p.controls?.(), p.legend?.());
-                c.slot.appendChild(p.plot(width));
+                c.slot.appendChild(tipsOverflow(p.plot(width)));
                 if (p.after) c.el.append(p.after());
                 grid.append(c.el);
                 return { p, width, ...c };
@@ -661,7 +843,9 @@ export function render(container, data, opts = {}) {
                 const inset = Number(ds.axisInset ?? MARGIN_BOTTOM), top = Number(ds.plotTop ?? 12);
                 const target = Math.round(nb.slot.getBoundingClientRect().bottom - c.slot.getBoundingClientRect().top
                     - inset + MARGIN_BOTTOM);
-                if (target > top + MARGIN_BOTTOM + 60) c.slot.replaceChildren(c.p.plot(c.width, target, top));
+                if (target > top + MARGIN_BOTTOM + 60) {
+                    c.slot.replaceChildren(tipsOverflow(c.p.plot(c.width, target, top)));
+                }
             }
         }
     }

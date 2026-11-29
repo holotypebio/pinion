@@ -27,6 +27,7 @@ import * as Plot from "../lib/plot.js";
 import { backdrop, buildLegend } from "../lib/colors.js";
 import { BLUE, BLUE_RAMP, CLOSED as CLOSED_FILL, GRAY, OPENED as OPENED_FILL, RED, strokeOf } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
+import { tipsOverflow } from "../lib/tips.js";
 
 const GAP = 22;            // px between panels
 const MIN_PANEL = 220;     // px below which panels stack one-per-row
@@ -132,9 +133,10 @@ export function render(container, data, opts = {}) {
                 Plot.ruleY([0], { stroke: INK, strokeDasharray: "4,3" }),
                 Plot.text(["peak"], { x: 0, y: 0, text: (d) => d, textAnchor: "start", lineAnchor: "bottom", dx: 4, dy: -2,
                     fill: INK, fontSize: 10.5 }),
-                Plot.dot(pts, { x: "x", y: "q50", r: 6, fill: "transparent",
-                    title: (d) => `tips ${d.x.toLocaleString()}: median ${(-d.q50).toFixed(1)} γ below the peak `
-                        + `(middle 50%: ${(-d.q25).toFixed(1)} to ${(-d.q75).toFixed(1)})` }),
+                Plot.tip(pts, Plot.pointerX({ x: "x", y: "q50",
+                    title: (d) => `around tip ${d.x.toLocaleString("en-US")}\n`
+                        + `median ${(-d.q50).toFixed(1)} γ below the peak\n`
+                        + `middle 50%: ${(-d.q25).toFixed(1)} to ${(-d.q75).toFixed(1)}` })),
             ] }));
         svg.style.display = "block";
         return svg;
@@ -159,8 +161,9 @@ export function render(container, data, opts = {}) {
             color: { type: "linear", domain: [0, 4], range: [RAMP[0], RAMP[3]], clamp: true, interpolate: "rgb" },
             marks: [
                 ...axisFrame(),
-                Plot.rectY(sites, { x1: (d) => d.res - 0.45, x2: (d) => d.res + 0.45, y: "share", fill: "gap",
-                    title: (d) => `residue ${d.res}: off peak in ${pct(d.share, 1)} of tips, by ${d.gap.toFixed(2)} γ when off` }),
+                Plot.rectY(sites, { x1: (d) => d.res - 0.45, x2: (d) => d.res + 0.45, y: "share", fill: "gap", tip: "x",
+                    title: (d) => `residue ${d.res}\noff peak in ${pct(d.share, 1)} of tips\n`
+                        + `by ${d.gap.toFixed(2)} γ when off` }),
             ] }));
         svg.style.display = "block";
         return svg;
@@ -250,8 +253,10 @@ export function render(container, data, opts = {}) {
                 Plot.text([10, 25, 50], { x: xmax, y: (D) => D / xmax, text: (D) => `${D} γ`, textAnchor: "end", dy: -6,
                     dx: -2, fill: "#666", fontSize: 10, stroke: bg, strokeWidth: 3 }),
                 Plot.dot(fams, { x: "k", y: "gap", r: "tips", fill: BLUE, fillOpacity: 0.85, stroke: bg, strokeWidth: 0.8,
-                    title: (f) => `${f.family} (${f.order}), ${f.tips} tips: ${f.k.toFixed(1)} sites off peak × `
-                        + `${f.gap.toFixed(2)} γ = ${f.D.toFixed(1)} γ below the peak` }),
+                    tip: true,
+                    title: (f) => `${f.family} (${f.order})\n${f.tips.toLocaleString("en-US")} tips\n`
+                        + `${f.k.toFixed(1)} sites off peak × ${f.gap.toFixed(2)} γ\n`
+                        + `= ${f.D.toFixed(1)} γ below the peak` }),
                 Plot.link(placed.filter((d) => d.lead).map((d) => d.lead), { x1: "x1", y1: "y1", x2: "x2", y2: "y2",
                     stroke: GRAY.muted, strokeWidth: 0.8 }),
                 // Plot's textAnchor, dx and dy are per-mark constants, not channels: one text mark per label
@@ -287,14 +292,18 @@ export function render(container, data, opts = {}) {
             y: ax({ label: "Share of fixations", domain: [0, top], grid: true, ticks: 5, tickFormat: (v) => pct(v) }),
             marks: [
                 ...axisFrame(),
-                Plot.line(geo, { x: "k", y: "y", stroke: NULL, strokeWidth: 1.6, strokeDasharray: "4,3",
-                    title: (d) => `geometric, mean ${T.pooled_mean.toFixed(2)}: ${pct(d.y, 1)} at ${lab(d.k)}` }),
+                Plot.line(geo, { x: "k", y: "y", stroke: NULL, strokeWidth: 1.6, strokeDasharray: "4,3" }),
                 Plot.line(cl, { x: "k", y: "y", stroke: CLOSED, strokeWidth: 1.8, dx: -2 }),
                 Plot.line(op, { x: "k", y: "y", stroke: OPENED, strokeWidth: 1.8, dx: 2 }),
-                Plot.dot(cl, { x: "k", y: "y", fill: CLOSED, r: 3, dx: -2,
-                    title: (d) => `${pct(d.y, 1)} of fixations close ${lab(d.k)}` }),
-                Plot.dot(op, { x: "k", y: "y", fill: OPENED, r: 3, dx: 2,
-                    title: (d) => `${pct(d.y, 1)} of fixations open ${lab(d.k)}` }),
+                Plot.dot(cl, { x: "k", y: "y", fill: CLOSED, r: 3, dx: -2 }),
+                Plot.dot(op, { x: "k", y: "y", fill: OPENED, r: 3, dx: 2 }),
+                // one tip mark over the three series: a mark's own tip does not give way to another mark's
+                Plot.tip([
+                    ...geo.map((d) => ({ ...d,
+                        tip: `geometric, mean ${T.pooled_mean.toFixed(2)}\n${pct(d.y, 1)} at ${lab(d.k)}` })),
+                    ...cl.map((d) => ({ ...d, tip: `closed\n${pct(d.y, 1)} of fixations close ${lab(d.k)}` })),
+                    ...op.map((d) => ({ ...d, tip: `opened\n${pct(d.y, 1)} of fixations open ${lab(d.k)}` })),
+                ], Plot.pointer({ x: "k", y: "y", title: "tip" })),
             ] }));
         svg.style.display = "block";
         return svg;
@@ -326,8 +335,9 @@ export function render(container, data, opts = {}) {
                 ...axisFrame(),
                 Plot.rectY(rows, { x1: "x1", x2: "x2", y: (d) => d.v[0], insetLeft: 1, insetRight: 1,
                     fill: (d) => (d.kind === "closed" ? CLOSED_FILL : OPENED_FILL),
-                    title: (d) => `${d.label}: ${d.v[0].toFixed(4)} ${d.kind} per site per fixation `
-                        + `[${d.v[1].toFixed(4)}, ${d.v[2].toFixed(4)}]; random site ${d.nul[0].toFixed(4)}` }),
+                    tip: true,
+                    title: (d) => `${d.label}\n${d.v[0].toFixed(4)} ${d.kind} per site per fixation\n`
+                        + `[${d.v[1].toFixed(4)}, ${d.v[2].toFixed(4)}]\nrandom site ${d.nul[0].toFixed(4)}` }),
                 Plot.ruleX(rows, { x: (d) => (d.x1 + d.x2) / 2, y1: (d) => d.v[1], y2: (d) => d.v[2], stroke: INK,
                     strokeWidth: 1.2 }),
                 Plot.ruleY(rows, { x1: "x1", x2: "x2", y: (d) => d.nul[0], stroke: NULL, strokeWidth: 2.2 }),
@@ -350,9 +360,10 @@ export function render(container, data, opts = {}) {
         const mt = 12, mb = MARGIN_BOTTOM, ml = MARGIN_LEFT;
         const side = Math.max(120, Math.min(width - ml - 10, height - mt - mb));
         const mr = Math.max(10, width - ml - side);
+        const top = F.top.map(([i, j, contact]) => ({ i, j, contact }));
+        const marked = new Map(top.map((d) => [`${d.i},${d.j}`, d.contact]));    // the strongest pairs, ringed
         const upper = F.upper.filter(([, , v]) => v > 0.01).map(([i, j, v]) => ({ i, j, v }));   // white below 0.01
         const lower = F.lower.map(([i, j, d]) => ({ i, j, d }));
-        const top = F.top.map(([i, j, contact]) => ({ i, j, contact }));
         const res = (i) => F.residues[Math.round(i)] ?? "";
         const ticks = F.residues.map((r, i) => (r != null && r % 40 === 0 ? i : null)).filter((i) => i != null);
         const svg = Plot.plot({ ...base(width, { height, marginTop: mt, marginBottom: mb, marginLeft: ml, marginRight: mr }),
@@ -363,10 +374,14 @@ export function render(container, data, opts = {}) {
                 Plot.rect(lower, { x1: "i", x2: (d) => d.i + 1, y1: "j", y2: (d) => d.j + 1,
                     fill: (d) => (d.d < 5 ? INK : GRAY.line) }),
                 Plot.rect(upper, { x1: "j", x2: (d) => d.j + 1, y1: "i", y2: (d) => d.i + 1, fill: "v",
-                    title: (d) => `residues ${res(d.i)} and ${res(d.j)}: coupling ${d.v.toFixed(3)}` }),
+                    tip: { maxRadius: 12 },
+                    title: (d) => {
+                        const contact = marked.get(`${d.i},${d.j}`);
+                        return `residues ${res(d.i)} and ${res(d.j)}\ncoupling ${d.v.toFixed(3)}`
+                            + (contact == null ? "" : `\n${contact ? "in contact" : "not in contact"} in 8FR8`);
+                    } }),
                 Plot.dot(top, { x: (d) => d.j + 0.5, y: (d) => d.i + 0.5, r: 4.5, fill: "none",
-                    stroke: (d) => (d.contact ? INK : RED), strokeWidth: 1.4,
-                    title: (d) => `residues ${res(d.i)} and ${res(d.j)}: ${d.contact ? "in contact" : "not in contact"} in 8FR8` }),
+                    stroke: (d) => (d.contact ? INK : RED), strokeWidth: 1.4 }),
                 Plot.frame({ stroke: INK }),
             ] });
         svg.style.display = "block";
@@ -419,7 +434,7 @@ export function render(container, data, opts = {}) {
                 gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` });
             const cells = row.map((p) => {
                 const c = cell(LETTER[p.key], p.legend?.());
-                c.slot.appendChild(p.plot(width));
+                c.slot.appendChild(tipsOverflow(p.plot(width)));
                 grid.append(c.el);
                 return c;
             });

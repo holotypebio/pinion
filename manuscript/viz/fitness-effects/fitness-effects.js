@@ -47,6 +47,7 @@ import * as Plot from "../lib/plot.js";
 import { backdrop, buildLegend } from "../lib/colors.js";
 import { GRAY, strokeOf } from "../lib/palette.js";
 import { parsePanelSteps } from "../lib/steps.js";
+import { tipsOverflow } from "../lib/tips.js";
 
 const GAP = 22;          // px between panels
 const MIN_PANEL = 300;   // px below which panels stack one-per-row
@@ -99,6 +100,10 @@ function lerpBins(A, B, t) {
 }
 // Two decimals with a typographic minus; values that round to zero print unsigned (no "−0.00" mid-tween).
 const fmtSigned = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
+// Readouts for the pointer tips (as card-curve's and metrics': a name, then a line per value)
+const pct1 = (v) => `${+(100 * v).toFixed(1)}%`;                    // a fraction as a percentage, 1 decimal at most
+const sig3 = (v) => String(+v.toPrecision(3));                      // 3 significant figures
+const fmtGamma = (v) => `γ = ${fmtSigned(v)}`;
 function lerpSeries(A, B, t) {
     if (!A || !B) return B;
     return { ...B, x: lerpArr(A.x, B.x, t), y: lerpArr(A.y, B.y, t), lo: lerpArr(A.lo, B.lo, t), hi: lerpArr(A.hi, B.hi, t) };
@@ -304,6 +309,10 @@ export function render(container, data, opts = {}) {
         for (const s of c.series) {
             marks.push(Plot.line(zip(c.q, s.y), { x: "x", y: "y", stroke: s.color, strokeWidth: 2.1 }));
         }
+        // the point pointed at along a curve (the nearest in x, then of the series the nearer)
+        marks.push(Plot.tip(c.series.flatMap((s) => zip(c.q, s.y).map((d) => ({ ...d, series: s.label }))),
+            Plot.pointerX({ x: "x", y: "y", title: (d) => `${d.series}\n${pct1(d.x)} of candidates nominated\n`
+                + `${pct1(d.y)} of observed captured` })));
         return Plot.plot(base(width, {
             x: ax({ label: c.xlabel, domain: [0, 1], grid: false }),
             y: ax({ label: c.ylabel, domain: [0, 1], grid: true, labelAnchor: "center" }),
@@ -352,7 +361,7 @@ export function render(container, data, opts = {}) {
         // the line at sparse bins rather than bridging the noisy tails; the dots (and the log scale) take only
         // the finite, positive points.
         const dom = gammaDomain(p.xdomain);
-        const ratioPts = ptsIn(zip(p.g, p.ratio), dom);
+        const ratioPts = ptsIn(p.g.map((x, i) => ({ x, y: p.ratio[i], k: p.kimura[i] })), dom);
         const ratioDots = ratioPts.filter((d) => d.y != null && d.y > 0);
         const kim = ptsIn(zip(p.g, p.kimura), dom).filter((d) => d.y != null && d.y > 0);
         const marks = [
@@ -360,7 +369,9 @@ export function render(container, data, opts = {}) {
             Plot.ruleX(p.drift ?? [-1, 1], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
             Plot.line(kim, { x: "x", y: "y", stroke: p.kimuraColor, strokeWidth: 1.8, strokeDasharray: "5,4" }),
             Plot.line(ratioPts, { x: "x", y: "y", stroke: p.color, strokeWidth: 1.6 }),
-            Plot.dot(ratioDots, { x: "x", y: "y", fill: p.color, r: 2.3 }),
+            Plot.dot(ratioDots, { x: "x", y: "y", fill: p.color, r: 2.3, tip: true,
+                title: (d) => `${fmtGamma(d.x)}\nfixed / available = ${sig3(d.y)}`
+                    + (d.k != null && d.k > 0 ? `\nKimura φ(γ) = ${sig3(d.k)}` : "") }),
         ];
         return Plot.plot(base(width, {
             x: ax({ label: p.xlabel, domain: dom, grid: false }),
@@ -382,6 +393,8 @@ export function render(container, data, opts = {}) {
     // the synonymous rate and a γ < 0 class below it.
     const seriesPts = (sr, dom) => sr ? ptsIn(sr.x.map((x, i) => ({ x, y: sr.y[i], lo: sr.lo?.[i], hi: sr.hi?.[i] }))
         .filter((d) => d.x != null && d.y != null && d.y > 0), dom) : [];
+    const dndsTip = (d) => `${d.name}\n${fmtGamma(d.x)}\ndN/dS = ${sig3(d.y)}`
+        + (d.lo > 0 && d.hi > 0 ? ` [${sig3(d.lo)}, ${sig3(d.hi)}]` : "");
     function plotGammaDnds(width, pan, ydom) {
         const p = pan.gammaDnds;
         const dom = gammaDomain(p.xdomain);
@@ -397,6 +410,9 @@ export function render(container, data, opts = {}) {
                 strokeWidth: 1.2, strokeOpacity: 0.8 }),
             Plot.dot(test, { x: "x", y: "y", stroke: p.heldoutColor, fill: bg, strokeWidth: 1.8, r: 3.4 }),
             Plot.dot(all, { x: "x", y: "y", fill: p.color, r: 2.4 }),
+            // one tip mark over both series: a mark's own tip does not give way to another mark's
+            Plot.tip([...test.map((d) => ({ ...d, name: "held-out branches" })),
+                ...all.map((d) => ({ ...d, name: "all branches" }))], Plot.pointer({ x: "x", y: "y", title: dndsTip })),
         ];
         return Plot.plot(base(width, {
             x: ax({ label: p.xlabel, domain: dom, grid: false }),
@@ -421,6 +437,7 @@ export function render(container, data, opts = {}) {
     function plotDnds(width, pan, doms) {
         const L = pan.dnds;
         const color = Object.fromEntries(L.clades.map((c) => [c.key, c.color]));
+        const cladeName = Object.fromEntries(L.clades.map((c) => [c.key, c.label]));
         const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i] }))
             .filter((d) => d.x > 0 && d.y > 0);
         const tk = (d) => (d ? { domain: d, ticks: logTicks(d, [1, 2, 5]) } : {});
@@ -434,7 +451,9 @@ export function render(container, data, opts = {}) {
                 ...axisFrame(),
                 ...(one ? [Plot.line(one, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
                 Plot.dot(pts, { x: "x", y: "y", r: "s", fill: (d) => color[d.c] ?? MUTED, fillOpacity: 0.55,
-                    stroke: bg, strokeWidth: 0.4, clip: true }),
+                    stroke: bg, strokeWidth: 0.4, clip: true, tip: true,
+                    title: (d) => `${cladeName[d.c] ?? d.c}\nexpected dN/dS = ${sig3(d.x)}\n`
+                        + `empirical dN/dS = ${sig3(d.y)}\n${Math.round(d.s).toLocaleString("en-US")} synonymous changes` }),
                 ...(L.rho != null ? [Plot.text([`ρ = ${fmtSigned(L.rho)}`], {
                     frameAnchor: "top-left", dx: 8, dy: 8, fontSize: 13, fill: INK,
                     stroke: bg, strokeWidth: 3, paintOrder: "stroke" })] : []),
@@ -609,7 +628,7 @@ export function render(container, data, opts = {}) {
             if (span) el.style.gridColumn = "1 / -1";
             else if (twoCol && PANELS[i - 1]?.group !== d.group) el.style.gridColumnStart = "1";   // a group opens a row
             const width = span ? Math.floor(totalWidth) : panelWidth;
-            slot.appendChild(d.plot(width, P, YDOM[d.key]));
+            slot.appendChild(tipsOverflow(d.plot(width, P, YDOM[d.key])));
             grid.append(el);
             return { d, el, head, slot, width };
         });
@@ -640,7 +659,7 @@ export function render(container, data, opts = {}) {
             if (token !== animToken) return;        // superseded by another toggle or a redraw
             const t = Math.min(1, (now - t0) / TWEEN_MS);
             const fp = t >= 1 ? to : lerpPanels(from, to, easeInOut(t));
-            for (const sl of slots) sl.slot.replaceChildren(sl.d.plot(sl.width, fp, YDOM[sl.d.key]));
+            for (const sl of slots) sl.slot.replaceChildren(tipsOverflow(sl.d.plot(sl.width, fp, YDOM[sl.d.key])));
             if (t < 1) requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
