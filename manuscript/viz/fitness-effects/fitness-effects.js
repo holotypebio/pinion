@@ -283,7 +283,9 @@ export function render(container, data, opts = {}) {
     // --- A: per-fixation info-gain (step histograms) ---
     function plotInfogain(width, pan, ydom) {
         const g = pan.infogain;
-        const marks = [...axisFrame(), Plot.ruleX([g.zero ?? 0], { stroke: INK, strokeWidth: 1.2 })];
+        // the zero baseline, dashed as the drift and neutral references of C and D
+        const marks = [...axisFrame(),
+            Plot.ruleX([g.zero ?? 0], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 })];
         for (const s of g.series) {
             marks.push(Plot.line(stepPoints(s.bins), { x: "x", y: "y", stroke: s.color, strokeWidth: 1.8, clip: true }));
         }

@@ -468,7 +468,7 @@ export function render(container, data, opts = {}) {
             y: ax({ label: null, domain: rows, padding: 0.25 }),
             marks: [
                 Plot.frame({ anchor: "bottom", stroke: INK }),
-                Plot.ruleX([0], { stroke: INK, strokeOpacity: 0.6 }),
+                Plot.ruleX([0], { stroke: INK, strokeDasharray: "2,3", strokeOpacity: 0.7 }),
                 Plot.ruleY(band, { y: "y", x1: "q05", x2: "q95", stroke: C3, strokeOpacity: 0.35, strokeWidth: 7 }),
                 Plot.ruleY(band, { y: "y", x1: "q25", x2: "q75", stroke: C3, strokeOpacity: 0.75, strokeWidth: 7 }),
                 Plot.tickX(band, { y: "y", x: "q50", stroke: bg, strokeWidth: 1.5 }),
