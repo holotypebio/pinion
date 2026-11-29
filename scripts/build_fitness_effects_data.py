@@ -210,6 +210,15 @@ def _dnds_panels(dn, model):
         "s": [r[ix["S"]] for r in rows], "clade": [r[ix["clade"]] for r in rows], "clades": clades,
         "tileSyn": dn["tiles"]["K"], "rho": round(dn["stats"]["tiles"][model]["spearman"], 4),
     }
+    # For the tile's tip: its dominant family, as an index into ``families`` (null where the seam fell back to the
+    # clade for want of a family), and the median γ of its nonsynonymous fixations (null: it has none).
+    fams = [None if r[ix["family"]] in color else r[ix["family"]] for r in rows]
+    tiles["families"] = sorted({f for f in fams if f})
+    at = {f: i for i, f in enumerate(tiles["families"])}
+    tiles["family"] = [at.get(f) for f in fams]
+    gmed = "gmed_full" if model == "full" else "gmed_add"
+    if gmed in ix:
+        tiles["g"] = [None if r[ix[gmed]] is None else round(r[ix[gmed]], 2) for r in rows]
     return gamma_dnds, tiles, _ridges_panel(dn, model, color)
 
 

@@ -24,7 +24,8 @@ additive baseline (gamma_add = beta_i(v) - beta_i(r), context_gain.json):
   tree tiles     The tree cut bottom-up into disjoint contiguous tiles, each closed once it holds >= K
                  synonymous changes. Per tile: empirical omega = N / E0 against the exact model expectation
                  sum_b n_syn,b * Z_p / mu_p(syn) / E0, with Z_p = sum_NS mu phi(gamma) (plus the focal node's
-                 own omega). Spearman rho, within-clade rho, and per-clade pooled omegas; robustness on
+                 own omega, and the median gamma of the tile's own nonsynonymous fixations, for the figure's
+                 tips). Spearman rho, within-clade rho, and per-clade pooled omegas; robustness on
                  internal-only, short-only (<= 10 subs, the training cap) and held-out-only tiles.
   clade fixed    Per major clade, the gamma of observed nonsynonymous fixations on short branches (the panel C
                  set): median, the adaptive share beyond the drift barrier (gamma > 1) and a 0.25-wide histogram
@@ -454,6 +455,13 @@ def run(args):
                 wcl[clade[i]] += s
                 wfa[fam[i]] += s
             focal = top if top in row_of else int(tree.parent[top])
+            inside = np.zeros(n, dtype=bool)
+            inside[mem] = True
+            gmed = {}                           # median gamma over the tile's N nonsyn fixations (all its branches)
+            for m in MODELS:
+                ob, og = obs[m]
+                g = og[inside[ob]]
+                gmed[m] = float(np.median(g)) if g.size else math.nan
             rows.append({"root": tree.ids[top], "clade": wcl.most_common(1)[0][0], "family": wfa.most_common(1)[0][0],
                          "n_branches": int(mem.size), "N": int(n_ns[mem].sum()), "S": int(S),
                          "E0": float(E0[mem].sum()), "EZ_full": float(EZ["full"][mem].sum()),
@@ -462,7 +470,8 @@ def run(args):
                          if focal in row_of else math.nan,
                          "focal_add": float(P["additive"]["Z"][row_of[focal]] / P["additive"]["M"][row_of[focal]])
                          if focal in row_of else math.nan,
-                         "test_frac": float(n_syn[mem][test[mem]].sum() / S) if S > 0 else 0.0})
+                         "test_frac": float(n_syn[mem][test[mem]].sum() / S) if S > 0 else 0.0,
+                         "gmed_full": gmed["full"], "gmed_add": gmed["additive"]})
         return rows
 
     def tile_stats(rows, label, seed):
@@ -494,7 +503,7 @@ def run(args):
                              ("test", usable & test, args.test_tile_syn)):
         robust[name] = {"K": k_, **tile_stats(tile_rows(member, k_), f"{name}, K={k_}", args.seed)}
     cols = ["root", "clade", "family", "n_branches", "N", "S", "E0", "EZ_full", "EZ_add", "focal_full", "focal_add",
-            "test_frac"]
+            "test_frac", "gmed_full", "gmed_add"]
     out["tiles"] = {"K": K, "columns": cols,
                     "rows": [[r[c] if isinstance(r[c], (str, int)) else _f(r[c], 5) for c in cols] for r in rows]}
     out["stats"] = {"tiles": stats_t, "robustness": robust}

@@ -21,8 +21,10 @@
 //     propensity:{ xlabel, ylabel, xdomain, drift, color, kimuraColor, min_count, g:[...], ratio:[...], kimura:[...] },
 //     gammaDnds?:{ xlabel, ylabel, xdomain, ref, color, heldoutColor, kimuraColor, phi:{g:[...],y:[...]},
 //                  all:{x,y,lo,hi,n}, test:{x,y,lo,hi,n} }            (per gamma bin; null where unreported)
-//     dnds?:     { xlabel, ylabel, tileSyn, rho, x:[...], y:[...], s:[...], clade:[...], clades:[{key,label,color}] }
-//                  (rho: Spearman correlation of tile x and y, shown as an inset)
+//     dnds?:     { xlabel, ylabel, tileSyn, rho, x:[...], y:[...], s:[...], g?:[...], clade:[...],
+//                  clades:[{key,label,color}], family?:[...], families?:[...] }
+//                  (rho: Spearman correlation of tile x and y, shown as an inset; for a tile's tip, g: its median γ
+//                  over its nonsynonymous fixations, and family: its dominant family, an index into families)
 //     ridges?:   { xlabel, xdomain, g:[...], rows:[{key,label,color,n,median,dnds,y:[...]}] }
 //                  (y: each clade's smoothed fixed-γ density on the shared grid g)
 //   },
@@ -440,7 +442,8 @@ export function render(container, data, opts = {}) {
         const L = pan.dnds;
         const color = Object.fromEntries(L.clades.map((c) => [c.key, c.color]));
         const cladeName = Object.fromEntries(L.clades.map((c) => [c.key, c.label]));
-        const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i] }))
+        const pts = L.x.map((x, i) => ({ x, y: L.y[i], s: L.s[i], c: L.clade[i], g: L.g?.[i],
+            family: L.families?.[L.family?.[i]] }))
             .filter((d) => d.x > 0 && d.y > 0);
         const tk = (d) => (d ? { domain: d, ticks: logTicks(d, [1, 2, 5]) } : {});
         // the 1:1 line over the values both axes show
@@ -454,8 +457,10 @@ export function render(container, data, opts = {}) {
                 ...(one ? [Plot.line(one, { x: (d) => d, y: (d) => d, stroke: MUTED, strokeDasharray: "4,3" })] : []),
                 Plot.dot(pts, { x: "x", y: "y", r: "s", fill: (d) => color[d.c] ?? MUTED, fillOpacity: 0.55,
                     stroke: bg, strokeWidth: 0.4, clip: true, tip: true,
-                    title: (d) => `${cladeName[d.c] ?? d.c}\nexpected dN/dS = ${sig3(d.x)}\n`
-                        + `empirical dN/dS = ${sig3(d.y)}\n${Math.round(d.s).toLocaleString("en-US")} synonymous changes` }),
+                    title: (d) => `${d.family ? `${d.family} (${cladeName[d.c] ?? d.c})` : cladeName[d.c] ?? d.c}\n`
+                        + `expected dN/dS = ${sig3(d.x)}\n`
+                        + `empirical dN/dS = ${sig3(d.y)}\n${Math.round(d.s).toLocaleString("en-US")} synonymous changes`
+                        + (d.g != null ? `\nmedian fixed γ = ${fmtSigned(d.g)}` : "") }),
                 ...(L.rho != null ? [Plot.text([`ρ = ${fmtSigned(L.rho)}`], {
                     frameAnchor: "top-left", dx: 8, dy: 8, fontSize: 13, fill: INK,
                     stroke: bg, strokeWidth: 3, paintOrder: "stroke" })] : []),

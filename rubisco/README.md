@@ -378,7 +378,8 @@ are made, for the full model and the additive baseline:
 - **Per γ class (`#fig:rubisco-fitness-effects` panel D).** Observed nonsynonymous fixations over that neutral expectation, per unit γ
   bin, against φ(γ) unscaled. Computed for all branches and for held-out branches, with family-bootstrap CIs.
 - **Tree tiles (`#fig:rubisco-dnds` panel A).** The tree is cut bottom-up into disjoint tiles of at least 200 synonymous changes.
-  Each tile's empirical dN/dS is compared with the model's exact expectation from its parents' DFEs. The script
+  Each tile's empirical dN/dS is compared with the model's exact expectation from its parents' DFEs. Each tile also
+  carries the median γ of its own nonsynonymous fixations, which the figure shows in the tile's tooltip. The script
   also reports per-clade pooled values, and robustness on internal-only, short-only and held-out-only tiles.
 - **Fixed γ per clade (`#fig:rubisco-dnds` panel B).** Per major clade, the γ of nonsynonymous fixations on short branches (the
   `#fig:rubisco-fitness-effects` panel C set): median, adaptive share (γ > 1) and a 0.25-wide histogram, which the figure builder smooths into a
