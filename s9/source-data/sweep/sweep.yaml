@@ -18,7 +18,8 @@
 # 2026-10-09. The earlier H100 anchor run s9_pseudo5_s20k gave byte-identical DFE medians at step 0
 # but info-gain differing ~0.1-0.4% (cross-hardware float rounding) — hence the same-hardware re-run.
 
-manifold_ref: "65c6db7"              # branch card-curve-dfe; the DFE card-curve fields exist only here (not 05f5450)
+manifold_ref: "v1.0.0"               # the public release, which has the DFE card-curve fields. The committed sweep
+                                     # trained at 65c6db7 (Provenance, above), a commit from before the release
 base_config: "configs/s9.yaml"       # the clean recipe each arm overrides (relative to the s9/ run cwd)
 
 corpus:

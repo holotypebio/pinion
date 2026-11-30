@@ -320,7 +320,8 @@ context-free arm's one-line curves are not promoted, since it has no training cu
 ## Validation of this reorganization
 
 On 2026-10-24, both primaries were independently evaluated on conatus's H100 from the checkpoint and
-config hashes in the manifests, using manifold `b7d54500306e5b2eaab5a621fcfd30a1fa9316ed`, PyTorch
+config hashes in the manifests, using manifold `b7d54500306e5b2eaab5a621fcfd30a1fa9316ed` (a commit from
+before manifold's public release, whose history is not public), PyTorch
 2.9.1+cu128 and batch size 64. The resulting scores reproduced both headline means and confidence
 intervals above. Their provenance is recorded in `scores.json` and `benchmark.json` under
 `_meta.primary_source`. The existing antiGen predictions and curves were retained, so the comparison

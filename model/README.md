@@ -115,7 +115,7 @@ brew install python@3.12 awscli zstd                          # macOS: Python 3.
 git clone https://github.com/holotypebio/pinion.git && cd pinion
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt                                # snakemake, numpy, torch (CPU/MPS), ...
-git clone git@github.com:holotypebio/manifold.git ../manifold   # source of the host's manifold installs
+git clone https://github.com/holotypebio/manifold.git ../manifold  # source of the host's manifold installs
 aws sso login --profile holotype                                # about weekly
 aws sts get-caller-identity
 ```

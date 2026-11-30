@@ -16,7 +16,7 @@
 # Paths are relative to the run cwd, the analysis dir (`trellis/`):
 #   cd trellis && manifold train-card --config configs/trellis.yaml train.run_name=<run> ...
 #
-# Consumed by CardRunConfig (manifold trellis-qknorm: src/manifold/train_native/config_card.py).
+# Consumed by CardRunConfig (manifold: src/manifold/train_native/config_card.py).
 model:
   kind: small                               # from-scratch contour MaskedAAModel geometry (models/small_mlm.py)
   d_model: 256
