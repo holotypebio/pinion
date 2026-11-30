@@ -16,9 +16,9 @@
 # ablation.json (the table) and scores.json + curves/ (the per-fixation rows and training curves the table is
 # built from), all promoted by hand.
 
-manifold_ref: "40cf93a"              # branch s9-ablation off card-curve-dfe (418d96d); adds the three levers. The
-                                     # primary was trained at 65c6db7 (tag s9-primary-65c6db7, config.yaml), which
-                                     # 418d96d differs from only in callbacks.py.
+manifold_ref: "v1.0.0"               # the public release, which has the three levers. The committed arms trained
+                                     # at 40cf93a and the primary at 65c6db7, commits from before the release,
+                                     # whose history is not public. scores.json and ablation.json record 40cf93a.
 base_config: "configs/rubisco.yaml"  # the primary recipe, relative to the rubisco/ run cwd
 
 corpus:

@@ -39,22 +39,23 @@ aws_no_sign_request: false
 # Install it on a CUDA / H100 host; pin the exact version used to produce the committed bundle.
 manifold:
   repo: "git+https://github.com/holotypebio/manifold.git"
-  ref: "65c6db7"        # tag s9-primary-65c6db7 (was branch card-curve-dfe, one commit past main 05f5450): logs
-                        # train/test DFE mean/median/frac>0 on the card curve + adds train.card_eval_dfe_train_limit.
-                        # Required by the S9 recipe sweep + the committed s9 bundle curve.
+  ref: "v1.0.0"         # the public release. It logs train/test DFE mean/median/frac>0 on the card curve and has
+                        # train.card_eval_dfe_train_limit, which the S9 recipe sweep and the committed s9 bundle
+                        # curve need. The committed S9 and Rubisco models were trained at 65c6db7, a commit from
+                        # before the release, whose history is not public.
   torch_index: "https://download.pytorch.org/whl/cu128"
 
 # Trellis: lattice-protein (trellis-v2) next-substitution modeling — the three lattice figures (thinning, lambda,
 # interaction), the scaling figure and the climb figure: MLM bases trained from scratch, then fine-tuned on top,
 # through manifold's kind=small train-card path.
 trellis:
-  manifold_ref: "4367325"                          # manifold branch trellis-qknorm (holotypebio/manifold PR #5, two
-                                                   # commits on main 0da19b6): model.kind: small in train-card,
-                                                   # data.lazy, model.init_from, train.tf32, model.qk_norm,
-                                                   # model.mu_qk_norm. The committed cards trained at 85c962c (tag
-                                                   # trellis-v2-85c962c), this branch before its squash: a small CPU
-                                                   # base + fine-tune trains bit-identically under both. Trellis only —
-                                                   # s9 and rubisco keep manifold.ref above
+  manifold_ref: "v1.0.0"                           # the public release, which has what this recipe sets:
+                                                   # model.kind: small in train-card, data.lazy, model.init_from,
+                                                   # train.tf32, model.qk_norm, model.mu_qk_norm. The committed cards
+                                                   # trained at 85c962c, a commit from before the release, whose
+                                                   # history is not public. A small CPU base + fine-tune trained
+                                                   # bit-identically there and at 4367325, the commit the release
+                                                   # was cut from
   trellis_version: "1.0.0"                         # trellis-protein on PyPI (genetic code + fold oracle), used by
                                                    # data prep: pip install trellis-protein==1.0.0
   upstream_s3: "s3://holotypebio-pinion/trellis/upstream"  # the public trellis-v2 release (holotypebio/trellis

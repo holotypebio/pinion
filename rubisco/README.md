@@ -158,8 +158,8 @@ cp rubisco/data/context/dnds.json rubisco/source-data/fitness-effects/
 
 ### 7. Model ablation (host, then laptop)
 
-The ablation needs a second manifold environment at `ablation.yaml`'s `manifold_ref` (`40cf93a`, branch
-`s9-ablation`), which adds the three flags the arms set. It runs on the step-4 host, which already holds the
+The ablation needs a second manifold environment at `ablation.yaml`'s `manifold_ref` (`v1.0.0`), which has the
+three flags the arms set. It runs on the step-4 host, which already holds the
 inputs and the primary's weights. The dispatcher checks those weights against `weights.sha256` in `ablation.yaml`.
 After a retrain, first set that value to the new sha256 in `model.pin.yaml`, then re-ship the file with
 `rsync -aR rubisco/source-data/ablation/ablation.yaml $HOST:pinion/`. The host can run the ablation
@@ -464,9 +464,8 @@ amino-acid changes. `ablation.json` also carries `code_only`, the information ga
 that grid (a flat distribution over the reachable codon changes, no model) — the part of every arm's
 amino-acid-space number that is reachability rather than prediction.
 
-The arms train and score on a CUDA host with manifold ref `40cf93a` (branch `s9-ablation`, off the DFE-capable
-`card-curve-dfe`), which adds the three flags the arms set; the primary itself was trained at `65c6db7`, which
-differs from that branch's base only in `callbacks.py`. `scripts/run_ablation.sh` is the driver, shared with the
+The arms train and score on a CUDA host with manifold `v1.0.0`, which has the three flags the arms set. The
+committed arms were trained at `40cf93a` and the primary at `65c6db7`, commits from before manifold's release. `scripts/run_ablation.sh` is the driver, shared with the
 S9 ablation like the two laptop builds. It is resumable at both steps (it skips an arm whose curve already reaches
 that arm's own step count, and one whose `strat.json` exists), and it guards the corpus sha and the primary
 weights' sha before starting. Measured end to end, the original six arms (before `lambda1`, the λ-profile arms

@@ -5,8 +5,9 @@ scoring primitives (`candidates.py`, `mu_head.py`) come from `manifold`. Keep th
 
 ## From `manifold` (the scoring tool)
 
-**Verbatim copies** from `github.com/holotypebio/manifold` at the ref pinned in `../../config.yaml`
-(`manifold.ref`, currently `65c6db7`), used by the laptop-side context-dependence analysis
+Copies from `github.com/holotypebio/manifold`, taken at `65c6db7`, the commit the S9 and Rubisco models were
+trained at, before manifold's public release (`manifold.ref` in `../../config.yaml`, now `v1.0.0`). They are
+used by the laptop-side context-dependence analysis
 (`rubisco/scripts/context_gain.py`) so it reproduces the frozen model's candidate pools and mutation supply
 WITHOUT importing manifold or loading the ESMC trunk:
 
@@ -17,6 +18,9 @@ WITHOUT importing manifold or loading the ESMC trunk:
 - **`mu_head.py`** = `src/manifold/models/mu_head.py` — the DNA-only `MuHead` (no ESMC). Loaded with the
   `mu_head.*` tensors from the trained checkpoint, its CPU forward reproduces the contextual mutation supply μ
   = `exp(u − mean(u))` (validated to ~1e-4 against the GPU `dump_mu.py` output).
+
+At `v1.0.0`, `candidates.py` is byte-identical to manifold's `genetic_code.py`. Manifold's `mu_head.py` has since
+gained an optional QK-LayerNorm layer (`qk_norm`, off unless set), which the copy here does not have.
 
 If `manifold.ref` is bumped, re-check `git diff <old> <new> -- src/manifold/data/genetic_code.py
 src/manifold/models/mu_head.py` is empty before trusting these, and re-run `context_gain.py self-test`.

@@ -3,7 +3,7 @@
 The data behind the manuscript's three lattice figures (`#fig:thinning`, `#fig:lambda`, `#fig:interaction`), its
 scaling figure (`#fig:scaling`) and its climb figure (`#fig:climb`, the λ\* model followed along lineages as they climb
 to a fitness peak). Amino-acid trunks are trained on the trellis-v2 lattice-protein corpus with
-[`manifold`](https://github.com/holotypebio/manifold) `train-card` (`model.kind: small`, branch `trellis-qknorm`)
+[`manifold`](https://github.com/holotypebio/manifold) `train-card` (`model.kind: small`)
 in two stages. First, MLM bases are trained from scratch by masked-language modeling on a thinned or raw MLM stream.
 Then each base is fine-tuned with the combined objective `L = (1-λ)·L_MLM + λ·L_subst` (next-substitution prediction),
 as the paper later fine-tunes ESMC. Each trained trunk is scored with the lattice report card. Two metrics, information

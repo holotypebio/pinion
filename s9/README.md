@@ -53,7 +53,9 @@ There are three tiers:
 Run commands from the repo root: the laptop checkout, or `~/pinion` on the host. Blocks say which
 machine runs them. Snakemake targets go **before** `--config`, since everything after it is parsed as config.
 
-The primary and sweep use `~/manifold` at `65c6db7`; the ablation uses `~/manifold-ablation` at `40cf93a`.
+The primary and sweep use `~/manifold`, and the ablation a second export, `~/manifold-ablation`. Both are manifold
+`v1.0.0`, its public release. The committed results were trained before that release, at `65c6db7` (primary and
+sweep) and `40cf93a` (ablation), commits whose history is not public.
 
 In each laptop shell used below, set:
 
@@ -111,7 +113,7 @@ Specific to S9:
 
 ### 6. Recipe sweep (host, then laptop; optional)
 
-This rebuilds all six 20,000-step curves using the primary's `~/manifold` environment at `65c6db7`. It needs the
+This rebuilds all six 20,000-step curves using the primary's `~/manifold` environment. It needs the
 broad atlas stream as well as the staged narrow stream. The committed sweep ran on an 8×A100-80GB host; the
 default below runs arms sequentially on one 80 GB GPU. `GPUS=N` uses N lanes, one arm per GPU.
 
@@ -153,7 +155,7 @@ failed pull from promoting an older staged set.
 ### 7. Model ablation (host, then laptop; optional)
 
 The twelve-arm ablation uses a separate manifold export at `source-data/ablation/ablation.yaml`'s `manifold_ref`
-(`40cf93a`), which implements its additional model switches. It reuses the step-2 inputs and primary weights.
+(`v1.0.0`), which implements its additional model switches. It reuses the step-2 inputs and primary weights.
 The dispatcher checks the corpus and primary-weight hashes before starting.
 
 After a retrain, first update **only** `weights.sha256` in `s9/source-data/ablation/ablation.yaml` to the new
@@ -323,7 +325,7 @@ so arms are directly comparable. The narrow MLM stream is tree-sourced from the 
 `auspice.json` (`model_narrow_mlm_corpus`, sha-verified against the same sha as `sweep.yaml` so it can't diverge from the corpus
 the sweep trained on). Reproduce step 6 fetches the broad stream, runs the sweep and stages all six complete
 curves before explicit promotion. The dispatcher is resumable, skipping completed arms, and uses the same
-DFE-capable manifold ref as the primary (`65c6db7`, tag `s9-primary-65c6db7`). The committed sweep's provenance
+DFE-capable manifold ref as the primary (`v1.0.0`). The committed sweep's provenance
 and hardware-rounding comparison are recorded in `sweep.yaml`.
 
 The `card-curve` viz component (`manuscript/viz/card-curve/`) renders the 3×4 grid (A–L): rows are the three lever views
@@ -395,8 +397,8 @@ single amino-acid changes. `ablation.json` also carries `code_only`, the informa
 alone on that grid (a flat distribution over the reachable codon changes, no model) — the part of every arm's
 amino-acid-space number that is reachability rather than prediction.
 
-Reproduce step 7 runs the arms with manifold ref `40cf93a` (branch `s9-ablation`, off the DFE-capable
-`card-curve-dfe`), which adds the three flags the arms set. `scripts/run_ablation.sh` is shared with the Rubisco
+Reproduce step 7 runs the arms with manifold `v1.0.0`, which has the three flags the arms set. The committed arms
+were trained at `40cf93a`, before the release. `scripts/run_ablation.sh` is shared with the Rubisco
 ablation, as are the two laptop builds. It skips training when an arm's curve reaches its step count and its
 final model exists, and skips scoring when its `strat.json` exists. The committed seam is the joined per-fixation scores
 and card curves; the ablation table is rebuilt from those on the laptop.
