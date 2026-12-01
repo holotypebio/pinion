@@ -11,15 +11,17 @@ date: 2026-11-28
 updated: 2026-11-30
 correspondence: hello@holotype.org
 version:
-  name: v1.0.1
-  url: https://github.com/holotypebio/pinion/releases/tag/v1.0.1
+  name: v1.0.2
+  url: https://github.com/holotypebio/pinion/releases/tag/v1.0.2
 kind: paper
 links:
   - name: holotype.org
     url: https://holotype.org/posts/pinion
   - name: github.com
     url: https://github.com/holotypebio/pinion
-citation: "Holotype. 2026. Next-substitution prediction maps protein fitness landscapes. bioRxiv."  
+  - name: biorxiv.org
+    url: https://www.biorxiv.org/content/10.64898/2026.11.28.769825   
+citation: "Holotype. 2026. Next-substitution prediction maps protein fitness landscapes. bioRxiv: 2026.11.28.769825."  
 visibility: public
 url: https://holotype.org/posts/pinion/
 card: figures/card.png
