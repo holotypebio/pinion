@@ -8,9 +8,11 @@ authors:
   - name: Zehui Li
   - name: Sanjay Srivatsan
 date: 2026-11-28
+updated: 2026-11-30
+correspondence: hello@holotype.org
 version:
-  name: v1.0.0
-  url: https://github.com/holotypebio/pinion/releases/tag/v1.0.0
+  name: v1.0.1
+  url: https://github.com/holotypebio/pinion/releases/tag/v1.0.1
 kind: paper
 links:
   - name: holotype.org
@@ -19,6 +21,8 @@ links:
     url: https://github.com/holotypebio/pinion
 citation: "Holotype. 2026. Next-substitution prediction maps protein fitness landscapes. bioRxiv."  
 visibility: public
+url: https://holotype.org/posts/pinion/
+card: figures/card.png
 ---
 
 # Abstract
@@ -620,7 +624,7 @@ Code for data ingest and phylogenetics of Rubisco is available at [github.com/ho
 
 All data, analysis workflows and figure generation code are available in the GitHub repo [github.com/holotypebio/pinion](https://github.com/holotypebio/pinion).
 Model training is orchestrated with the public repo [github.com/holotypebio/manifold](https://github.com/holotypebio/manifold).
-Training and evaluation corpora and model checkpoints are available from [s3://holotypebio-pinion](s3://holotypebio-pinion) as detailed in the Pinion repo.
+Training and evaluation corpora and model checkpoints are available from `s3://holotypebio-pinion` as detailed in the Pinion repo.
 
 # Acknowledgements
 

@@ -49,6 +49,14 @@ press pdf .      # build + headless-print → dist/pinion.pdf (US letter, 0.65in
 
 `press figures` writes `figures/<slug>.png` (the `#fig:<slug>` label) as each figure's automatic static fallback, and skips any figure with an explicit `static=` override. `figures`/`pdf` use headless Chromium — install it once with `npx playwright install chromium`.
 
+## Link preview
+
+`card:` in the front matter names `figures/card.png`, the image a link to the paper shows when it is posted, and `url:` the page it is posted for. The card is the title beside Figure 9A's preference space, drawn from that figure's data. Redraw it when the title or the data changes (the title's face is licensed, and comes with press's holotype theme):
+
+```sh
+../scripts/build_card.py --title-font ../../press/themes/holotype/fonts/licensed/martina-plantijn-regular.woff2
+```
+
 ## LaTeX
 
 For a journal-grade PDF, `press tex` emits a LaTeX source that `\includegraphics` the same `figures/<slug>.png` images and cites `pinion.bib` through `plos.bst`, so references come out in PLOS style.
