@@ -1,0 +1,84 @@
+# Spike model ablation — the single source of truth for the manuscript's spike ablation arms.
+#
+# Read by BOTH scripts/run_ablation.sh (the GPU dispatcher, run as `run_ablation.sh spike`) and
+# scripts/build_ablation_{scores,table}.py (the laptop build), so arm definitions live in exactly one place.
+# Covers the three spike arms reported in Table 1 (`tbl:model-comparison`): the primary recipe, the pure
+# substitution objective (`lambda1`), and amino-acid-space training (`aa`).
+#
+# The primary model is ESMC 600M fine-tuned on the SARS-CoV-2 spike S1 corpus, co-trained at λ=0.5 against
+# the narrow spike MLM corpus for ~1 epoch (10,000 steps at batch 16), with a contextual mutation-spectrum head
+# and the Kimura fixation law: configs/spike.yaml, unmodified. Each arm changes ONE lever against it and is
+# scored on the same held-out split, so the table reads as a decomposition of the headline numbers.
+#
+# Weights are not published: the per-fixation scores are the seam, as for the S9 and rubisco ablations. What
+# is committed is ablation.json (the table) and scores.json + curves/ (the per-fixation rows and training
+# curves the table is built from), all promoted by hand.
+
+manifold_ref: "v1.0.0"               # the public release, which has the ablation levers. The committed arms trained
+                                     # and scored at b7d5450, a commit from before the release whose history is not
+                                     # public. scores.json and ablation.json record b7d5450.
+base_config: "configs/spike.yaml"    # the primary recipe, relative to the spike/ run cwd
+
+corpus:
+  path: "data/substitutions.jsonl.zst"                                   # the pool of the one spike source (= its records)
+  decompressed_sha256: "498ecff2549944ddee68871533a1445e52650fc5a51039a0f11c9bd14d61d1b9"
+  records: 188978                                                        # 154,268 train / 34,710 test
+  nonsyn: {train: 93966, test: 22320}                                    # observed-nonsynonymous records per split
+
+weights:                             # the primary is scored from its pinned weights, not retrained
+  run: spike
+  path: "data/weights/spike.safetensors"
+  sha256: "3cd6f77c9605b897bec898677dd703a278267a0dfa24dba43120ae49fa9dd3e2"   # = source-data/model.pin.yaml
+  pin: "source-data/model.pin.yaml"
+
+# Overrides applied to EVERY trained arm (OmegaConf dotlist, appended after --config). save_steps is set to
+# never so no 2.3 GB intermediate checkpoints accumulate; trainer.save_model() still writes the final
+# model.safetensors, which is the checkpoint each arm is scored from.
+shared_overrides:
+  train.save_steps: 1000000
+
+# Δ vs the primary is paired on the same fixations; the interval comes from resampling HELD-OUT CLADES, not
+# fixations, because fixations within a clade share ancestry and often a parent sequence, so they are not
+# independent. A clade is a maximal connected block of held-out nodes: its root is a held-out node whose
+# parent is not held out. The spike tree holds 81 held-out clades (80 containing at least one nonsynonymous
+# fixation). Mirrors s9 and rubisco ablations.
+bootstrap:
+  unit: heldout_clade
+  reps: 2000
+  seed: 0
+
+# Arms. `train: false` scores an existing checkpoint; otherwise the dispatcher trains one with `overrides` on
+# top of shared_overrides and then scores it with the SAME overrides (eval-card takes its flags from the
+# config, not from the checkpoint). Every arm is a row of the table.
+arms:
+  - id: primary
+    label: "Primary (committed recipe)"
+    train: false
+    ckpt: "data/weights/spike.safetensors"
+    overrides: {}
+    lambda: 0.5
+    note: "the committed spike model; anchor reproducing the committed strat.json and benchmark primary scores"
+
+  - id: lambda1
+    label: "Pure substitution objective (no MLM co-training)"
+    train: true
+    run: spike_lambda1
+    overrides: {loss.lambda_subst: 1, train.run_name: spike_lambda1}
+    lambda: 1
+    note: >
+      moves the co-train mix from λ=0.5 to λ=1: the substitution loss alone, with L_MLM weighted to zero (the
+      narrow spike MLM forward still runs). One lever against the primary — same narrow MLM corpus, same
+      10,000-step budget — and a nucleotide arm, so it is scored in both nucleotide and amino-acid space; its
+      ig_aa delta is the manuscript's "pure substitution objective" number.
+
+  - id: aa
+    label: "Amino acids only (no codons)"
+    train: true
+    run: spike_ab_aa
+    # Its own records are the 93,966 nonsynonymous train records, so one epoch is 93,966/16 = 5,873 -> 5,900
+    # steps. card_eval_steps scales with it: 5,900/295 = 20 eval intervals, as every other arm has.
+    overrides: {data.alphabet: aa, model.mu_head: none, train.steps: 5900,
+                train.card_eval_steps: 295, train.run_name: spike_ab_aa}
+    note: >
+      scores all 19·L single amino-acid changes of the parent protein, so it sees neither codons nor
+      synonymous change. Only the amino-acid-space columns compare it with the other arms.

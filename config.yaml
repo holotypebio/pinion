@@ -1,6 +1,6 @@
 # Top-level configuration for the reproducible analysis workflow.
 #
-# Each protein under `proteins` is a top-level subdirectory (`s9/`, `rubisco/`) whose model is built by the shared
+# Each protein under `proteins` is a top-level subdirectory (`s9/`, `rubisco/`, `spike/`) whose model is built by the shared
 # model stage (model/model.smk; see model/README.md) and whose own analyses live in its `<protein>.smk`. The
 # trellis lattice analysis (`trellis/`) has its own training path and config block below.
 
