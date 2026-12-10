@@ -176,9 +176,46 @@ def load_beta(path, width: int) -> tuple[np.ndarray, dict]:
     return beta, blob
 
 
+def canonical_parents(records: list[dict], res2col: dict) -> dict:
+    """parent_id -> representative parent_id, collapsing parents that share an ORF and column map.
+
+    The context-free pool is a function of the parent ORF alone: its candidates come from ``orf_nt``, mu from
+    the DNA-only head reading ``orf_nt``, and gamma from beta indexed by the residue's column. Two parents with
+    the same ``orf_nt`` and the same column map therefore have byte-identical pools, mu and logZ, so collapsing
+    them onto one representative leaves fit_beta's event-mean NLL unchanged while it stores one pool instead of
+    many. Densely sampled trees repeat sequences heavily -- spike's 133,622 parents are 13,821 distinct ORFs --
+    which is the difference between a 32 GB pool and a 3.3 GB one, and between 133,622 mutation-head passes and
+    13,821. Parents whose column maps disagree on one ORF keep their own pools.
+    """
+    canon, seen = {}, {}
+    for r in records:
+        pid = r["parent_id"]
+        if pid in canon:
+            continue
+        k2c = res2col.get(pid)
+        key = (r["orf_nt"], None if k2c is None else k2c.tobytes())
+        canon[pid] = seen.setdefault(key, pid)
+    return canon
+
+
+def apply_canonical(records: list[dict], res2col: dict, canon: dict) -> tuple[list[dict], dict]:
+    """The records with each parent_id rewritten to its representative, and res2col restricted to those."""
+    out = []
+    for r in records:
+        c = canon[r["parent_id"]]
+        out.append(r if c == r["parent_id"] else {**r, "parent_id": c})
+    reps = {c for c in canon.values()}
+    return out, {p: k for p, k in res2col.items() if p in reps}
+
+
 def fit_frame(records: list[dict], res2col: dict, child_meta: dict, mu: dict, width: int, spec: dict):
     """context_gain's fit on one frame: lambda by validation NLL on whole held-out families, then all train.
-    On one CPU thread: multithreaded float32 sums vary run to run, and so would the fitted profiles."""
+    On one CPU thread: multithreaded float32 sums vary run to run, and so would the fitted profiles.
+
+    A spec with ``lam`` fixes the penalty instead, skipping the carve and the grid: a tree whose nodes carry no
+    family or clade label has no unit to hold out whole, so ``carve_validation`` would hold out nothing and every
+    grid point would be scored on an empty validation set.
+    """
     import torch
     import zstandard as zstd
 
@@ -190,6 +227,17 @@ def fit_frame(records: list[dict], res2col: dict, child_meta: dict, mu: dict, wi
             ("\n".join(json.dumps(r) for r in records) + "\n").encode()))
         pools = cg.Pools(str(path), res2col, child_meta, mu)
     pools.n_sites = width
+
+    if "lam" in spec:                                               # fixed penalty: no carve, no grid
+        best = float(spec["lam"])
+        train = pools.ev_split == "train"
+        print(f"  {len(pools.ev_parent):,} events, {len(pools.parent_ids):,} parents, "
+              f"{len(pools.site):,} candidates; fixed lambda {best:g}, no validation carve", flush=True)
+        beta = cg.fit_beta(pools, train, best, steps=int(spec["steps"]))
+        print(f"  fit on {int(train.sum()):,} training events", flush=True)
+        return beta, {"lambda": best, "lambda_source": "fixed", "n_train_events": int(train.sum()),
+                      "n_fit_events": int(train.sum()), "n_parents": len(pools.parent_ids)}
+
     fit_mask, val_mask, held = cg.carve_validation(pools, float(spec["val_frac"]), int(spec["seed"]))
     print(f"  {len(pools.ev_parent):,} events, {len(pools.parent_ids):,} parents, {len(pools.site):,} candidates; "
           f"validation {int(val_mask.sum()):,} events in {len(held)} families, fit {int(fit_mask.sum()):,}", flush=True)
@@ -245,10 +293,18 @@ def run(args) -> None:
         fam = tip_families(auspice, taxonomy["path"])
         for nid, meta in child_meta.items():
             meta["family"] = meta.get("family") or fam.get(nid)
+    auspice = None                                                   # last use: free the parsed tree before the fit
 
     head, kappa = cg.load_mu_head(checkpoint)
-    want = {r["parent_id"]: r["orf_nt"] for r in (frame_records if "fit" in arm else
-                                                  [test[r["rec"]] for r in rows])}
+    mu_records = frame_records if "fit" in arm else [test[r["rec"]] for r in rows]
+    canon = canonical_parents(mu_records, res2col) if arm.get("dedup_parents") else None
+    if canon is None:
+        want = {r["parent_id"]: r["orf_nt"] for r in mu_records}
+    else:
+        want = {}
+        for r in mu_records:
+            want.setdefault(canon[r["parent_id"]], r["orf_nt"])
+        print(f"dedup_parents: {len(canon):,} parents share {len(want):,} distinct ORFs", flush=True)
     print(f"mutation head on {cg.torch_device().type}: {len(want):,} parents", flush=True)
     mu = cg.compute_mu(head, want)
 
@@ -256,10 +312,17 @@ def run(args) -> None:
         beta, committed = load_beta(arm["beta"], width)
         fit = {"source": arm["beta"], "lambda": committed["_meta"]["lambda"]}
     else:
-        beta, fit = fit_frame(frame_records, res2col, child_meta, mu, width, arm["fit"])
+        fit_records, fit_res2col = ((frame_records, res2col) if canon is None else
+                                    apply_canonical(frame_records, res2col, canon))
+        beta, fit = fit_frame(fit_records, fit_res2col, child_meta, mu, width, arm["fit"])
         fit["source"] = "fit"
+        if canon is not None:
+            fit["dedup_parents"] = {"parents": len(canon), "distinct_orfs": len(want)}
 
-    scored = [score_row(test[r["rec"]], res2col[r["parent_id"]], mu[r["parent_id"]], beta) for r in rows]
+    def mu_for(pid):                                                 # mu is keyed by the representative ORF
+        return mu[pid if canon is None else canon.get(pid, pid)]
+
+    scored = [score_row(test[r["rec"]], res2col[r["parent_id"]], mu_for(r["parent_id"]), beta) for r in rows]
     for r, s in zip(rows, scored):
         if s["grid"] != r["grid"]:
             raise SystemExit(f"rec={r['rec']}: 19L {s['grid']} != index {r['grid']}")

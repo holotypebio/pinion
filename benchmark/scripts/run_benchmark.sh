@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the complete benchmark on this host, including scoring the existing primary checkpoints.
-# Usage: bash benchmark/scripts/run_benchmark.sh [s9|rubisco|all] [snakemake options...]
+# Usage: bash benchmark/scripts/run_benchmark.sh [s9|rubisco|spike|all] [snakemake options...]
 # Dry run: bash benchmark/scripts/run_benchmark.sh all --dry-run --printshellcmds
 # GPU host: ssh conatus, enter this checkout, then run the same command there.
 # PY runs antiGen and the CPU builders; PRIMARY_PY can point to a separate manifold environment.
@@ -21,8 +21,8 @@ if [[ $# -gt 0 && "$1" != -* ]]; then
 fi
 case "$benchmark_analysis" in
     all) benchmark_targets=(benchmark_full) ;;
-    s9|rubisco) benchmark_targets=("benchmark/data/$benchmark_analysis/benchmark.json") ;;
-    *) echo "usage: run_benchmark.sh [s9|rubisco|all] [snakemake options...]" >&2; exit 2 ;;
+    s9|rubisco|spike) benchmark_targets=("benchmark/data/$benchmark_analysis/benchmark.json") ;;
+    *) echo "usage: run_benchmark.sh [s9|rubisco|spike|all] [snakemake options...]" >&2; exit 2 ;;
 esac
 
 benchmark_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

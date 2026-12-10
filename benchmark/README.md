@@ -1,14 +1,15 @@
 # Benchmark: antiGen, a context-free baseline and the primary substitution models
 
 Compare [antiGen](https://github.com/evo-design/antiGen) and a context-free mutation–selection baseline with the
-primary S9 and rbcL models on the same held-out amino-acid substitutions. This analysis owns the benchmark workflow, scripts, manifests and
-results for both proteins. It uses the pinned corpora, trees and primary checkpoints maintained by
-[`s9/`](../s9/README.md) and [`rubisco/`](../rubisco/README.md).
+primary S9, rbcL and SARS-CoV-2 spike S1 models on the same held-out amino-acid substitutions. This analysis owns
+the benchmark workflow, scripts, manifests and results for all three proteins. It uses the pinned corpora, trees
+and primary checkpoints maintained by [`s9/`](../s9/README.md), [`rubisco/`](../rubisco/README.md) and
+[`spike/`](../spike/README.md).
 
 ## Layout
 
 ```text
-benchmark.smk                # both proteins: examples, checkpoint scoring, antiGen runs, joins and tables
+benchmark.smk                # all three proteins: examples, checkpoint scoring, antiGen runs, joins and tables
 scripts/
   build_examples.py          # pinned corpus + trees -> aligned antiGen examples and held-out row index
   score_primary.py           # pinned primary checkpoint -> independent amino-acid-space scores
@@ -17,12 +18,12 @@ scripts/
   run_benchmark.sh            # primary scoring + antiGen + joined scores on a GPU host
   build_scores.py             # validate and join every model on identical held-out rows (or add one arm)
   build_table.py              # committed scores -> means, paired differences and clade bootstrap intervals
-source-data/{s9,rubisco}/     # VERSIONED
+source-data/{s9,rubisco,spike}/ # VERSIONED
   benchmark.yaml             # inputs, pins, models, training budgets, anchors and bootstrap settings
   scores.json                # promoted per-fixation results
   curves/                    # promoted antiGen curves, one per alignment frame
   benchmark.json             # table built from scores.json
-data/{s9,rubisco}/           # GITIGNORED: examples, row index, model outputs and joined scores
+data/{s9,rubisco,spike}/     # GITIGNORED: examples, row index, model outputs and joined scores
 ```
 
 The committed `scores.json` files are the reproducibility seam. Rebuilding their tables needs no GPU,
@@ -80,6 +81,7 @@ expects dates and a temporal split. The generated examples are read by upstream'
 |---|---|---:|---:|
 | S9 | actino 205, bacillota 132, bacter 129, cyano 139, pseudo 163 columns | 2,329 | 435 |
 | rbcL | one 492-column alignment | 4,657 | 257 |
+| spike | one 685-column alignment (S1 region) | 22,320 | 80 |
 
 The `context_free` arm is the classical mutation–selection model with no epistasis, the non-transformer
 baseline the other two arms lack.
@@ -100,12 +102,19 @@ baseline the other two arms lack.
   - the profiles are then refit on all training substitutions;
   - λ = 0.01 in all five frames, as in rbcL;
   - the fit runs on one CPU thread, since multithreaded float32 sums vary from run to run.
+- **spike** is fit the same way on its single 685-column frame, with two manifest settings (`fit.lam: 0.01`,
+  `dedup_parents: true`):
+  - the L2 penalty is fixed at λ = 0.01 (the value chosen by both rbcL and all five S9 frames), because the
+    spike tree carries no family or lineage attribute to hold out whole in a validation carve;
+  - identical `(orf_nt, res2col)` parent sequences are collapsed onto one canonical representative before
+    building the candidate pool (exact, since the pool, μ and log Z depend on the parent ORF and column map
+    alone: 133,622 parents collapse to 13,821 distinct ORFs, ~9.4 minutes on a laptop).
 - Like antiGen it is one model per frame. It has 20 parameters per column and runs on a laptop in about
-  5 minutes for S9 and under a minute for rbcL.
+  5 minutes for S9, under a minute for rbcL, and ~9.5 minutes for spike.
 
 S9 requires five antiGen models because its phylum alignments have different coordinate frames; the
-primary is one model trained across all five phyla. rbcL uses one model on each side. The tables retain
-per-frame summaries so S9's uneven sample sizes remain visible: cyano contributes only 12 held-out rows.
+primary is one model trained across all five phyla. rbcL and spike each use one model on each side. The tables
+retain per-frame summaries so S9's uneven sample sizes remain visible: cyano contributes only 12 held-out rows.
 
 Both comparisons also differ in training information and model scale. antiGen learns from amino-acid
 changes alone, with no codon input or synonymous-change signal, and trains roughly 0.43–0.47 million
@@ -115,8 +124,9 @@ do not isolate the contribution of architecture, pretraining, the genetic code o
 
 ## Results
 
-The committed [S9 table](source-data/s9/benchmark.json) and [rbcL table](source-data/rubisco/benchmark.json)
-use 95% intervals from 2,000 held-out-clade bootstrap draws, seed 0.
+The committed [S9 table](source-data/s9/benchmark.json), [rbcL table](source-data/rubisco/benchmark.json) and
+[spike table](source-data/spike/benchmark.json) use 95% intervals from 2,000 held-out-clade bootstrap draws,
+seed 0.
 Each draw samples whole clades with replacement and retains all their fixations. Differences from the
 primary use the same rows and bootstrap draws, so they are paired.
 
@@ -177,11 +187,33 @@ The context-free arm trails the primary by −0.6829 nats [−0.747, −0.620], 
 gain from context (0.68 nats in nucleotide space) carried onto the amino-acid grid. Its recall gap, −0.39 points
 [−1.07, +0.24], is within noise.
 
+### SARS-CoV-2 spike S1
+
+| model | AA-space IG (nats) | hit@10 |
+|---|---|---|
+| uniform reference | 0.0000 | 0.1000 |
+| genetic code alone | 1.1787 | — |
+| antiGen PSSM | −3.1366 [−3.412, −2.772] | 0.9142 [0.904, 0.923] |
+| antiGen, published 32-epoch budget | 2.7593 [2.550, 2.947] | 0.9254 [0.905, 0.943] |
+| antiGen, 64-epoch budget | 2.8204 [2.608, 3.016] | 0.9336 [0.917, 0.948] |
+| context-free mutation–selection | 2.4846 [2.374, 2.586] | 0.9125 [0.899, 0.923] |
+| primary | 2.8230 [2.672, 2.971] | 0.9334 [0.921, 0.943] |
+
+Spike retains per-fixation outputs at both budgets (`report_epochs: [32, 64]`). At 64 epochs (selected epoch 60),
+antiGen and the primary are statistically indistinguishable: −0.0027 nats [−0.073, +0.061] and +0.03 recall
+percentage points [−0.56, +0.79]. At the published 32-epoch budget (selected epoch 29), antiGen trails the
+primary by −0.0637 nats [−0.130, −0.003] and −0.80 recall points [−1.92, +0.28].
+
+The context-free arm trails the primary by −0.3384 nats [−0.451, −0.235] and −2.09 recall percentage points
+[−2.65, −1.53].
+
 ### What the context-free arm shows
 
-- **Recall.** On top-10% recall, one fitness profile per site comes close to the primary and beats antiGen on both
-  proteins: 90.1% against 93.5% and 86.6% on S9, and 91.9% against 92.3% and 91.2% on rbcL.
-- **Information gain.** It trails the primary by 0.63 nats on S9 and 0.68 on rbcL, and antiGen by 0.13 and 0.47.
+- **Recall.** On top-10% recall, one fitness profile per site comes close to the primary and matches or beats
+  antiGen across all three proteins: 90.1% against 93.5% and 86.6% on S9, 91.9% against 92.3% and 91.2% on rbcL,
+  and 91.3% against 93.3% and 93.4% on spike.
+- **Information gain.** It trails the primary by 0.63 nats on S9, 0.68 on rbcL and 0.34 on spike, and trails
+  64-epoch antiGen by 0.13, 0.47 and 0.34 nats.
 - **Reading.** Most realized substitutions land in the top 10% of a model that knows only which residues each site
   tolerates. What context buys is concentrating probability on the substitution that actually occurs, which recall
   can't see and information gain can.
@@ -193,7 +225,7 @@ not an independent test-set estimate after model selection.
 
 ## Reproduce
 
-Run commands from the repository root. The following rebuilds both committed tables using the laptop
+Run commands from the repository root. The following rebuilds all three committed tables using the laptop
 dependencies in `requirements.txt`:
 
 ```bash
@@ -239,14 +271,14 @@ On conatus, enter the repository checkout and set those paths for its environmen
 # Plan both datasets, including primary checkpoint scoring.
 bash benchmark/scripts/run_benchmark.sh all --dry-run --printshellcmds
 
-# Run both, or replace all with s9 or rubisco.
+# Run all three, or replace all with s9, rubisco or spike.
 bash benchmark/scripts/run_benchmark.sh all
 ```
 
 The wrapper runs `benchmark_full`, writes fresh results under `benchmark/data/`, and resumes incomplete
 jobs on the next invocation. It assigns one shared GPU resource, so primary scoring and antiGen training
 run one at a time. `CORES` defaults to 4; `DEVICE` defaults to `cuda` and controls both primary scoring and antiGen. Logs are in
-`logs/benchmark/{s9,rubisco}/`.
+`logs/benchmark/{s9,rubisco,spike}/`.
 
 To point at existing host files without copying them, pass Snakemake configuration overrides:
 
@@ -301,7 +333,7 @@ Copy `benchmark/data/` back from the GPU host if it ran in a separate checkout. 
 `benchmark/data/{s9,rubisco}/benchmark.json` tables before promoting their validated scores and curves:
 
 ```bash
-for protein in s9 rubisco; do
+for protein in s9 rubisco spike; do
   cp "benchmark/data/$protein/scores.json" "benchmark/source-data/$protein/scores.json"
 done
 for frame in actino bacillota bacter cyano pseudo; do
@@ -310,6 +342,8 @@ for frame in actino bacillota bacter cyano pseudo; do
 done
 cp benchmark/data/rubisco/runs/antigen/rbcL/curve.jsonl \
   benchmark/source-data/rubisco/curves/antigen.rbcL.jsonl
+cp benchmark/data/spike/runs/antigen/spike/curve.jsonl \
+  benchmark/source-data/spike/curves/antigen.spike.jsonl
 snakemake --cores 1 benchmark
 ```
 

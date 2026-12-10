@@ -47,7 +47,7 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
   - The trees arrive pruned and rooted from their own repos (s9, rubisco).
   - A gate checks the rebuild byte for byte against the pins (`snakemake s9_prep`, `snakemake rubisco_prep`).
 - [`model/`](model/README.md) — the model stage shared by every protein under `proteins:` in `config.yaml`
-  (`s9`, `rubisco`). It pools a protein's pinned upstream trees into one corpus, co-trains and scores with
+  (`s9`, `rubisco`, `spike`). It pools a protein's pinned upstream trees into one corpus, co-trains and scores with
   [`manifold`](https://github.com/holotypebio/manifold) on a CUDA host (`<protein>_gpu --config gpu=true`), and
   publishes the weights. Its runbook also shows how to add a protein.
 - [`s9/`](s9/README.md) — ribosomal protein S9 substitution analysis, pooled across five phyla; its model
@@ -56,9 +56,14 @@ and generated files in a gitignored `data/` and commits its small reproducibilit
 - [`rubisco/`](rubisco/README.md) — green-plant rbcL (Rubisco large subunit) substitution analysis: the
   S9 primary recipe applied unchanged to one rbcL phylogeny (model from `model/`), plus the context analyses;
   `snakemake rubisco` builds its figure data from the committed bundle (`rubisco/source-data/fitness-effects/`).
-- [`benchmark/`](benchmark/README.md) — comparisons of antiGen with the S9 and rbcL primary models on
-  identical held-out amino-acid changes. `snakemake benchmark` builds both tables from committed per-fixation
-  scores; the GPU workflow scores the pinned primary checkpoints and trains antiGen.
+- [`spike/`](spike/README.md) — SARS-CoV-2 spike S1 substitution analysis: the S9 primary recipe applied
+  unchanged to the curated SARS-CoV-2 viral-spike phylogeny (model from `model/`), plus the manuscript's
+  `lambda1` and `aa` ablation arms; `snakemake spike` rebuilds its ablation table from committed per-fixation
+  scores (`spike/source-data/ablation/`).
+- [`benchmark/`](benchmark/README.md) — comparisons of antiGen and a context-free baseline with the S9, rbcL
+  and spike primary models on identical held-out amino-acid changes. `snakemake benchmark` builds all three
+  tables from committed per-fixation scores; the GPU workflow scores the pinned primary checkpoints and trains
+  antiGen.
 - [`trellis/`](trellis/README.md) — lattice-protein analysis (trellis-v2 corpus) behind the thinning, λ,
   interaction, scaling and climb figures. A 102-arm lattice sweep and a 90-arm scaling sweep trained with manifold
   `train-card`; the committed report cards (`trellis/source-data/cards/{trained,core50}/`) and climb summary are what

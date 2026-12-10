@@ -1,0 +1,286 @@
+{
+ "_meta": {
+  "generated_by": "benchmark/scripts/build_table.py",
+  "primary_source": {
+   "generated_by": "benchmark/scripts/score_primary.py",
+   "corpus": {
+    "path": "spike/data/substitutions.jsonl.zst",
+    "decompressed_sha256": "498ecff2549944ddee68871533a1445e52650fc5a51039a0f11c9bd14d61d1b9",
+    "records": 188978,
+    "nonsyn": {
+     "train": 93966,
+     "test": 22320
+    }
+   },
+   "n_rows": 22320,
+   "n_test_rows": 34710,
+   "n_clades": 80,
+   "recall_quantile": 0.1,
+   "group_map": {
+    "viral-spike": 0
+   },
+   "kappa_by_group": {
+    "viral-spike": 0.9236741065979004
+   },
+   "manifold_ref": "b7d54500306e5b2eaab5a621fcfd30a1fa9316ed",
+   "manifold_head": "b7d54500306e5b2eaab5a621fcfd30a1fa9316ed",
+   "checkpoint": "/home/tbedford/next-step-prediction/spike/data/weights/spike.safetensors",
+   "checkpoint_sha256": "3cd6f77c9605b897bec898677dd703a278267a0dfa24dba43120ae49fa9dd3e2",
+   "config": "/home/tbedford/next-step-prediction/spike/configs/spike.yaml",
+   "config_sha256": "49c52c13514187821a45f879d1fe5ddc218dc112e17fef647aef7ae3359236db",
+   "index_sha256": "5586471fdc45b4cb4dac182e6ab16963c69f1e74f67eb44e09e132d933655a6a",
+   "batch_size": 64,
+   "torch": "2.9.1+cu128",
+   "device": "cuda"
+  },
+  "antigen_ref": "de963f685a575157b802b087bc1b6022f19ef490",
+  "antigen_torch_requirement": "2.7",
+  "n_rows": 22320,
+  "n_clades": 80,
+  "recall_quantile": 0.1,
+  "bootstrap": {
+   "unit": "heldout_clade",
+   "reps": 2000,
+   "seed": 0
+  },
+  "pool": "the 19L single amino-acid changes of the parent protein, wild type excluded \u2014 the primary sums nucleotide paths into these cells; antiGen logits are gathered through the ORF-to-alignment map and its distribution is conditioned on this pool",
+  "comparison": "one antiGen model per coordinate frame \u2014 its positional encoding is a fixed (1, seq_len, d_model) parameter, so its frame is one alignment. antiGen is amino-acid only, so only the corpus's nonsynonymous training records carry signal for it, it has no genetic code, and it is trained from scratch at ~0.5M parameters against a fine-tuned ESM-C 600M. See the analysis README",
+  "epoch_rule": "within each epoch budget the reported checkpoint is the epoch with maximum held-out amino-acid-space info gain. Primary checkpoints were selected using nonsynonymous nucleotide-space info gain. Final antiGen epoch numbers show the effect of selection. antiGen's own published budget is 32 epochs (examples/slurm/train_transformer.sh); an `_e<N>` arm is that budget's result"
+ },
+ "metrics": {
+  "ig_aa": {
+   "label": "Information gain in amino-acid space (nats)"
+  },
+  "recall_aa": {
+   "label": "Top-10% recall in amino-acid space (antiGen's hit@10)"
+  }
+ },
+ "reference": {
+  "uniform": {
+   "label": "Uniform null on the 19L grid",
+   "ig_aa": {
+    "value": 0.0
+   },
+   "recall_aa": {
+    "value": 0.1
+   },
+   "note": "zero nats; 10% expected recall under random tie-breaking (analytic reference)"
+  },
+  "code_only": {
+   "label": "Genetic code alone (no model)",
+   "ig_aa": {
+    "value": 1.1787,
+    "lo": 1.1738,
+    "hi": 1.1854,
+    "median": 1.0583
+   },
+   "note": "a uniform distribution over nonsynonymous nucleotide candidates, collapsed onto amino-acid cells; multiple nucleotide paths accumulate probability. antiGen receives amino acids only"
+  },
+  "primary": {
+   "label": "Ours (primary; spike)",
+   "ig_aa": {
+    "value": 2.823,
+    "lo": 2.6715,
+    "hi": 2.9711
+   },
+   "recall_aa": {
+    "value": 0.9334,
+    "lo": 0.9206,
+    "hi": 0.9434
+   },
+   "note": "one fine-tuned ESM-C 600M primary for this dataset, scored on these same fixations; provenance is recorded in _meta.primary_source"
+  }
+ },
+ "arms": {
+  "antigen_e32": {
+   "label": "antiGen transformer (32-epoch budget)",
+   "model_type": "transformer",
+   "epoch_budget": 32,
+   "headline": false,
+   "ig_aa": {
+    "value": 2.7593,
+    "lo": 2.5495,
+    "hi": 2.9466
+   },
+   "recall_aa": {
+    "value": 0.9254,
+    "lo": 0.9047,
+    "hi": 0.9432
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.0637,
+     "lo": -0.1303,
+     "hi": -0.0032
+    },
+    "recall_aa": {
+     "value": -0.008,
+     "lo": -0.0192,
+     "hi": 0.0028
+    }
+   },
+   "epochs": {
+    "spike": {
+     "selected": 29,
+     "of": 64,
+     "final_ig_aa": 2.816832,
+     "final_recall_aa": 0.93405
+    }
+   },
+   "params_per_model": {
+    "spike": 489878
+   },
+   "minutes": null
+  },
+  "antigen": {
+   "label": "antiGen transformer (64-epoch budget)",
+   "model_type": "transformer",
+   "epoch_budget": 64,
+   "headline": true,
+   "ig_aa": {
+    "value": 2.8204,
+    "lo": 2.6082,
+    "hi": 3.0159
+   },
+   "recall_aa": {
+    "value": 0.9336,
+    "lo": 0.9171,
+    "hi": 0.9476
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.0027,
+     "lo": -0.0728,
+     "hi": 0.0609
+    },
+    "recall_aa": {
+     "value": 0.0003,
+     "lo": -0.0056,
+     "hi": 0.0079
+    }
+   },
+   "epochs": {
+    "spike": {
+     "selected": 60,
+     "of": 64,
+     "final_ig_aa": 2.816832,
+     "final_recall_aa": 0.93405
+    }
+   },
+   "params_per_model": {
+    "spike": 489878
+   },
+   "minutes": 37.25
+  },
+  "pssm": {
+   "label": "antiGen PSSM baseline (pssm_root)",
+   "model_type": "pssm",
+   "epoch_budget": 0,
+   "headline": true,
+   "ig_aa": {
+    "value": -3.1366,
+    "lo": -3.4119,
+    "hi": -2.7722
+   },
+   "recall_aa": {
+    "value": 0.9142,
+    "lo": 0.9039,
+    "hi": 0.9233
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -5.9597,
+     "lo": -6.346,
+     "hi": -5.5194
+    },
+    "recall_aa": {
+     "value": -0.0191,
+     "lo": -0.0246,
+     "hi": -0.012
+    }
+   },
+   "epochs": {
+    "spike": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": -3.136647,
+     "final_recall_aa": 0.914247
+    }
+   },
+   "params_per_model": {
+    "spike": 0
+   },
+   "minutes": 0.15
+  },
+  "context_free": {
+   "label": "Context-free mutation-selection model (one fitness profile per site)",
+   "model_type": "context_free",
+   "epoch_budget": 0,
+   "headline": true,
+   "ig_aa": {
+    "value": 2.4846,
+    "lo": 2.3743,
+    "hi": 2.5858
+   },
+   "recall_aa": {
+    "value": 0.9125,
+    "lo": 0.8986,
+    "hi": 0.9231
+   },
+   "delta_vs_primary": {
+    "ig_aa": {
+     "value": -0.3384,
+     "lo": -0.4505,
+     "hi": -0.2345
+    },
+    "recall_aa": {
+     "value": -0.0209,
+     "lo": -0.0265,
+     "hi": -0.0153
+    }
+   },
+   "epochs": {
+    "spike": {
+     "selected": 0,
+     "of": 0,
+     "final_ig_aa": 2.484613,
+     "final_recall_aa": 0.9125
+    }
+   },
+   "params_per_model": {
+    "spike": 13700
+   },
+   "minutes": 9.44
+  }
+ },
+ "by_frame": {
+  "spike": {
+   "n_rows": 22320,
+   "width": 685,
+   "primary": {
+    "ig_aa": 2.823,
+    "recall_aa": 0.9334
+   },
+   "antigen_e32": {
+    "ig_aa": 2.7593,
+    "recall_aa": 0.9254
+   },
+   "antigen": {
+    "ig_aa": 2.8204,
+    "recall_aa": 0.9336
+   },
+   "pssm": {
+    "ig_aa": -3.1366,
+    "recall_aa": 0.9142
+   },
+   "context_free": {
+    "ig_aa": 2.4846,
+    "recall_aa": 0.9125
+   }
+  }
+ },
+ "noise_floor": {
+  "measured": false,
+  "note": "No same-recipe re-run (seed 1, 2, \u2026) was trained, so the intervals cover sampling over the held-out clades but not run-to-run variability from data order and initialization or checkpoint selection on the evaluated held-out rows. A null here reads 'indistinguishable given sampling', not 'inside the retraining floor'. Repeated training seeds were not evaluated."
+ }
+}

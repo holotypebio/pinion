@@ -1,0 +1,99 @@
+# Benchmark inputs and provenance; all paths are relative to the repository root.
+# Primary models are evaluated from pinned checkpoints, without retraining.
+# antiGen uses its published architecture; 64 epochs is twice its published budget of 32.
+# See benchmark/README.md for evaluation and checkpoint-selection conventions.
+antigen_ref: de963f685a575157b802b087bc1b6022f19ef490
+torch: '2.7'
+alphabet: ACDEFGHIKLMNPQRSTVWY*-
+corpus:
+  path: spike/data/substitutions.jsonl.zst
+  decompressed_sha256: 498ecff2549944ddee68871533a1445e52650fc5a51039a0f11c9bd14d61d1b9
+  records: 188978
+  nonsyn:
+    train: 93966
+    test: 22320
+frames:
+  spike:
+    width: 685
+    tree: spike/data/auspice/spike.auspice.json
+examples:
+  cutoff: 0
+  drop_empty: true
+bootstrap:
+  unit: heldout_clade
+  reps: 2000
+  seed: 0
+anchor:
+  source: spike/source-data/fitness-effects/strat.json (historical numerical reference only)
+  primary:
+    ig_aa: 2.8230
+    recall_aa: 0.9334
+  code_only:
+    ig_aa: 1.1787
+  rows: 22320
+  clades: 80
+arms:
+- id: antigen
+  label: antiGen transformer (64-epoch budget)
+  model_type: transformer
+  flags:
+    d_model: 128
+    num_layers: 2
+    nhead: 4
+    dim_feedforward: 512
+    dropout: 0.1
+    lr: 0.0001
+    batch_size: 64
+    epochs: 64
+    seed: 42
+    report_epochs:
+    - 32
+    - 64
+  published_epochs: 32
+  note: 'antiGen''s FitnessPredictor with their loss (compute_probs -> compute_loss_batch), their MutationDataset
+    and their Adam + grad-norm-1.0 loop. The same configuration reproduced their published h3n2 hit@10 (0.889 against
+    the paper''s 0.881) in an earlier head-to-head on their own data.
+
+    '
+- id: pssm
+  label: antiGen PSSM baseline (pssm_root)
+  model_type: pssm
+  train: false
+  flags: {}
+  note: "antiGen's own PSSMFitnessPredictor: zero parameters, scoring every cell by log1p of a per-position residue-occupancy\
+    \ count read from pssms/root.csv. Their C++ update_pssm adds, for each node, its number of descendant leaves\
+    \ within the cutoff to the cell of the residue that node carries; we port it with the time cutoff replaced by\
+    \ the train/test label, so the profile is built from TRAINING leaves only. Note that softmax(log1p(c)) == (1+c)/sum(1+c)\
+    \ exactly, so through the pool softmax this arm IS an add-one-smoothed occupancy prior.\n"
+- id: context_free
+  label: Context-free mutation-selection model (one fitness profile per site)
+  model_type: context_free
+  fit:
+    lam: 0.01
+    steps: 60
+    seed: 0
+  dedup_parents: true
+  note: 'The classical mutation-selection model with no epistasis: one amino-acid fitness profile per alignment
+    column, gamma = beta_i(v) - beta_i(r), with the primary checkpoint''s DNA-only mutation head and the Kimura
+    fixation law; one model on the single spike frame. Two settings differ from the S9 arm, which fits the same
+    way (benchmark/scripts/score_context_free.py, rubisco/scripts/context_gain.py).
+
+    The L2 penalty is FIXED at 0.01 rather than chosen by validation. S9 holds out whole GTDB families and rbcL
+    whole plant families, but the spike tree carries no family, clade or lineage attribute -- its only node
+    annotation is the train/test label -- so there is no unit to hold out whole, and the carve would leave an
+    empty validation set. 0.01 is the value both S9 (in all five frames) and rbcL chose on their own data. The
+    held-out clades of the bootstrap are unaffected: those are structural, a maximal connected block of test
+    nodes, and need no taxonomy.
+
+    Parents are deduplicated by ORF before the fit. The pool, mu and logZ are functions of the parent ORF alone,
+    so this is exact, not a subsample; it matters here because dense SARS-CoV-2 sampling repeats sequences and
+    the frame is long -- 133,622 parents are 13,821 distinct ORFs, a 32 GB candidate pool reduced to 3.3 GB.
+
+    '
+primary:
+  label: Ours (primary; spike)
+  manifold_ref: b7d54500306e5b2eaab5a621fcfd30a1fa9316ed
+  config: spike/configs/spike.yaml
+  config_sha256: 49c52c13514187821a45f879d1fe5ddc218dc112e17fef647aef7ae3359236db
+  checkpoint: spike/data/weights/spike.safetensors
+  sha256: 3cd6f77c9605b897bec898677dd703a278267a0dfa24dba43120ae49fa9dd3e2

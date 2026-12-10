@@ -232,10 +232,18 @@ EXPECTED = {
         "context_free": ((2.9075, 2.7752, 3.0284), (0.9190, 0.9009, 0.9358)),
         "context_free_delta": ((-0.6829, -0.7468, -0.6196), (-0.0039, -0.0107, 0.0024)),
     },
+    "spike": {
+        "primary": ((2.8230, 2.6715, 2.9711), (0.9334, 0.9206, 0.9434)),
+        "antigen": ((2.8204, 2.6082, 3.0159), (0.9336, 0.9171, 0.9476)),
+        "antigen_e32": ((2.7593, 2.5495, 2.9466), (0.9254, 0.9047, 0.9432)),
+        "antigen_delta": ((-0.0027, -0.0728, 0.0609), (0.0003, -0.0056, 0.0079)),
+        "context_free": ((2.4846, 2.3743, 2.5858), (0.9125, 0.8986, 0.9231)),
+        "context_free_delta": ((-0.3384, -0.4505, -0.2345), (-0.0209, -0.0265, -0.0153)),
+    },
 }
 
 
-@pytest.mark.parametrize("analysis", ["s9", "rubisco"])
+@pytest.mark.parametrize("analysis", ["s9", "rubisco", "spike"])
 def test_committed_tables_preserve_metrics_and_clade_paired_intervals(tmp_path, analysis):
     scores_path = ROOT / "benchmark" / "source-data" / analysis / "scores.json"
     out = tmp_path / "table.json"
@@ -335,3 +343,26 @@ def test_add_arm_rejects_an_index_other_than_the_committed_scores(inputs):
 
 def test_context_free_scorer_self_test():
     assert load_script("score_context_free").self_test() == 0
+
+
+def test_context_free_canonical_parents_deduplicates_matching_orfs_and_columns():
+    import numpy as np
+
+    cf = load_script("score_context_free")
+    records = [
+        {"parent_id": "p1", "orf_nt": "ATGGCT"},
+        {"parent_id": "p2", "orf_nt": "ATGGCT"},  # same ORF and same column map -> collapses onto p1
+        {"parent_id": "p3", "orf_nt": "ATGGCT"},  # same ORF, different column map -> kept separate
+        {"parent_id": "p4", "orf_nt": "ATGTTT"},  # different ORF -> kept separate
+    ]
+    res2col = {
+        "p1": np.array([0, 1], dtype=np.int32),
+        "p2": np.array([0, 1], dtype=np.int32),
+        "p3": np.array([0, 2], dtype=np.int32),
+        "p4": np.array([0, 1], dtype=np.int32),
+    }
+    canon = cf.canonical_parents(records, res2col)
+    assert canon == {"p1": "p1", "p2": "p1", "p3": "p3", "p4": "p4"}
+    out_recs, out_res2col = cf.apply_canonical(records, res2col, canon)
+    assert [r["parent_id"] for r in out_recs] == ["p1", "p1", "p3", "p4"]
+    assert set(out_res2col) == {"p1", "p3", "p4"}

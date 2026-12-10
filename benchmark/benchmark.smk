@@ -7,7 +7,7 @@
 import os as benchmark_os
 import yaml as benchmark_yaml
 
-BENCHMARK_ANALYSES = ["s9", "rubisco"]
+BENCHMARK_ANALYSES = ["s9", "rubisco", "spike"]
 BENCHMARK_SOURCE = "benchmark/source-data"
 BENCHMARK_WORK = "benchmark/data"
 BENCHMARK_MANIFESTS = {}
@@ -43,7 +43,7 @@ def benchmark_runs(analysis, filename):
 
 
 rule benchmark_tables:
-    """Laptop default: reproduce both committed benchmark tables, with no model dependencies."""
+    """Laptop default: reproduce all committed benchmark tables, with no model dependencies."""
     input:
         expand("benchmark/source-data/{analysis}/benchmark.json", analysis=BENCHMARK_ANALYSES),
 
@@ -55,13 +55,13 @@ rule benchmark_examples:
 
 
 rule benchmark_primary:
-    """Score both pinned primary checkpoints, without retraining or reading ablation scores."""
+    """Score all pinned primary checkpoints, without retraining or reading ablation scores."""
     input:
         expand("benchmark/data/{analysis}/primary/scores.json", analysis=BENCHMARK_ANALYSES),
 
 
 rule benchmark_full:
-    """Run both complete benchmarks; fresh results stay in the uncommitted data directory."""
+    """Run all complete benchmarks; fresh results stay in the uncommitted data directory."""
     input:
         expand("benchmark/data/{analysis}/benchmark.json", analysis=BENCHMARK_ANALYSES),
 
@@ -83,7 +83,7 @@ rule benchmark_build_examples:
         trees=lambda wildcards: [spec["tree"] for _, spec in
                                 sorted(BENCHMARK_MANIFESTS[wildcards.analysis]["frames"].items())],
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
     log:
         "logs/benchmark/{analysis}/examples.txt",
     shell:
@@ -119,7 +119,7 @@ rule benchmark_score_primary:
     resources:
         gpu=1,
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
     log:
         "logs/benchmark/{analysis}/primary.txt",
     shell:
@@ -156,7 +156,7 @@ rule benchmark_train_antigen:
     resources:
         gpu=1,
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
         arm="|".join(sorted({arm["id"] for manifest in BENCHMARK_MANIFESTS.values() for arm in manifest["arms"]
                              if arm["model_type"] != "context_free"})),
         frame="|".join(sorted({frame for manifest in BENCHMARK_MANIFESTS.values() for frame in manifest["frames"]})),
@@ -202,7 +202,7 @@ rule benchmark_context_free:
         checkpoint=lambda wildcards: benchmark_artifact(wildcards.analysis, "checkpoint"),
         out_dir=lambda wildcards: f"{BENCHMARK_WORK}/{wildcards.analysis}/runs/context_free/{wildcards.frame}",
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
         frame="|".join(sorted({frame for manifest in BENCHMARK_MANIFESTS.values() for frame in manifest["frames"]})),
     log:
         "logs/benchmark/{analysis}/context_free_{frame}.txt",
@@ -235,7 +235,7 @@ rule benchmark_join_scores:
         corpus=lambda wildcards: benchmark_artifact(wildcards.analysis, "corpus"),
         runs=lambda wildcards: f"{BENCHMARK_WORK}/{wildcards.analysis}/runs",
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
     log:
         "logs/benchmark/{analysis}/scores.txt",
     shell:
@@ -261,7 +261,7 @@ rule benchmark_build_table:
     params:
         python=BENCHMARK_PYTHON,
     wildcard_constraints:
-        analysis="s9|rubisco",
+        analysis="s9|rubisco|spike",
         storage="source-data|data",
     log:
         "logs/benchmark/{analysis}/{storage}_table.txt",
